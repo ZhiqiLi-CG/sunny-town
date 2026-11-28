@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "晴天小镇",
+  "short_name": "晴天小镇",
+  "description": "等距视角的城市经营小游戏：修路、盖房、种地、开店，和朋友做邻居。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#BCE2F3",
+  "theme_color": "#4C9E44",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "docs/screenshot.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "晴天小镇" }
+  ]
+}

@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="晴天小镇：一款等距视角的网页城市经营小游戏。修路、盖房、种地、开店，把小镇建成五星小镇。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10v13H4z' fill='%23D65A35'/%3E%3Cpath d='M8 17h16v11H8z' fill='%23F4E9D8'/%3E%3Cpath d='M14 21h5v7h-5z' fill='%234C9E44'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#4C9E44">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="晴天小镇">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>晴天小镇</title>
+<script src="config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;600;800&family=ZCOOL+KuaiLe&display=swap">
@@ -170,6 +178,19 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
   .quest{width:min(240px,calc(100% - 70px))}
 }
 @media (prefers-reduced-motion:reduce){.sheet,.toast,.modal .box{animation:none}}
+/* online + install */
+.inp{flex:1 1 120px;min-width:0;height:38px;border:2px solid var(--line);border-radius:12px;padding:0 10px;font:inherit;font-weight:700;color:var(--ink);background:var(--panel2)}
+.inp:focus-visible{outline:3px solid var(--sea);outline-offset:1px}
+.frm{display:flex;gap:8px;align-items:center;margin:6px 0 12px;flex-wrap:wrap}
+.code{font:900 22px/1.15 ui-monospace,Menlo,Consolas,monospace;letter-spacing:3px}
+.acts2{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.lnk{border:0;background:none;padding:0 0 0 6px;color:var(--muted);font-size:12px;font-weight:700;text-decoration:underline}
+.lnk.armed{color:var(--brick)}
+.gpick{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.gpick .btn{justify-content:center}
+.visit:not([hidden]) ~ .toasts{top:calc(var(--hud-h) + 84px)}
+.h3n{font-family:var(--f-body);font-weight:900;font-size:15px;color:var(--muted);margin-left:6px}
+.npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -214,7 +235,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
     <button data-dock="move"><svg class="ic"><use href="#i-move"/></svg>移动</button>
     <button data-dock="demolish"><svg class="ic"><use href="#i-demo"/></svg>拆除</button>
     <button data-dock="expand"><svg class="ic"><use href="#i-flag"/></svg>扩地</button>
-    <button data-dock="friends"><svg class="ic"><use href="#i-friends"/></svg>邻居</button>
+    <button data-dock="friends"><svg class="ic"><use href="#i-friends"/></svg>好友</button>
     <button data-dock="gifts"><svg class="ic"><use href="#i-gift"/></svg>礼物<span class="badge" id="giftBadge" hidden>0</span></button>
     <button data-dock="settings"><svg class="ic"><use href="#i-gear"/></svg>设置</button>
   </nav>
@@ -301,6 +322,8 @@ const NEIGHBORS = [
   {id:'zhen',name:'阿珍',   town:'柚子湾', lv:11, seed:2207, col:'#E0703E'},
   {id:'zhou',name:'老周',   town:'风车坡', lv:4,  seed:3301, col:'#3F7FA8'},
   {id:'mi',  name:'米乐',   town:'云朵村', lv:14, seed:4409, col:'#7A5BD6'},
+  {id:'dou', name:'豆豆',   town:'栗子屯', lv:2,  seed:5507, col:'#C98E10'},
+  {id:'lu',  name:'白露',   town:'海风岬', lv:9,  seed:6619, col:'#D6547A'},
 ];
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
@@ -338,7 +361,7 @@ function migrate(d){
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
 function load(){ try{ const t = localStorage.getItem(SAVE_KEY); return t?JSON.parse(t):null; }catch(e){ return null; } }
-let dirty = false; const touch = () => { dirty = true; };
+let dirty = false; const touch = () => { dirty = true; if (S) S.ts = Date.now(); };
 
 /* ================= worlds ================= */
 function makeWorld(objs, ownedFn, home){
@@ -1085,6 +1108,11 @@ function helpNeighbor(o){
   const nb=VW.nb, h=nbHelp(nb.id), T=TYPES[o.t];
   if (h.left<=0){ toast(`今天已经帮${nb.name}够多忙了，明天再来`); return; }
   if (!h.targets.includes(o.id) || h.done.includes(o.id)){ toast(`${T.name}：这里不需要帮忙，找找冒出爱心的地方`); return; }
+  if (nb.real){ NET.help(nb,o,h); return; }
+  rewardHelp(nb,o,h);
+}
+function rewardHelp(nb,o,h){
+  const T=TYPES[o.t];
   h.left--; h.done.push(o.id);
   const coins=20+5*S.level; S.coins+=coins; addXP(5); S.energy+=1; S.stats.help++;
   float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o);
@@ -1101,6 +1129,7 @@ function dailyGifts(){
     if (r<0.3) g={k:'energy',n:5}; else if (r<0.55) g={k:'coins',n:100+S.level*30}; else if (r<0.75) g={k:'goods',n:20+S.level*3};
     else g={k:'item',it:['tree','flowers','bench','sakura'][Math.floor(Math.random()*4)]};
     S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
+    if (Math.random()<0.4){ const k=1+Math.floor(Math.random()*3); S.gifts.push({id:S.gid++,from:nb.id,at:t,k:'coins',n:k*(10+2*S.level),note:`帮你忙了 ${k} 次`}); }
   }
   touch();
 }
@@ -1297,15 +1326,17 @@ function renderSheet(){
     body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
       return `<div class="row"><span class="ava" style="background:${C.col}">${C.name[0]}</span><div class="grow"><div class="t1">${C.name}${locked?` · ${C.lv} 级解锁`:''}</div><div class="t2">${fmtTime(C.t)} 成熟 · 收获 ${C.goods} 货物 · ${C.xp} 经验</div></div><button class="btn${locked?' soft':''}" data-seed="${k}" ${locked||S.coins<C.cost?'disabled':''}>${coinIc}${C.cost}</button></div>`; }).join('')}</div>`;
   } else if (sheetKind==='friends'){
-    title.textContent='邻居';
-    body.innerHTML = `<p class="note">每天可以给每位邻居帮 5 次忙，每次得到金币、经验和 1 点体力。</p><div class="list">${NEIGHBORS.map(nb=>{ const h=nbHelp(nb.id);
-      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}</div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div></div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('')}</div>`;
+    title.textContent='好友';
+    const real=NET.on?NET.friends.length:0;
+    const npcRows=NEIGHBORS.map(nb=>{ const h=nbHelp(nb.id);
+      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}<span class="npc">人机</span></div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div></div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('');
+    body.innerHTML = NET.friendsTopHTML() + `<h3>好友<span class="h3n">${real+NEIGHBORS.length}</span></h3><p class="note">每天可以给每位好友帮 5 次忙，每次得到金币、经验和 1 点体力。标着「人机」的是小镇里的老居民，他们每天也会送礼物、来帮忙。${NET.on&&!real?'把好友码发给朋友，真实的朋友会排在最前面。':''}</p><div class="list">${NET.on?NET.friendRowsHTML():''}${npcRows}</div>` + NET.discoverHTML();
   } else if (sheetKind==='gifts'){
     title.textContent='礼物箱';
     dailyGifts();
     const t=Date.now();
-    body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]; const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
-      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${nb.name} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
+    body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=g.name?{name:g.name,col:avaCol(g.from)}:(NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]); const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
+      return `<div class="row"><span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${esc(nb.name)}${g.note?` · ${esc(g.note)}`:''} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
       : `<div class="empty">今天的礼物都收完了。明天邻居们还会再寄。</div>`;
   } else if (sheetKind==='settings'){
     title.textContent='设置与玩法';
@@ -1316,6 +1347,7 @@ function renderSheet(){
       <li>新建筑先是工地，每点一次施工消耗 1 体力。体力每分钟恢复 1 点，升级时回满。</li>
       <li>人口够了就能扩地；人口决定小镇星级。每天去邻居家帮忙、收礼物。</li>
       <li>离开游戏时作物和商店照样计时，回来就能收。</li></ul>
+      ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
       <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
       <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>`;
@@ -1430,16 +1462,277 @@ function renderVisit(){
   const el=$('visit');
   if (VW.home){ el.hidden=true; return; }
   const nb=VW.nb, h=nbHelp(nb.id);
+  if (nb.real){ el.innerHTML=NET.visitHTML(nb,h); el.hidden=false; return; }
   el.innerHTML=`<span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name}的${nb.town}</div><div class="t2">${h.left?`点冒出爱心的地方帮忙，今天还能帮 ${h.left} 次`:'今天的忙都帮完了'}</div></div><button class="btn" data-act="goHome"><svg class="ic"><use href="#i-home"/></svg>回家</button>`;
   el.hidden=false;
 }
 function visit(id){
-  closeSheet(); setMode('select'); VW=nbWorld(id); centerOn(18,18); cam.z=Math.max(cam.z,0.8);
+  if (id.startsWith('u:')) return NET.visit(id.slice(2));
+  showTown(nbWorld(id));
+}
+function showTown(w){
+  closeSheet(); setMode('select'); VW=w; centerOn(18,18); cam.z=Math.max(cam.z,0.8);
   renderVisit(); renderQuest(); renderModebar();
 }
 function goHome(){ VW=HW; centerOn(18,18); renderVisit(); renderQuest(); renderModebar(); }
 function showModal(html){ const m=$('modal'); m.innerHTML=`<div class="box">${html}</div>`; m.hidden=false; }
 function closeModal(){ $('modal').hidden=true; }
+
+/* ================= install (PWA) ================= */
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); installEvt=e; if (sheetKind==='settings') renderSheet(); });
+window.addEventListener('appinstalled',()=>{ installEvt=null; toast('已安装到桌面'); });
+function installHTML(){
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return '';
+  if (installEvt) return `<h3>安装到桌面</h3><p class="note">装好后像普通 App 一样从桌面打开：全屏、没有地址栏，没网也能玩。</p><button class="btn" data-act="install">安装晴天小镇</button>`;
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1))
+    return `<h3>安装到桌面</h3><p class="note">在 Safari 里点「分享」按钮，再选「添加到主屏幕」。</p>`;
+  return '';
+}
+
+/* ================= online neighbours (Supabase) ================= */
+const esc = v => String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini = v => esc(Array.from(String(v||'镇'))[0]||'镇');
+const AVA = ['#4C9E44','#E0703E','#3F7FA8','#7A5BD6','#C98E10','#D6547A','#2F8F83'];
+const avaCol = id => AVA[strHash(String(id))%AVA.length];
+const GIFT_ITEMS = ['tree','flowers','bench','sakura'];
+const NET_ERR = {code_not_found:'没有找到这个好友码', own_code:'这是你自己的好友码', too_many_friends:'好友已经满 100 人了',
+  not_friend:'你们还不是好友', bad_name:'名字要 1 到 12 个字', bad_save:'存档太大，上传失败'};
+function loadScript(src){ return new Promise((ok,no)=>{ const el=document.createElement('script'); el.src=src; el.onload=ok; el.onerror=no; document.head.appendChild(el); }); }
+// Another player's save is untrusted: keep only known building types and plain numeric fields.
+function cleanObjs(arr){
+  const out=[], seen=new Set();
+  if (!Array.isArray(arr)) return out;
+  for (const o of arr){
+    if (!o || !Object.prototype.hasOwnProperty.call(TYPES,o.t)) continue;
+    const id=o.id|0, x=o.x|0, y=o.y|0;
+    if (id<=0 || seen.has(id) || !inMap(x,y)) continue;
+    seen.add(id);
+    const c={id, t:o.t, x, y, b:Number(o.b)||0};
+    for (const k of ['r','e','p','v','fs']) if (typeof o[k]==='number' && isFinite(o[k])) c[k]=o[k];
+    if (o.s) c.s=1;
+    if (typeof o.c==='string' && Object.prototype.hasOwnProperty.call(CROPS,o.c)) c.c=o.c;
+    out.push(c);
+    if (out.length>=4000) break;
+  }
+  return out;
+}
+
+const NET = {
+  cfg: window.SUNNY_CONFIG || {},
+  sb:null, user:null, me:null, friends:[], discover:[], state:'off', pushedTs:0, busy:false, timer:null,
+  get on(){ return this.state==='on'; },
+  configured(){ return !!(this.cfg.supabaseUrl && this.cfg.supabaseKey); },
+  async rpc(fn,args){ const {data,error}=await this.sb.rpc(fn,args||{}); if (error) throw error; return data; },
+  errText(e){ const m=String((e&&e.message)||''); for (const k in NET_ERR) if (m.includes(k)) return NET_ERR[k]; return '网络不太好，稍后再试'; },
+  refresh(){ if (sheetKind==='friends'||sheetKind==='settings'||sheetKind==='gifts') renderSheet(); if (VW && !VW.home) renderVisit(); },
+
+  async boot(){
+    if (!this.configured() || this.state==='connecting' || this.on) return;
+    this.state='connecting'; this.refresh();
+    if (!this.timer){
+      this.timer=setInterval(()=>this.tick(),30000);
+      document.addEventListener('visibilitychange',()=>{ if (!this.on) return; if (document.hidden) this.push(); else { this.pull(); this.loadFriends(); } });
+    }
+    try {
+      if (!window.supabase) await loadScript('vendor/supabase.js');
+      if (!this.sb){
+        this.sb=window.supabase.createClient(this.cfg.supabaseUrl, this.cfg.supabaseKey,
+          {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, storageKey:'sunnytown.auth'}});
+        // Never await other auth calls inside this callback (supabase-js holds a lock); defer instead.
+        this.sb.auth.onAuthStateChange((ev,ses)=>{ const u=ses&&ses.user; if (!u || !this.user) return;
+          if (u.id!==this.user.id) setTimeout(()=>this.login(u).catch(e=>this.fail(e)),0);
+          else { this.user=u; setTimeout(()=>this.refresh(),0); } });
+      }
+      let {data:{session}}=await this.sb.auth.getSession();
+      if (!session){ const r=await this.sb.auth.signInAnonymously(); if (r.error) throw r.error; session=r.data.session; }
+      await this.login(session.user);
+    } catch(e){ this.fail(e); }
+  },
+  fail(e){ console.warn('online:', e); this.state='error'; this.refresh(); },
+  tick(){ if (this.state==='error') return this.boot(); if (!this.on) return; this.push(); this.pull(); },
+
+  async login(u){
+    this.user=u; this.state='connecting';
+    const me=await this.rpc('st_me'); this.me=me;
+    const fresh = S.level<=1 && S.q<=1;
+    if (me.has_save && S.uid!==me.id){
+      if (fresh) await this.adopt('已读取云端的小镇');
+      else showModal(`<div class="big">云端有一座小镇</div><p>这个账号在云端有「${esc(me.town||'未命名')}」（${me.level} 级），这台设备上的小镇是 ${S.level} 级。要用哪一座？</p><p class="note">没选的那座会被覆盖。</p><div class="gpick"><button class="btn" data-act="useCloud">用云端的</button><button class="btn soft" data-act="useLocal">用这台设备的</button></div>`);
+    } else if (me.has_save && me.save_ts>(S.ts||0)) await this.adopt('已同步其他设备上的进度');
+    else { S.uid=me.id; if (!S.ts) S.ts=Date.now(); }
+    this.state='on';
+    await Promise.all([this.loadFriends(), this.pull()]);
+    await this.push(true);
+    this.refresh();
+  },
+  async adopt(msg){
+    const t=await this.rpc('st_town',{p_id:this.me.id});
+    if (!t || !t.save) return;
+    S=migrate(t.save); S.uid=this.me.id; S.ts=t.save_ts; this.pushedTs=S.ts;
+    bootWorld(); save(); toast(msg);
+  },
+  async push(force){
+    if (!this.on || !this.me || S.uid!==this.me.id) return;
+    const ts=S.ts||Date.now();
+    if (!force && ts<=this.pushedTs) return;
+    const ps=popStats();
+    try {
+      const ok=await this.rpc('st_push',{p_save:S, p_ts:ts, p_level:S.level, p_pop:ps.pop, p_stars:starsOf(ps.pop)});
+      if (ok) this.pushedTs=ts; else await this.adopt('另一台设备上的进度更新，已同步过来');
+    } catch(e){ console.warn('push:', e); }
+  },
+  async pull(){
+    if (!this.on) return;
+    let msgs;
+    try { msgs=await this.rpc('st_inbox'); } catch(e){ return; }
+    if (!Array.isArray(msgs) || !msgs.length) return;
+    const now=Date.now(), helps={};
+    for (const m of msgs){
+      const from='u:'+m.from, name=m.mayor||'一位镇长', g=m.data||{};
+      if (m.kind==='gift'){
+        let gift=null;
+        if (g.k==='energy') gift={k:'energy',n:5};
+        else if (g.k==='coins') gift={k:'coins',n:100+S.level*30};
+        else if (g.k==='goods') gift={k:'goods',n:20+S.level*3};
+        else if (g.k==='item' && GIFT_ITEMS.includes(g.it)) gift={k:'item',it:g.it};
+        if (gift) S.gifts.push({id:S.gid++, from, name, at:now, ...gift});
+      } else if (m.kind==='help') (helps[from] ||= {name, n:0}).n++;
+    }
+    for (const [from,h] of Object.entries(helps))
+      S.gifts.push({id:S.gid++, from, name:h.name, at:now, k:'coins', n:h.n*(10+2*S.level), note:`帮你忙了 ${h.n} 次`});
+    touch(); save();
+    toast(`收到 ${msgs.length} 条邻居的消息，去礼物箱看看`);
+    if (sheetKind==='gifts') renderSheet();
+  },
+  async loadFriends(withDiscover){
+    if (!this.on) return;
+    try {
+      const [f,d]=await Promise.all([this.rpc('st_friends'), withDiscover?this.rpc('st_discover'):null]);
+      this.friends=Array.isArray(f)?f:[]; if (Array.isArray(d)) this.discover=d;
+    } catch(e){ return; }
+    this.refresh();
+  },
+
+  friendNb(p){ return {id:'u:'+p.id, uid:p.id, name:p.mayor||'镇长', town:p.town||'小镇', lv:p.level, col:avaCol(p.id), real:true}; },
+  async visit(uid){
+    if (!this.on){ toast('联机还没连上'); return; }
+    if (this.busy) return; this.busy=true;
+    try {
+      const t=await this.rpc('st_town',{p_id:uid});
+      if (!t || !t.save){ toast('这位镇长的小镇还没上传'); return; }
+      const owned=Array.isArray(t.save.owned)?t.save.owned.map(Boolean):[];
+      const w=makeWorld(cleanObjs(t.save.objs),(x,y)=>inMap(x,y)&&!!owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)],false);
+      w.nb=this.friendNb(t); nbWorlds[w.nb.id]=w;
+      const f=this.friends.find(x=>x.id===uid), h=nbHelp(w.nb.id);
+      h.left = f ? Math.min(h.left, Math.max(0,5-(f.helps||0))) : 0;
+      showTown(w);
+    } catch(e){ toast(this.errText(e)); }
+    finally { this.busy=false; }
+  },
+  async help(nb,o,h){
+    if (this.busy) return; this.busy=true;
+    try {
+      const left=await this.rpc('st_help',{p_id:nb.uid, p_cat:TYPES[o.t].cat});
+      const f=this.friends.find(x=>x.id===nb.uid);
+      if (left<0){ h.left=0; if (f) f.helps=5; toast(`今天已经帮${nb.name}够多忙了，明天再来`); }
+      else { rewardHelp(nb,o,h); h.left=left; if (f) f.helps=5-left; }
+      touch(); renderVisit();
+    } catch(e){ toast(this.errText(e)); }
+    finally { this.busy=false; }
+  },
+  async addFriend(code){
+    code=String(code||'').trim();
+    if (!code){ toast('先输入朋友的好友码'); return; }
+    if (!this.on){ toast('联机还没连上'); return; }
+    try {
+      const f=await this.rpc('st_add_friend',{p_code:code});
+      if (!this.friends.some(x=>x.id===f.id)) this.friends.unshift(f);
+      this.discover=this.discover.filter(x=>x.id!==f.id);
+      toast(`${f.mayor||'新朋友'}成了你的邻居`); this.refresh();
+    } catch(e){ toast(this.errText(e)); }
+  },
+  async removeFriend(uid){
+    try { await this.rpc('st_remove_friend',{p_id:uid}); this.friends=this.friends.filter(x=>x.id!==uid); toast('已删除好友'); this.refresh(); }
+    catch(e){ toast(this.errText(e)); }
+  },
+  giftPicker(uid){
+    const f=this.friends.find(x=>x.id===uid); if (!f) return;
+    if (f.gifted){ toast(`今天已经给${f.mayor||'这位镇长'}送过礼物了`); return; }
+    showModal(`<div class="big">送礼物</div><p>送给${esc(f.mayor||'镇长')}一份礼物。每天每位好友能送一次，不花你的东西。</p><div class="gpick">
+      <button class="btn soft" data-gk="energy" data-to="${uid}">${boltIc}体力</button><button class="btn soft" data-gk="coins" data-to="${uid}">${coinIc}金币</button>
+      <button class="btn soft" data-gk="goods" data-to="${uid}">${goodsIc}货物</button><button class="btn soft" data-gk="item" data-to="${uid}">装饰</button></div>
+      <button class="btn soft" data-act="closeModal">取消</button>`);
+  },
+  async sendGift(uid,k){
+    const f=this.friends.find(x=>x.id===uid); closeModal(); if (!f) return;
+    try {
+      const it=k==='item'?GIFT_ITEMS[Math.floor(Math.random()*GIFT_ITEMS.length)]:null;
+      const ok=await this.rpc('st_gift',{p_id:uid, p_kind:k, p_item:it});
+      f.gifted=true; toast(ok?`礼物已经寄给${f.mayor||'镇长'}了`:`今天已经给${f.mayor||'这位镇长'}送过礼物了`); this.refresh();
+    } catch(e){ toast(this.errText(e)); }
+  },
+  async setName(mayor,town){
+    mayor=String(mayor||'').trim(); town=String(town||'').trim();
+    if (!mayor || !town){ toast('镇长昵称和小镇名字都要填'); return; }
+    try { await this.rpc('st_set_name',{p_mayor:mayor, p_town:town}); this.me.mayor=mayor; this.me.town=town; toast('名字保存好了'); this.push(true); this.refresh(); }
+    catch(e){ toast(this.errText(e)); }
+  },
+  redirect(){ return location.origin+location.pathname; },
+  async bindEmail(email){
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return; }
+    const {error}=await this.sb.auth.updateUser({email},{emailRedirectTo:this.redirect()});
+    if (error){ toast(/already|registered|exists/i.test(error.message)?'这个邮箱已经绑定过别的小镇了':'发送失败，稍后再试'); return; }
+    toast('确认邮件已发出，点邮件里的链接就绑定好了'); this.refresh();
+  },
+  async emailLogin(email){
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return; }
+    const {error}=await this.sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:this.redirect()}});
+    toast(error?'这个邮箱还没有绑定过小镇':'登录链接已发到邮箱，请在这台设备上打开它');
+  },
+
+  statusHTML(){
+    if (this.state==='error') return `<p class="note">联机暂时连不上，会自动重试。<button class="lnk" data-act="netRetry">现在重试</button></p>`;
+    return `<p class="note">正在连接联机服务…</p>`;
+  },
+  // Top of the friends sheet: own name, friend code, add-by-code.
+  friendsTopHTML(){
+    if (!this.configured()) return '';
+    if (!this.on) return this.statusHTML();
+    const me=this.me; let h='';
+    if (!me.mayor) h+=`<h3>先起个名字</h3><p class="note">朋友加你、拜访你时，会看到镇长昵称和小镇名字。</p><div class="frm"><input class="inp" id="nmMayor" maxlength="12" placeholder="镇长昵称"><input class="inp" id="nmTown" maxlength="12" placeholder="小镇名字"><button class="btn" data-act="saveName">好了</button></div>`;
+    return h+`<div class="row"><div class="grow"><div class="t2">我的好友码</div><div class="code">${esc(me.code)}</div></div><button class="btn soft" data-act="copyCode">复制</button></div>
+      <div class="frm"><input class="inp" id="fcode" maxlength="6" placeholder="输入朋友的好友码" autocomplete="off" autocapitalize="characters"><button class="btn" data-act="addFriend">加好友</button></div>`;
+  },
+  friendRowsHTML(){
+    return this.friends.map(f=>`<div class="row"><span class="ava" style="background:${avaCol(f.id)}">${ini(f.mayor)}</span><div class="grow"><div class="t1">${esc(f.mayor||'镇长')} · ${esc(f.town||'小镇')}</div><div class="t2">${f.level|0} 级 · ${f.stars|0} 星 · 今天还能帮忙 ${Math.max(0,5-(f.helps|0))} 次<button class="lnk" data-unfriend="${esc(f.id)}">删除好友</button></div></div><div class="acts2"><button class="btn" data-visit="u:${esc(f.id)}">拜访</button><button class="btn sun" data-sendgift="${esc(f.id)}" ${f.gifted?'disabled':''}>${f.gifted?'已送':'送礼'}</button></div></div>`).join('');
+  },
+  discoverHTML(){
+    if (!this.on || !this.discover.length) return '';
+    return `<h3>最近上线的镇长</h3><div class="list">${this.discover.map(p=>`<div class="row"><span class="ava" style="background:${avaCol(p.id)}">${ini(p.mayor)}</span><div class="grow"><div class="t1">${esc(p.mayor)} · ${esc(p.town)}</div><div class="t2">${p.level|0} 级 · 人口 ${fmtNum(p.pop|0)}</div></div><div class="acts2"><button class="btn soft" data-visit="u:${esc(p.id)}">看看</button><button class="btn" data-addcode="${esc(p.code)}">加好友</button></div></div>`).join('')}</div>`;
+  },
+  visitHTML(nb,h){
+    const f=this.friends.find(x=>x.id===nb.uid), d=!f&&this.discover.find(x=>x.id===nb.uid);
+    const tip=!f?'还不是好友，只能参观':h.left?`点冒出爱心的地方帮忙，今天还能帮 ${h.left} 次`:'今天的忙都帮完了';
+    const extra=f?`<button class="btn sun" data-sendgift="${esc(f.id)}" ${f.gifted?'disabled':''}>${f.gifted?'已送礼':'送礼'}</button>`:d?`<button class="btn sun" data-addcode="${esc(d.code)}">加好友</button>`:'';
+    return `<span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${esc(nb.name)}的${esc(nb.town)}</div><div class="t2">${tip}</div></div>${extra}<button class="btn" data-act="goHome"><svg class="ic"><use href="#i-home"/></svg>回家</button>`;
+  },
+  settingsHTML(){
+    if (!this.configured()) return `<h3>联机</h3><p class="note">这个版本没有开启联机，邻居都是小镇里的老居民。部署时按 README 配好 Supabase，就能和真实的朋友做邻居。</p>`;
+    if (!this.on) return `<h3>联机</h3>${this.statusHTML()}`;
+    const me=this.me, u=this.user||{};
+    let h=`<h3>联机</h3><p class="note">好友码 <b>${esc(me.code)}</b>。在「好友」里加好友、去朋友家帮忙、互相送礼。</p>
+      <div class="frm"><input class="inp" id="nmMayor" maxlength="12" placeholder="镇长昵称" value="${esc(me.mayor)}"><input class="inp" id="nmTown" maxlength="12" placeholder="小镇名字" value="${esc(me.town)}"><button class="btn" data-act="saveName">保存名字</button></div>`;
+    if (u.email) h+=`<p class="note">已绑定邮箱 ${esc(u.email)}。在别的设备上用这个邮箱登录，就能接着玩这座小镇。</p>`;
+    else {
+      h+=u.new_email ? `<p class="note">确认邮件已发到 ${esc(u.new_email)}，点邮件里的链接完成绑定。</p>`
+        : `<p class="note">现在是游客身份，账号只存在这个浏览器里。绑定邮箱后，换设备、清理浏览器都能找回小镇和好友。</p>`;
+      h+=`<div class="frm"><input class="inp" id="emBind" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="bindEmail">绑定邮箱</button></div>
+        <p class="note">在别的设备上绑定过邮箱？用它登录：</p><div class="frm"><input class="inp" id="emLogin" type="email" placeholder="绑定过的邮箱" autocomplete="email"><button class="btn soft" data-act="emailLogin">发送登录链接</button></div>`;
+    }
+    return h;
+  },
+};
 
 /* ================= UI events ================= */
 document.addEventListener('click',e=>{
@@ -1448,7 +1741,7 @@ document.addEventListener('click',e=>{
   if (d.dock){
     const k=d.dock;
     if (k==='build') return sheetKind==='shop'?closeSheet():openSheet('shop');
-    if (k==='friends'||k==='gifts'||k==='settings') return sheetKind===k?closeSheet():openSheet(k);
+    if (k==='friends'||k==='gifts'||k==='settings'){ if (sheetKind===k) return closeSheet(); openSheet(k); if (k==='friends') NET.loadFriends(true); else if (k==='gifts') NET.pull(); return; }
     closeSheet();
     if (k==='road') return setMode('road');
     if (k==='move') return setMode('move');
@@ -1461,6 +1754,10 @@ document.addEventListener('click',e=>{
   if (d.seed){ const o=HW.byId.get(seedTarget); if (o && !o.c) plant(o,d.seed); closeSheet(); return; }
   if (d.visit) return visit(d.visit);
   if (d.gift){ takeGift(+d.gift); toast('收下了'); renderSheet(); return; }
+  if (d.addcode) return NET.addFriend(d.addcode);
+  if (d.sendgift) return NET.giftPicker(d.sendgift);
+  if (d.gk) return NET.sendGift(d.to, d.gk);
+  if (d.unfriend){ if (!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent='再点一次确认删除'; setTimeout(()=>{ if (b.isConnected){ b.classList.remove('armed'); b.textContent='删除好友'; } },3500); return; } return NET.removeFriend(d.unfriend); }
   const o = cardId!=null ? HW.byId.get(cardId) : null;
   switch (d.act){
     case 'closeCard': return closeCard();
@@ -1483,6 +1780,15 @@ document.addEventListener('click',e=>{
     case 'toggleQuest': questMin=!questMin; hudCache.quest=null; return renderQuest();
     case 'claimQuest': e.stopPropagation(); return claimQuest();
     case 'goHome': return goHome();
+    case 'copyCode': { const c=NET.me&&NET.me.code; if (!c) return; try { navigator.clipboard.writeText(c).then(()=>toast('好友码已复制'),()=>toast(`好友码：${c}`)); } catch(err){ toast(`好友码：${c}`); } return; }
+    case 'addFriend': return NET.addFriend(($('fcode')||{}).value);
+    case 'saveName': return NET.setName(($('nmMayor')||{}).value, ($('nmTown')||{}).value);
+    case 'bindEmail': return NET.bindEmail(($('emBind')||{}).value);
+    case 'emailLogin': return NET.emailLogin(($('emLogin')||{}).value);
+    case 'useCloud': return NET.adopt('已读取云端的小镇').then(closeModal);
+    case 'useLocal': { closeModal(); S.uid=NET.me.id; touch(); return NET.push(true); }
+    case 'netRetry': return NET.boot();
+    case 'install': { if (!installEvt) return; installEvt.prompt(); installEvt.userChoice.finally(()=>{ installEvt=null; if (sheetKind==='settings') renderSheet(); }); return; }
     case 'takeAll': { const n=S.gifts.length; while (S.gifts.length) takeGift(S.gifts[0].id); toast(`收下了 ${n} 份礼物`); return renderSheet(); }
     case 'copySave': { const ta=$('saveCode'); ta.value=encodeSave(); const sel=()=>{ ta.focus(); ta.select(); toast('已选中存档码，按 Ctrl+C 复制'); }; try { navigator.clipboard.writeText(ta.value).then(()=>toast('存档码已复制'),sel); } catch(err){ sel(); } return; }
     case 'loadSave': { try { const data=decodeSave($('loadCode').value); if (!data || !Array.isArray(data.objs)) throw 0; S=migrate(data); bootWorld(); save(); closeSheet(); toast('存档已读取'); } catch(err){ toast('存档码不对，请检查是否复制完整'); } return; }
@@ -1536,6 +1842,8 @@ function start(){
   window.addEventListener('resize',resize);
   if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+  NET.boot();
   window.addEventListener('pagehide',save);
   requestAnimationFrame(ts=>{ last=ts; frame(ts); });
 }
