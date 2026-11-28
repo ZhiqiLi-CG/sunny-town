@@ -1728,7 +1728,7 @@ function genTown(nb){
   for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
   const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
   for (let i=0;i<300&&farms<3+Math.floor(nb.lv/3);i++){ const x=lo+Math.floor(r()*(hi-lo-1)), y=lo+Math.floor(r()*(hi-lo-1)); if (put('farm',x,y,{c:crops[Math.floor(r()*crops.length)],fs:r()<0.6?3:2})) farms++; }
-  const dec=['tree','tree','flowers','bench','lamp','sakura','statue','fountain'].filter(k=>TYPES[k].lv<=nb.lv);
+  const dec=['tree','tree','pine','flowers','flowerbed','hedge','bench','lamp','mailbox','maple','picnic','parasol','sakura','palm','topiary','statue','fountain'].filter(k=>TYPES[k].lv<=nb.lv);
   for (let i=0;i<500;i++){ const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (r()<0.55) put(dec[Math.floor(r()*dec.length)],x,y); }
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && buildable(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
   const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
