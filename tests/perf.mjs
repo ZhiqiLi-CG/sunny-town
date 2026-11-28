@@ -1,0 +1,34 @@
+// Frame time on a grown town: the bot plays N days on a fast clock, then we time real frames at two zoom levels.
+// usage: node perf.mjs [days]
+import fs from 'fs'; import path from 'path';
+import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
+const DAYS = +(process.argv[2] || 10), OUT = path.join(OUTROOT, 'perf'); fs.mkdirSync(OUT, { recursive: true });
+const HOOK = `window.__g={get S(){return S}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, buildable, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, centerOn, cam, confetti, bootWorld, save, inMap, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y};`;
+await serveGame(8870, { hook: HOOK });
+const browser = await launch(); const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const day0 = new Date(2026, 11, 1).getTime();
+await ctx.addInitScript(`(()=>{ const rn=Date.now.bind(Date); let off=0; Date.now=()=>rn()+off; window.__setTime=t=>{ off=t-rn(); }; })();`);
+const pg = await ctx.newPage(); await pg.goto('http://localhost:8870/'); await pg.waitForFunction(() => window.__g && __g.S);
+await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
+const sessions = [8, 10, 12, 14, 16, 18, 20, 22].map(h => [h * 60, 15]);
+for (let d = 0; d < DAYS; d++) for (let i = 0; i < sessions.length; i++) {
+  const [st, len] = sessions[i], next = i + 1 < sessions.length ? sessions[i + 1][0] : sessions[0][0] + 1440;
+  await pg.evaluate(([b, st, len, gap]) => { for (let m = 0; m < len; m++) { __setTime(b + (st + m) * 60000); __bot.tick(len - m, gap); } __g.goHome(); }, [day0 + d * 86400000, st, len, next - st - len]);
+}
+const stats = await pg.evaluate(() => ({ objs: __g.S.objs.length, buildings: __g.S.objs.filter(o => !['road', 'wild', 'rock'].includes(o.t)).length, pop: __g.popStats().pop }));
+for (const [name, z] of [['near', 1.0], ['far', 0.3]]) {
+  await pg.evaluate(z => { __g.closeModal(); __g.centerOn(z > 0.5 ? __g.HOME_X : 33, z > 0.5 ? __g.HOME_Y : 32); __g.cam.z = z; }, z);
+  await pg.waitForTimeout(1500);   // let sprites fill the cache
+  const ms = await pg.evaluate(() => new Promise(ok => { const ts = []; let last = performance.now(); const f = now => { ts.push(now - last); last = now; if (ts.length < 120) requestAnimationFrame(f); else ok(ts); }; requestAnimationFrame(f); }));
+  ms.sort((a, b) => a - b); console.log(name, `median ${ms[60].toFixed(1)} ms  p90 ${ms[108].toFixed(1)} ms`);
+  await pg.screenshot({ path: path.join(OUT, `${name}.png`) });
+}
+if (process.argv.includes('--profile')) {   // which functions take the time (self time, sampled)
+  const cdp = await ctx.newCDPSession(pg); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start');
+  await pg.waitForTimeout(3000); const { profile } = await cdp.send('Profiler.stop');
+  const self = {}; const dt = (profile.endTime - profile.startTime) / profile.samples.length; const byId = new Map(profile.nodes.map(n => [n.id, n]));
+  for (const id of profile.samples) { const n = byId.get(id); const k = n.callFrame.functionName || '(' + n.callFrame.url.split('/').pop() + ')'; self[k] = (self[k] || 0) + dt; }
+  const tot = Object.values(self).reduce((a, b) => a + b, 0);
+  console.log(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${k} ${(100 * v / tot).toFixed(1)}%`).join(' | '));
+}
+console.log('town', JSON.stringify(stats)); await browser.close(); process.exit(0);

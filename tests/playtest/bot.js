@@ -82,7 +82,9 @@
   function takeGifts() { G.dailyGifts(); while (S().gifts.length) G.takeGift(S().gifts[0].id); }
 
   function chooseTop(list) {   // build the best of the top two unlocked tiers that we can afford and place; else save up
-    const u = unlocked(list); for (let i = u.length - 1; i >= Math.max(0, u.length - 2); i--) if (place(u[i])) return true; return false; }
+    const u = unlocked(list), top = u.slice(Math.max(0, u.length - 3)).reverse();
+    if (top.length > 1 && Math.random() < 0.45) top.push(top.shift());   // some variety: not always the very best tier
+    for (const k of top) if (place(k)) return true; return false; }
   function upgrade(list) {     // land-limited: replace the cheapest same-footprint building with the top unlocked tier
     const u = unlocked(list); if (!u.length) return false;
     for (const top of [...u].reverse()) {
@@ -116,7 +118,7 @@
   function canPlace3(t, x, y) { const fp = footprint(t, x, y); return !!fp && fp.length === 0; }
   function placeDecor() {
     const u = unlocked(DECOR).filter(k => T[k].w === 1).sort((a, b) => T[b.bonus] - T[a.bonus]); if (!u.length) return false;
-    const k = u.sort((a, b) => T[b].bonus / T[b].cost - T[a].bonus / T[a].cost).find(k => S().coins > T[k].cost * 6) || null; if (!k) return false;
+    const afford = u.filter(k => S().coins > T[k].cost * 6); if (!afford.length) return false; const k = afford[Math.floor(Math.random() * afford.length)];
     const earners = S().objs.filter(o => (T[o.t].cat === 'house' || T[o.t].cat === 'shop') && built(o) && G.decorBonus(o) < 60);
     if (!earners.length) return false;
     let best = null, bv = 0;

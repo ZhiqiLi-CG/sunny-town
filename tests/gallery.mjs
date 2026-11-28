@@ -26,10 +26,14 @@ const groups = await pg.evaluate(() => {
     out.push({ cat: cs.join('+'), x0: start[0], y0: start[1], y1: y + rowH }); y0 = y + rowH + 3;
   }
   __g.bootWorld(); return out; });
-for (const g of groups) {
-  const cy = (g.y0 + g.y1) / 2;
-  await pg.evaluate(([x, y]) => { __g.centerOn(x, y); __g.cam.z = 1.05; }, [23, cy]); await pg.waitForTimeout(600);
-  await pg.screenshot({ path: path.join(OUT, `${g.cat}.png`) });
+// close-up of every building, then one contact sheet per category (needs ffmpeg for the sheet)
+const list = await pg.evaluate(() => __g.S.objs.filter(o => !['road', 'station', 'harbor', 'oilrig', 'bridge'].includes(o.t)).map(o => ({ t: o.t, x: o.x, y: o.y, w: __g.TYPES[o.t].w, h: __g.TYPES[o.t].h, cat: __g.TYPES[o.t].cat })));
+fs.rmSync(path.join(OUT, 'one'), { recursive: true, force: true }); fs.mkdirSync(path.join(OUT, 'one'), { recursive: true });
+let i = 0;
+for (const b of list) {
+  const z = b.w >= 3 ? 1.5 : 2.0;
+  await pg.evaluate(([x, y, z]) => { __g.centerOn(x, y); __g.cam.z = z; }, [b.x + b.w / 2, b.y + b.h / 2, z]); await pg.waitForTimeout(120);
+  await pg.screenshot({ path: path.join(OUT, 'one', `${b.cat}_${String(i++).padStart(2, '0')}_${b.t}.png`), clip: { x: 1400 / 2 - 210, y: 860 / 2 - 300, width: 420, height: 420 } });
 }
-console.log('groups', JSON.stringify(groups), 'errors', errs.length ? errs : 'none');
+console.log('buildings', list.length, 'errors', errs.length ? errs : 'none');
 await browser.close(); process.exit(0);
