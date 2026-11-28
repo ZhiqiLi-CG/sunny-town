@@ -1,4 +1,4 @@
-// Highlight reel for showing the game to new players: a grown town, close-up shots with smooth camera moves and
+// Highlight reel for showing the game to new players: a planned showcase town, close-up shots with smooth camera moves and
 // visible taps, captured frame by frame on a virtual clock so the video is smooth however slow the machine is.
 // usage: node highlight.mjs   → tests/out/highlight/highlight.mp4 (needs ffmpeg with libx264)
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
@@ -6,7 +6,7 @@ import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const OUT = path.join(OUTROOT, 'highlight'), FR = path.join(OUT, 'frames');
 fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR, { recursive: true });
 const FPS = 30, DT = 1000 / FPS, VW_ = 1280, VH_ = 720, DSF = 1.5;
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, buildable, hasView, hash2, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, visit, centerOn, cam, confetti, bootWorld, save, inMap, setMode, setGhost, confirmPlace, unlockFixed, startTrade, sendShip, buyShip, startOil, fixedTap, renderQuest, objTop, topZ, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y, RAIL_X, RAIL_Y0, MOVE_MS, P,
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, buildable, hasView, hash2, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, visit, centerOn, cam, confetti, bootWorld, save, inMap, setMode, setGhost, confirmPlace, unlockFixed, startTrade, sendShip, buyShip, startOil, fixedTap, renderQuest, objTop, topZ, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y, RAIL_X, RAIL_Y0, MOVE_MS, P, clouds, TERR, riverX, floats, puffs,
   setQuestMin(v){ questMin=v; hudCache.quest=null; renderQuest(); },
   t2s(x,y,z){ const p=P(x,y,z||0); return {x:(p[0]-cam.x)*cam.z+W/2, y:(p[1]-cam.y)*cam.z+H/2}; }};`;
 await serveGame(8880, { hook: HOOK });
@@ -29,40 +29,124 @@ await pg.goto('http://localhost:8880/'); await pg.waitForFunction(() => window._
 await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
 const ev = (f, a) => pg.evaluate(f, a);
 
-// ---------- 1. grow a town: 12 days of an active player ----------
-const sessions = [8, 10, 12, 14, 16, 18, 20, 22].map(h => [h * 60, 15]);
-for (let d = 0; d < 12; d++) for (let i = 0; i < sessions.length; i++) {
-  const [st, len] = sessions[i], next = i + 1 < sessions.length ? sessions[i + 1][0] : sessions[0][0] + 1440;
-  await ev(([b, st, len, gap]) => { for (let m = 0; m < len; m++) { __setTime(b + (st + m) * 60000); __bot.tick(len - m, gap); } __g.goHome(); }, [day0 + d * 86400000, st, len, next - st - len]);
-}
-console.log('town grown', JSON.stringify(await ev(() => __bot.stats())).slice(0, 140));
-
-// ---------- 2. stage it: open the facilities, landmarks near the centre, lots to collect ----------
+// ---------- 1. plan a showcase town ----------
+// Streets every 5 tiles make 4x4 lots. The town hall square sits in the middle with a clock tower; around it a
+// downtown of mixed high-rises and colourful shop rows; waterfront lots get villas with pools and palms; further out
+// garden houses, parks, playgrounds and public buildings; farms by the railway; a riverside park across the bridge.
 const stage = await ev(() => {
-  const g = __g, S = g.S, T = g.TYPES, now = Date.now();
+  const g = __g, S = g.S, T = g.TYPES, N = g.N, now = Date.now();
   __setTime(now + 3 * 3600000);
-  S.level = Math.max(S.level, 24); S.coins = Math.max(S.coins, 400000); S.goods = Math.max(S.goods, 3000); S.energy = 60;
-  for (const o of S.objs) if (T[o.t].cat === 'fixed'){ const bx = Math.floor((o.t === 'bridge' ? o.x - 1 : o.x) / 6), by = Math.floor(o.y / 6); S.owned[by * g.NB + bx] = true; }
+  const t = Date.now(), H = [47.5, 46.5];
+  const hr = (a, b) => g.hash2(a * 13 + 7, b * 29 + 3);
+  S.level = 26; S.xp = 1200; S.coins = 286500; S.goods = 3200; S.energy = 44; S.q = g.QUESTS.length;
+  for (let by = 0; by < g.NB; by++) for (let bx = 0; bx < g.NB; bx++){ const cx = bx * 6 + 3, cy = by * 6 + 3; S.owned[by * g.NB + bx] = Math.abs(cx - H[0]) <= 19 && Math.abs(cy - H[1]) <= 17; }
+  // keep only the town hall and the fixed facilities
+  S.objs = S.objs.filter(o => o.t === 'hall' || T[o.t].cat === 'fixed');
   g.bootWorld();
   for (const k of ['station', 'harbor', 'oilrig', 'bridge']){ const o = S.objs.find(o => o.t === k); g.unlockFixed(g.HW.byId.get(o.id)); }
-  const placeNear = k => { let sp = __bot.findSpot(k, false) || __bot.findSpot(k, true); if (!sp) return null; for (const o of sp.wild || []) g.clearWild(o); return g.addObj(k, sp.x, sp.y, { b: T[k].steps || 0 }); };
-  const shows = ['ferris', 'clocktower', 'balloon', 'fountain', 'hospital', 'stadium'].map(placeNear).filter(Boolean).map(o => ({ t: o.t, x: o.x, y: o.y }));
-  const t = Date.now();
-  for (const o of S.objs){ const D = T[o.t]; if (!g.isBuilt(o)) continue; if (D.cat === 'house') o.r = t - 1000; if (D.cat === 'shop'){ o.s = 1; o.e = t - 1000; } }
+  const free = (x, y) => g.inMap(x, y) && g.HW.owned(x, y) && g.buildable(x, y) && !g.HW.grid[y * N + x];
+  const fails = {}; const put = (k, x, y, ex) => { const D = T[k]; if (!D){ fails['?' + k] = (fails['?' + k] || 0) + 1; return null; } for (let dy = 0; dy < D.h; dy++) for (let dx = 0; dx < D.w; dx++) if (!free(x + dx, y + dy)){ if (D.w > 1) fails[k] = (fails[k] || 0) + 1; return null; }
+    const o = g.addObj(k, x, y, { b: D.steps || 0, ...ex }); if (D.cat === 'house') o.r = t + 3600000 * (1 + hr(x, y) * 3); if (D.cat === 'shop'){ o.s = 1; o.e = t + 3600000 * (1 + hr(y, x) * 3); } return o; };
+  // streets (a level crossing where a street meets the railway; no street running along it)
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    if (x % 5 && y % 5) continue; if (!g.HW.owned(x, y) || g.HW.grid[y * N + x]) continue;
+    const k = g.TERR[y * N + x]; if (!(g.buildable(x, y) || (k === 2 && y % 5 === 0))) continue;
+    if (x === g.RAIL_X && y % 5) continue;
+    g.addObj('road', x, y); }
+  // the lots
+  const lots = [];
+  for (let y0 = 1; y0 < N - 4; y0 += 5) for (let x0 = 1; x0 < N - 4; x0 += 5){
+    let n = 0; for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) if (free(x0 + dx, y0 + dy)) n++;
+    if (!n) continue; const cx = x0 + 2, cy = y0 + 2, d = Math.max(Math.abs(cx - H[0]), Math.abs(cy - H[1]));
+    const across = cx > g.riverX(cy) + 1;
+    lots.push({ x0, y0, n, d, cx, cy, across, view: g.hasView(T.villa, x0, y0), r: hr(x0, y0) }); }
+  const full = l => l.n === 16;
+  const strip = (l, kinds) => { let i = 0; for (const [dx, dy] of [[3, 0], [3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [0, 3]]) put(kinds[i++ % kinds.length], l.x0 + dx, l.y0 + dy); };
+  const quad = (l, kinds) => { let i = 0; for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) put(kinds[i++ % kinds.length], l.x0 + dx, l.y0 + dy); };
+  const pickN = (arr, n, s) => { const out = []; for (let i = 0; i < n; i++) out.push(arr[Math.floor(hr(s * 7 + i, i * 3 + s) * arr.length)]); return out; };
+  const HIGH3 = ['glasstower', 'seaview', 'tower', 'hotel', 'mall', 'cinema', 'market', 'arcade', 'electro'];
+  const SHOP2 = ['bakery', 'tea', 'dessert', 'burger', 'pizza', 'florist', 'cafe', 'bookstore', 'boutique', 'fruit', 'grocery', 'breakfast'];
+  const RES2 = ['cottage', 'duplex', 'row', 'bungalow', 'brick', 'cottage', 'duplex', 'cabin'];
+  const PUB3 = ['school', 'hospital', 'university', 'museum', 'stadium'], PUB2 = ['police', 'fire', 'clinic', 'library', 'post'];
+  const STRIPS = { city: ['tree', 'lamp'], villa: ['palm', 'flowerbed', 'palm', 'parasol'], pub: ['hedge', 'hedge', 'flagpole', 'hedge'], green: ['sakura', 'bench', 'maple', 'flowerbed'] };
+  let reserve = null, plaza = false, pubs = 0, shops = 0, farmLots = 0, towers = 0;
+  const hallLot = l => l.x0 <= 47 && 47 <= l.x0 + 3 && l.y0 <= 46 && 46 <= l.y0 + 3;
+  const order = lots.slice().sort((a, b) => a.d - b.d);
+  // a waterfront lot near the centre stays empty for the "build a villa" shot
+  reserve = order.find(l => full(l) && l.view && !l.across && l.d >= 5 && l.d <= 16);
+  for (const l of order){
+    if (l === reserve) continue;
+    const { x0, y0 } = l;
+    if (l.across){   // riverside park
+      if (full(l) && !S.objs.some(o => o.t === 'ferris')){ put('ferris', x0, y0); strip(l, ['palm', 'flowerbed']); continue; }
+      if (full(l) && !S.objs.some(o => o.t === 'balloon')){ put('balloon', x0, y0); put('gazebo', x0 + 2, y0 + 2); put('palm', x0 + 2, y0); put('palm', x0, y0 + 2); continue; }
+      for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) if ((dx + dy) % 2 === 0) put(['palm', 'parasol', 'sakura', 'flowerbed'][(dx + dy * 2) % 4], x0 + dx, y0 + dy);
+      continue; }
+    if (!full(l)){   // coast and riverbank corners: small houses where they fit, then palms, umbrellas and flowers
+      for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]) put(l.view ? ['cottage', 'duplex', 'bungalow'][Math.floor(hr(x0 + dx, y0 + dy) * 3)] : pickN(RES2, 1, x0 + dx * 5 + dy)[0], x0 + dx, y0 + dy);
+      for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) if ((dx * 3 + dy) % 3 === 0) put(g.TERR[(y0 + dy) * N + x0 + dx] === 4 ? (hr(dx, dy) < 0.5 ? 'parasol' : 'palm') : ['tree', 'flowerbed', 'sakura'][(dx + dy) % 3], x0 + dx, y0 + dy);
+      continue; }
+    // east of the railway, where the train leaves the station, only low houses (taller ones would hide the train)
+    const byRail = x0 === g.RAIL_X + 1 && y0 >= 24 && y0 <= 41 && !hallLot(l);
+    if (x0 + 3 < g.RAIL_X && x0 + 3 >= g.RAIL_X - 6 && l.d > 9 && farmLots < 3){ farmLots++;   // a few fields by the railway
+      const crops = ['wheat', 'corn', 'strawberry', 'pumpkin'];
+      let i = 0; for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]){ const c = crops[(i + x0) % 4], C = g.CROPS[c]; put('farm', x0 + dx, y0 + dy, { c, p: t - C.t * 1000 * (i === 1 ? 1.2 : 0.4 + 0.15 * i) }); i++; }
+      continue; }
+    if (hallLot(l)){   // the town hall square
+      for (const [dx, dy, k] of [[0, 0, 'flowerbed'], [3, 0, 'flowerbed'], [0, 3, 'flowerbed'], [3, 3, 'flowerbed'], [0, 1, 'lamp'], [3, 1, 'lamp'], [0, 2, 'bench'], [3, 2, 'bench'], [1, 3, 'topiary'], [2, 3, 'topiary'], [1, 0, 'sakura'], [2, 0, 'sakura']]) put(k, x0 + dx, y0 + dy);
+      continue; }
+    if (!plaza && l.d <= 5){ plaza = true;   // clock tower square
+      put('clocktower', x0 + 1, y0 + 1); put('fountain', x0 + 1, y0 + 1);
+      for (const [dx, dy, k] of [[0, 0, 'flowerbed'], [3, 0, 'flowerbed'], [0, 3, 'flowerbed'], [3, 3, 'flowerbed'], [1, 0, 'bench'], [2, 0, 'lamp'], [0, 1, 'lamp'], [0, 2, 'bench'], [3, 1, 'sakura'], [3, 2, 'sakura'], [1, 3, 'topiary'], [2, 3, 'topiary']]) put(k, x0 + dx, y0 + dy);
+      continue; }
+    if (l.view && hr(y0 + 3, x0) < 0.6){   // waterfront villas (a sea-view tower now and then near the centre)
+      if (l.d <= 8 && l.r < 0.3){ put('seaview', x0, y0); strip(l, STRIPS.city); }
+      else { put(l.r < 0.5 ? 'villa' : 'mansion', x0, y0); strip(l, STRIPS.villa); }
+      continue; }
+    // downtown: mostly towers with shop rows between; further out: garden houses with the odd tower, parks and public buildings
+    const r = l.r, ring = l.d <= 7 ? 0 : l.d <= 13 ? 1 : 2;
+    const [pTower, pShop, pPub] = [[0.6, 0.28, 0.04], [0.34, 0.14, 0.16], [0.1, 0.04, 0.22]][ring];
+    if (byRail){   // fields beside the line so the train stays in view
+      const crops = ['wheat', 'corn', 'strawberry', 'pumpkin']; let i = 0;
+      for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [2, 2]]){ const c = crops[(i + y0) % 4], C = g.CROPS[c]; put('farm', x0 + dx, y0 + dy, { c, p: t - C.t * 1000 * (0.3 + 0.2 * i) }); i++; }
+      continue; }
+    if (ring === 0 || r < pTower){   // the skyline: tall towers round the centre, mixed blocks further out
+      const TALL = ['glasstower', 'seaview', 'hotel', 'tower', 'glasstower', 'seaview'];
+      put(ring === 0 ? TALL[(towers++) % TALL.length] : HIGH3[Math.floor(hr(y0, x0) * HIGH3.length)], x0, y0); strip(l, hr(x0, 9) < 0.5 ? STRIPS.city : STRIPS.green); continue; }
+    if (r < pTower + pShop){ shops++; quad(l, pickN(SHOP2, 4, x0 + y0)); continue; }
+    if (r < pTower + pShop + pPub){ pubs++;
+      if (pubs % 3 === 0){ put('park', x0, y0); put('fountain', x0 + 2, y0 + 2); put('swing', x0 + 2, y0); put('slide', x0 + 3, y0 + 1); put('picnic', x0, y0 + 2); put('bench', x0 + 1, y0 + 3); put('maple', x0 + 3, y0); put('sakura', x0, y0 + 3); continue; }
+      if (pubs % 3 === 1){ put(PUB3[pubs % PUB3.length], x0, y0); strip(l, STRIPS.pub); continue; }
+      quad(l, [PUB2[pubs % PUB2.length], PUB2[(pubs + 2) % PUB2.length], 'park', pickN(RES2, 1, x0)[0]]); continue; }
+    if (ring === 0){ quad(l, ['apartment', ...pickN(SHOP2, 2, x0 * 5 + y0), 'apartment']); continue; }
+    quad(l, [...pickN(RES2, 3, x0 * 3 + y0), ring === 1 && hr(y0, 5) < 0.5 ? 'apartment' : pickN(RES2, 1, y0)[0]]);   // garden houses, the odd apartment block
+  }
+  // enough public buildings for everyone who lives here
+  let ps = g.popStats();
+  for (const l of order.slice().reverse()){ if (ps.cap >= ps.pop * 1.05) break; if (l === reserve || l.across || !full(l)) continue;
+    const here = S.objs.filter(o => o.x >= l.x0 && o.x < l.x0 + 4 && o.y >= l.y0 && o.y < l.y0 + 4);
+    if (l.d <= 9 || !here.length || here.some(o => T[o.t].cat !== 'house' || !T[o.t].low)) continue;   // outer garden-house lots only
+    for (const o of here) g.removeObj(o); put(PUB3[(pubs++) % PUB3.length], l.x0, l.y0); strip(l, STRIPS.pub); ps = g.popStats(); }
+  // money to collect around the centre
+  for (const o of S.objs){ const D = T[o.t]; if (Math.max(Math.abs(o.x - H[0]), Math.abs(o.y - H[1])) > 9) continue;
+    if (D.cat === 'house' && hr(o.x, o.y) < 0.55) o.r = t - 1000; if (D.cat === 'shop' && hr(o.y, o.x) < 0.55) o.e = t - 1000; }
   S.nb = { day: '', d: {} }; S.med = { day: '', n: 0 }; g.EV.next = t + 1e12; g.EV.thief = null; g.EV.patient = null;
-  g.closeModal(); g.closeSheet(); g.confetti.length = 0; document.querySelectorAll('#toasts .toast').forEach(e => e.remove());
-  g.setQuestMin(true);
+  g.bootWorld();
+  g.clouds.length = 0; g.floats.length = 0; g.puffs.length = 0; g.closeModal(); g.closeSheet(); g.confetti.length = 0; document.querySelectorAll('#toasts .toast').forEach(e => e.remove());
+  document.getElementById('quest').style.display = 'none';
   // tap ripples drawn over the map
   const c = document.createElement('canvas'); c.id = 'tapfx'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
   document.getElementById('app').appendChild(c); window.__taps = [];
-  window.__drawTaps = () => { const dpr = devicePixelRatio, W = innerWidth, H = innerHeight; if (c.width !== W * dpr){ c.width = W * dpr; c.height = H * dpr; }
-    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); const t = Date.now();
-    window.__taps = window.__taps.filter(p => t - p.t0 < 650);
-    for (const p of window.__taps){ const s = g.t2s(p.x, p.y, p.z), a = (t - p.t0) / 650;
+  window.__drawTaps = () => { const dpr = devicePixelRatio, W = innerWidth, Hh = innerHeight; if (c.width !== W * dpr){ c.width = W * dpr; c.height = Hh * dpr; }
+    const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, Hh); const tt = Date.now();
+    window.__taps = window.__taps.filter(p => tt - p.t0 < 650);
+    for (const p of window.__taps){ const s = g.t2s(p.x, p.y, p.z), a = (tt - p.t0) / 650;
       x.beginPath(); x.arc(s.x, s.y, 10 + a * 26, 0, Math.PI * 2); x.strokeStyle = `rgba(255,255,255,${(0.95 * (1 - a)).toFixed(2)})`; x.lineWidth = 4 * (1 - a) + 1; x.stroke();
       if (a < 0.35){ x.beginPath(); x.arc(s.x, s.y, 9 * (1 - a), 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,.75)'; x.fill(); } } };
   window.__tapObj = (o, inVisit) => { const D = T[o.t]; window.__taps.push({ x: o.x + D.w / 2, y: o.y + D.h / 2, z: g.topZ(D) * 0.6, t0: Date.now() }); if (inVisit) g.helpNeighbor(o); else g.interact(o); };
-  return { shows };
+  const shows = S.objs.filter(o => ['ferris', 'balloon', 'clocktower'].includes(o.t)).map(o => ({ t: o.t, x: o.x, y: o.y }));
+  ps = g.popStats();
+  return { fails, shows, spot: reserve && { x: reserve.x0, y: reserve.y0 }, objs: S.objs.length, pop: ps.pop, cap: ps.cap, lots: lots.length };
 });
 console.log('staged', JSON.stringify(stage));
 await ev(() => window.__manual()); await pg.waitForTimeout(400);
@@ -71,11 +155,11 @@ await ev(() => window.__manual()); await pg.waitForTimeout(400);
 let frameNo = 0;
 const ease = k => k * k * (3 - 2 * k);
 // one shot: n frames; cam(k) gives [x, y, z] in tiles for k in 0..1; act(i) runs page code before frame i is drawn
-async function shot(seconds, cam, act) {
+async function shot(seconds, cam, act, speed = 1) {
   const n = Math.round(seconds * FPS);
   for (let i = 0; i < n; i++) {
     const k = n > 1 ? i / (n - 1) : 0, c = await cam(k, i);
-    await ev(([c, dt]) => { const p = __g.P(c[0], c[1]); __g.cam.x = p[0]; __g.cam.y = p[1]; __g.cam.z = c[2]; __step(dt); window.__drawTaps(); }, [c, DT]);
+    await ev(([c, dt]) => { const p = __g.P(c[0], c[1]); __g.cam.x = p[0]; __g.cam.y = p[1]; __g.cam.z = c[2]; __step(dt); window.__drawTaps(); }, [c, DT * speed]);
     if (act) await act(i, n);
     await pg.screenshot({ path: path.join(FR, `f${String(frameNo++).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 90 });
   }
@@ -99,7 +183,7 @@ const ready = await ev(([cx, cy]) => { const g = __g, T = g.TYPES, t = Date.now(
 await shot(6.5, k => [H[0] + 1 + k * 1.2, H[1] + 2 - k * 0.6, 1.08], async i => { if (i >= 10 && (i - 10) % 12 === 0) { const id = ready[(i - 10) / 12]; if (id) await ev(id => window.__tapObj(__g.HW.byId.get(id)), id); } });
 
 // 3) build a villa by the water: the ghost slides in, place it, build it, level up
-const spot = await ev(() => { const sp = __bot.findSpot('villa', true); if (sp) for (const o of sp.wild || []) __g.clearWild(o); return sp && { x: sp.x, y: sp.y }; });
+const spot = stage.spot; console.log('villa spot', JSON.stringify(spot));
 if (spot) {
   let vid = null;
   await shot(8, k => [spot.x + 1.5 - (1 - ease(Math.min(1, k * 3))) * 1.2, spot.y + 1.5, 1.28], async i => {
@@ -115,16 +199,17 @@ if (spot) {
 // 4) the train pulls out and disappears into the mountain tunnel
 const tr = await ev(() => { const g = __g, o = g.HW.byId.get(g.S.objs.find(o => o.t === 'station').id); g.startTrade(o, 's1');
   const PY = o.y + 0.15, OUT = g.RAIL_Y0 - 2.71 - 0.6, d = PY - OUT, pEnd = (PY - g.RAIL_Y0 + 2.2) / d, now = Date.now(), tt = o.trains[o.trains.length - 1] || o.trains.find(Boolean);
-  const i = o.trains.findIndex(t => t && t.k === 's1'); o.trains[i].t0 = now - (pEnd * g.MOVE_MS - 6500); document.querySelectorAll('#toasts .toast').forEach(e => e.remove());
+  const i = o.trains.findIndex(t => t && t.k === 's1'); o.trains[i].t0 = now - 600; document.querySelectorAll('#toasts .toast').forEach(e => e.remove());
   return { PY, d, t0: o.trains[i].t0, ms: g.MOVE_MS, rx: g.RAIL_X, ry0: g.RAIL_Y0 }; });
-await shot(6.5, async (k, i) => { const now = await ev(() => Date.now()); const y0 = tr.PY - Math.min(1, (now - tr.t0) / tr.ms) * tr.d; const yc = Math.max(tr.ry0 + 2.5, y0 + 1.4); return [tr.rx + 0.5, yc, 1.25]; });
+// 4) the train pulls out of the station past the fields; the camera rides along
+await shot(6, async (k, i) => { const now = await ev(() => Date.now()); const y0 = tr.PY - Math.min(1, (now - tr.t0) / tr.ms) * tr.d; return [tr.rx - 0.8 + k * 0.6, y0 + 1.6, 1.32]; }, null, 1.6);
 
 // 5) the harbour: two cargo ships leave, one comes back and is unloaded
 const hb = info.harbor;
 await ev(() => { const g = __g, o = g.HW.byId.get(g.S.objs.find(o => o.t === 'harbor').id); g.buyShip(o); g.buyShip(o); const now = Date.now();
   g.sendShip(o, 'near'); g.sendShip(o, 'mid'); o.ships[0].t0 = now - 2500; o.ships[1].t0 = now - 7000;
   o.ships[2] = { k: 'near', at: now - 1000, t0: now - 1800000 - 1000 }; g.closeSheet(); document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); });
-await shot(6.5, k => [hb.x + 1.5 + k * 1.2, hb.y + 4.2 + k * 1.8, 1.12], async i => { if (i === 120) await ev(() => window.__tapObj(__g.HW.byId.get(__g.S.objs.find(o => o.t === 'harbor').id))); });
+await shot(6.5, k => [hb.x + 1.3 + k * 0.6, hb.y + 3.4 + k * 1.4, 1.38], async i => { if (i === 120) await ev(() => window.__tapObj(__g.HW.byId.get(__g.S.objs.find(o => o.t === 'harbor').id))); });
 
 // 6) the oil rig at work
 const oil = info.oilrig;

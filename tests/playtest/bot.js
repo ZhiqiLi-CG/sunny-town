@@ -171,7 +171,7 @@
 
   let tickNo = 0, lastDay = '';
   window.__bot = {
-    log, findSpot, canAfford, lowZone,
+    log, findSpot, canAfford, lowZone, pave: () => paveRoads(),
     tick(R, gap) {
       G.regen(); tickNo++;
       const d = new Date(Date.now()).toDateString();

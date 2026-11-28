@@ -705,8 +705,25 @@ function drawWindow(face, fixed, u0, u1, z0, z1, A, lit, k){   // face 'L' = con
   poly(F(u0-0.06,u1+0.06,z0-2.4,z0-1.3), shade(frame,k-0.12));
   if (A.shutters && !A.glass){ poly(F(u0-0.13,u0-0.04,z0,z1),shade(A.shutters,k)); poly(F(u1+0.04,u1+0.13,z0,z1),shade(A.shutters,k)); }
 }
-function drawArt(T, x, y, t, seed, live){
-  const A=T.art, m=A.m ?? 0.17;
+// Colour variants: the same house type comes in several roof and wall colours (picked from its position), so streets
+// look lively. A type can give its own lists with art.roofs / art.walls; low-rise houses and plain high-rises get defaults.
+const VARIANTS = 6;
+const ROOF_PAL = ['#C2553A','#3F7FA8','#2F6B5A','#7A4E9C','#8E3B2F','#D9822B','#4F6E58','#B0485A'];
+const WALL_LOW = ['#F4EEDF','#FBE6C8','#E3EEF7','#F7DEDE','#E2F0DC','#FFF3C9','#EADFF5'];
+const WALL_HIGH = ['#CBD7E0','#E9DFCC','#D3E6DA','#EAD6CF','#D8D4EA','#F1ECE2'];
+const ROOF_HIGH = ['#56636E','#3F7FA8','#7A5B4A','#2F6B5A','#8E3B2F'];
+const artCache = new Map();
+function artVariant(T, seed){
+  const A=T.art; if (!seed || (T.cat!=='house' && !A.roofs && !A.walls)) return A;
+  const key=T.name+'|'+seed; let v=artCache.get(key); if (v) return v;
+  const h=strHash(T.name), pick=(arr,k)=>arr[(seed*k+h)%arr.length];
+  const roofs=A.roofs || (T.low ? ROOF_PAL : A.glass ? null : ROOF_HIGH), walls=A.walls || (A.tex==='brick' || A.glass ? null : T.low ? WALL_LOW : WALL_HIGH);
+  v={...A}; if (roofs) v.roof=pick(roofs,3); if (walls) v.wall=pick(walls,5);
+  if (T.low && A.shutters) v.shutters=pick(ROOF_PAL,7);
+  artCache.set(key,v); return v;
+}
+function drawArt(T0, x, y, t, seed, live){
+  const T=T0.art && seed ? {...T0, art:artVariant(T0,seed)} : T0, A=T.art, m=A.m ?? 0.17;
   const x0=x+m, y0=y+m, x1=x+T.w-m, y1=y+T.h-m, H=A.H, xm=(x0+x1)/2, ym=(y0+y1)/2;
   const shop=T.cat==='shop', floors=A.floors||1, fh=(H-3)/floors, wall=A.wall;
   if (live){ drawArtLive(T,x,y,t); return; }
@@ -840,7 +857,7 @@ function drawArtLive(T,x,y,t){
 const SPRITES = new Map();
 function drawArtCached(o,T,t){
   if (!o.id || o.pv){ drawArt(T,o.x,o.y,t,0,false); drawArt(T,o.x,o.y,t,0,true); return; }
-  const seed=Math.floor(hash2(o.x*3+1,o.y*7+2)*4), S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key=o.t+'|'+seed+'|'+S;
+  const seed=Math.floor(hash2(o.x*3+1,o.y*7+2)*VARIANTS), S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key=o.t+'|'+seed+'|'+S;
   let sp=SPRITES.get(key);
   if (!sp){
     if (SPRITES.size>800) SPRITES.clear();
