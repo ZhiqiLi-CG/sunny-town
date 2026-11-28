@@ -1,0 +1,1546 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="晴天小镇：一款等距视角的网页城市经营小游戏。修路、盖房、种地、开店，把小镇建成五星小镇。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10v13H4z' fill='%23D65A35'/%3E%3Cpath d='M8 17h16v11H8z' fill='%23F4E9D8'/%3E%3Cpath d='M14 21h5v7h-5z' fill='%234C9E44'/%3E%3C/svg%3E">
+<title>晴天小镇</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;600;800&family=ZCOOL+KuaiLe&display=swap">
+<style>
+/* Layout: full-bleed isometric town on a floating island; HUD chips across the top, tool dock at the bottom, sheets slide up over the map */
+:root{
+  --sky:#BCE2F3; --sky2:#E6F5FB;
+  --ink:#24342A; --muted:#5E7265; --line:#D3E3D4;
+  --panel:#FFFFFF; --panel2:#EEF6EC;
+  --leaf:#4C9E44; --leaf-d:#377A31;
+  --sun:#F4B21F; --sun-d:#C98E10;
+  --brick:#D65A35; --brick-d:#A8411F;
+  --sea:#3F7FA8;
+  --shadow:rgba(36,52,42,.16);
+  --f-display:'ZCOOL KuaiLe','Noto Sans SC',system-ui,sans-serif;
+  --f-body:'Nunito','Noto Sans SC',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  --hud-h:48px;
+  color-scheme: light;
+}
+html{height:100%;box-sizing:border-box}
+body{height:100%;margin:0;background:var(--sky);color:var(--ink);font-family:var(--f-body);font-size:14px;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+#app{position:relative;height:100%;overflow:hidden;background:linear-gradient(var(--sky2),var(--sky))}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#view.placing{cursor:crosshair}
+.ic{width:20px;height:20px;flex:none;display:block}
+
+/* HUD */
+.hud{position:absolute;top:8px;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:6px;align-items:center;pointer-events:none;z-index:5}
+.hud>*{pointer-events:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 7px;border-radius:17px;background:var(--panel);box-shadow:0 2px 0 var(--shadow);font-weight:900;font-variant-numeric:tabular-nums;border:0;white-space:nowrap}
+.chip small{font-weight:700;color:var(--muted);font-size:11px}
+.lv{padding-left:4px;gap:8px}
+.lv .num{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--sea);color:#fff;font-size:13px}
+.xpbar{display:flex;flex-direction:column;gap:2px;min-width:74px}
+.xpbar i{display:block;height:7px;border-radius:4px;background:var(--panel2);overflow:hidden}
+.xpbar i b{display:block;height:100%;width:0;background:var(--sea);border-radius:4px;transition:width .3s}
+.xpbar small{font-size:10px;line-height:1}
+.stars{color:var(--sun);letter-spacing:1px;padding:0 12px}
+.stars span{color:var(--line)}
+.brand{font-family:var(--f-display);font-size:20px;color:var(--ink);background:none;box-shadow:none;padding:0 6px;margin-left:auto;text-shadow:0 2px 0 rgba(255,255,255,.8)}
+
+/* quest */
+.quest{position:absolute;top:calc(var(--hud-h) + 16px);left:max(10px,env(safe-area-inset-left,0px));width:min(270px,calc(100% - 80px));background:var(--panel);border-radius:16px;box-shadow:0 3px 0 var(--shadow);z-index:4;overflow:hidden}
+.quest header{display:flex;align-items:center;gap:8px;padding:9px 12px;border:0;background:var(--panel2);width:100%;text-align:left}
+.quest header .tag{font-family:var(--f-display);font-size:15px;color:var(--leaf-d)}
+.quest header .qt{font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quest .qb{padding:10px 12px 12px;display:grid;gap:8px}
+.quest.min .qb{display:none}
+.quest p{margin:0;line-height:1.45;color:var(--muted)}
+.prog{height:9px;border-radius:5px;background:var(--panel2);overflow:hidden}
+.prog b{display:block;height:100%;background:var(--leaf);border-radius:5px;transition:width .3s}
+.qrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* dock & mode bar */
+.dock,.modebar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom,0px));background:var(--panel);border-radius:20px;box-shadow:0 4px 0 var(--shadow);z-index:6;max-width:calc(100% - 20px)}
+.dock{display:flex;gap:2px;padding:6px;overflow-x:auto;scrollbar-width:none}
+.dock::-webkit-scrollbar{display:none}
+.dock button{position:relative;flex:none;width:58px;height:54px;border:0;border-radius:14px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:800;color:var(--ink)}
+.dock button:hover{background:var(--panel2)}
+.dock button.on{background:var(--panel2);color:var(--leaf-d)}
+.dock button .ic{width:24px;height:24px}
+.dock .main{background:var(--leaf);color:#fff;box-shadow:0 3px 0 var(--leaf-d)}
+.dock .main:hover{background:var(--leaf-d)}
+.badge{position:absolute;top:3px;right:7px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--brick);color:#fff;font-size:10px;line-height:17px;text-align:center}
+.modebar{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;width:max-content}
+.modebar .mt{font-weight:800;min-width:0;line-height:1.35}
+.modebar .mt small{display:block;color:var(--muted);font-weight:600;font-size:12px}
+.modebar .acts{display:flex;gap:6px;flex:none}
+
+.btn{border:0;border-radius:12px;padding:8px 14px;font-weight:900;background:var(--leaf);color:#fff;box-shadow:0 3px 0 var(--leaf-d);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--leaf-d)}
+.btn.sun{background:var(--sun);color:var(--ink);box-shadow:0 3px 0 var(--sun-d)}
+.btn.red{background:var(--brick);box-shadow:0 3px 0 var(--brick-d)}
+.btn.soft{background:var(--panel2);color:var(--ink);box-shadow:0 3px 0 var(--line)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn .ic{width:16px;height:16px}
+
+/* zoom */
+.zoom{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:5}
+.zoom button{width:38px;height:38px;border-radius:50%;border:0;background:var(--panel);box-shadow:0 2px 0 var(--shadow);font-size:20px;font-weight:900;display:grid;place-items:center}
+
+/* sheet */
+.sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(780px,100%);max-height:74%;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px var(--shadow);z-index:20;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px);animation:up .22s ease-out}
+@keyframes up{from{transform:translate(-50%,30px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+.sheet-head{display:flex;align-items:center;gap:10px;padding:14px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+.sheet-head h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:24px;flex:1;text-wrap:balance}
+.x{width:36px;height:36px;border-radius:50%;border:0;background:var(--panel2);font-size:18px;font-weight:900}
+.tabs{display:flex;gap:6px;padding:0 16px 10px;overflow-x:auto;scrollbar-width:none;flex:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border:0;border-radius:16px;padding:7px 14px;background:var(--panel2);font-weight:800}
+.tabs button.on{background:var(--ink);color:#fff}
+.sheet-body{overflow-y:auto;padding:4px 16px 18px;min-height:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:10px}
+.item{position:relative;border:2px solid var(--line);border-radius:16px;background:var(--panel);padding:8px 10px 10px;text-align:left;display:flex;flex-direction:column;gap:4px;min-width:0}
+.item:hover{border-color:var(--leaf)}
+.item img{width:100%;height:92px;object-fit:contain;display:block;background:var(--panel2);border-radius:10px}
+.item .nm{font-family:var(--f-display);font-size:17px;line-height:1.1}
+.item .st{font-size:12px;color:var(--muted);line-height:1.4}
+.item .cost{display:flex;align-items:center;gap:4px;font-weight:900;font-variant-numeric:tabular-nums;margin-top:2px}
+.item .cost.no{color:var(--brick)}
+.item .cost .ic{width:16px;height:16px}
+.item.locked{opacity:.55;cursor:not-allowed}
+.item .lock{position:absolute;top:12px;right:14px;background:var(--ink);color:#fff;border-radius:8px;padding:2px 7px;font-size:11px;font-weight:800}
+.item .cnt{position:absolute;top:12px;right:14px;background:var(--leaf);color:#fff;border-radius:8px;padding:2px 7px;font-size:11px;font-weight:800}
+.note{color:var(--muted);line-height:1.5;margin:4px 0 12px}
+.list{display:grid;gap:8px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:2px solid var(--line);border-radius:14px}
+.row .grow{flex:1;min-width:0}
+.row .t1{font-weight:900}
+.row .t2{font-size:12px;color:var(--muted);margin-top:2px}
+.ava{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--f-display);font-size:20px;flex:none}
+.empty{padding:28px 8px;text-align:center;color:var(--muted)}
+textarea{width:100%;min-height:76px;border:2px solid var(--line);border-radius:12px;padding:8px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--panel2);resize:vertical;-webkit-user-select:text;user-select:text}
+.help{display:grid;gap:8px;margin:0 0 16px;padding:0;list-style:none}
+.help li{line-height:1.5;padding-left:14px;position:relative}
+.help li::before{content:"";position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--leaf)}
+h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px}
+
+/* info card */
+.card{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100% - 24px));background:var(--panel);border-radius:18px;box-shadow:0 5px 0 var(--shadow),0 8px 30px var(--shadow);z-index:8;padding:12px 14px 14px;display:grid;gap:8px}
+.card .ch{display:flex;align-items:center;gap:8px}
+.card .ch h4{margin:0;font-family:var(--f-display);font-weight:400;font-size:20px;flex:1}
+.card .cat{font-size:11px;font-weight:800;padding:2px 8px;border-radius:8px;background:var(--panel2);color:var(--leaf-d)}
+.card .x{width:30px;height:30px;font-size:15px}
+.card .ln{color:var(--muted);line-height:1.45;font-variant-numeric:tabular-nums}
+.card .ln b{color:var(--ink)}
+.card .warn{color:var(--brick);font-weight:800}
+.card .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+
+/* visit bar */
+.visit{position:absolute;top:calc(var(--hud-h) + 16px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:18px;padding:8px 8px 8px 10px;box-shadow:0 3px 0 var(--shadow);z-index:6;max-width:calc(100% - 20px)}
+.visit .grow{min-width:0}
+.visit .t1{font-weight:900}
+.visit .t2{font-size:12px;color:var(--muted)}
+
+/* toasts */
+.toasts{position:absolute;top:calc(var(--hud-h) + 18px);left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;z-index:30;pointer-events:none;width:calc(100% - 40px)}
+.toast{background:var(--ink);color:#fff;padding:8px 16px;border-radius:14px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);animation:pop .2s ease-out;text-align:center;max-width:100%}
+@keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* level up */
+.modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(36,52,42,.28);z-index:40;padding:16px}
+.modal .box{background:var(--panel);border-radius:24px;padding:22px 22px 20px;width:min(340px,100%);text-align:center;box-shadow:0 6px 0 var(--shadow);display:grid;gap:10px;justify-items:center;animation:pop .25s ease-out}
+.modal .big{font-family:var(--f-display);font-size:34px;color:var(--leaf-d);line-height:1}
+.modal .lvb{width:72px;height:72px;border-radius:50%;background:var(--sea);color:#fff;display:grid;place-items:center;font-size:32px;font-weight:900;box-shadow:0 4px 0 #2C5F80}
+.modal p{margin:0;line-height:1.5;color:var(--muted)}
+.modal p b{color:var(--ink)}
+
+@media (max-width:560px){
+  .brand{display:none}
+  .chip{height:30px;padding:0 9px 0 6px;font-size:13px;gap:4px}
+  .ic{width:18px;height:18px}
+  .xpbar{min-width:56px}
+  .lv .num{width:24px;height:24px;font-size:12px}
+  .dock{gap:0;padding:5px}
+  .dock button{width:44px;font-size:11px;border-radius:12px}
+  .dock button .ic{width:22px;height:22px}
+  .quest{width:min(240px,calc(100% - 70px))}
+}
+@media (prefers-reduced-motion:reduce){.sheet,.toast,.modal .box{animation:none}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#F4B21F"/><circle cx="12" cy="12" r="7" fill="#FFD45C" stroke="#C98E10" stroke-width="1.5"/><path d="M9.5 8.5l2.5 3 2.5-3M12 11.5v5M9.8 13h4.4" stroke="#A8730A" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-goods" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v9l-9 4-9-4z" fill="#C98C55"/><path d="M3 8l9 4 9-4M12 12v9" stroke="#8B5A2F" stroke-width="1.6" fill="none"/><path d="M7.5 6l9 4" stroke="#F0C990" stroke-width="2"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#4C9E44"/><path d="M13.5 4.5L7.5 13h4l-1 6.5 6-8.5h-4z" fill="#FFF6C8"/></symbol>
+    <symbol id="i-pop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3F7FA8"/><circle cx="12" cy="9.3" r="3.2" fill="#fff"/><path d="M6.5 18c.8-3.2 3-4.8 5.5-4.8s4.7 1.6 5.5 4.8" fill="#fff"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/><path d="M6 10v10h12V10" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M10 20v-5h4v5" stroke="currentColor" stroke-width="2.2" fill="none"/></symbol>
+    <symbol id="i-road" viewBox="0 0 24 24"><path d="M8 3L4 21M16 3l4 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M12 4v3M12 10.5v3M12 17v3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-demo" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/><path d="M10.5 11v5.5M13.5 11v5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M6 4.5h11l-2.5 4 2.5 4H6" fill="currentColor" opacity=".9"/></symbol>
+    <symbol id="i-friends" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="16.5" cy="9.5" r="2.6" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 19c.6-3.5 2.8-5.5 5.5-5.5S13.4 15.5 14 19M14.5 14.2c3.2-.6 5.8 1.2 6.5 4.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5" stroke="currentColor" stroke-width="2" fill="none"/><rect x="3" y="7" width="18" height="4" rx="1" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v13M12 7c-1-3-5-4-5-1.5S12 7 12 7zM12 7c1-3 5-4 5-1.5S12 7 12 7z" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V20h11V9.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div id="app">
+  <canvas id="view" aria-label="小镇地图"></canvas>
+
+  <header class="hud" id="hud">
+    <div class="chip lv" title="等级与经验"><span class="num" id="lvNum">1</span><span class="xpbar"><i><b id="xpFill"></b></i><small id="xpText">0/25</small></span></div>
+    <div class="chip" title="金币"><svg class="ic"><use href="#i-coin"/></svg><span id="coins">0</span></div>
+    <div class="chip" title="货物：农田收获所得，用来给商店进货"><svg class="ic"><use href="#i-goods"/></svg><span id="goods">0</span></div>
+    <div class="chip" title="体力：施工和清理时消耗，每分钟恢复 1 点"><svg class="ic"><use href="#i-bolt"/></svg><span id="energy">20/20</span><small id="energyT"></small></div>
+    <div class="chip" title="人口 / 人口上限"><svg class="ic"><use href="#i-pop"/></svg><span id="pop">0/50</span></div>
+    <div class="chip stars" id="stars" title="小镇星级：由人口决定"></div>
+    <div class="chip brand">晴天小镇</div>
+  </header>
+
+  <section class="quest" id="quest" aria-live="polite"></section>
+  <div class="visit" id="visit" hidden></div>
+
+  <nav class="dock" id="dock" aria-label="工具">
+    <button class="main" data-dock="build"><svg class="ic"><use href="#i-build"/></svg>建造</button>
+    <button data-dock="road"><svg class="ic"><use href="#i-road"/></svg>道路</button>
+    <button data-dock="move"><svg class="ic"><use href="#i-move"/></svg>移动</button>
+    <button data-dock="demolish"><svg class="ic"><use href="#i-demo"/></svg>拆除</button>
+    <button data-dock="expand"><svg class="ic"><use href="#i-flag"/></svg>扩地</button>
+    <button data-dock="friends"><svg class="ic"><use href="#i-friends"/></svg>邻居</button>
+    <button data-dock="gifts"><svg class="ic"><use href="#i-gift"/></svg>礼物<span class="badge" id="giftBadge" hidden>0</span></button>
+    <button data-dock="settings"><svg class="ic"><use href="#i-gear"/></svg>设置</button>
+  </nav>
+  <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div></div>
+
+  <div class="zoom"><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+
+  <div class="card" id="card" hidden></div>
+  <section class="sheet" id="sheet" hidden>
+    <div class="sheet-head"><h2 id="sheetTitle"></h2><button class="x" id="sheetClose" aria-label="关闭">✕</button></div>
+    <div class="tabs" id="sheetTabs"></div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </section>
+  <div class="toasts" id="toasts"></div>
+  <div class="modal" id="modal" hidden></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+/* ================= constants ================= */
+const TW = 64, TH = 32, N = 36, BLK = 6, NB = N / BLK, REGEN = 60000;
+const SAVE_KEY = 'sunnytown.save.v1';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash2(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;}
+function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
+
+/* ================= content ================= */
+const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',decor:'装饰',inv:'仓库',road:'道路',special:'地标',wild:'荒地'};
+const TYPES = {
+  hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
+  road:{name:'道路',cat:'road',w:1,h:1,cost:10,lv:1,flat:true},
+  wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
+  rock:{name:'石头',cat:'wild',w:1,h:1,draw:'rock',hz:14,clear:{coins:12,xp:2}},
+  // 住宅
+  cabin:{name:'木板屋',cat:'house',w:2,h:2,cost:100,lv:1,steps:2,pop:6,rent:25,time:60,xp:6,art:{wall:'#E8C28C',roof:'#C2553A',H:18,roofType:'gable',roofH:15,wood:true}},
+  brick:{name:'砖瓦房',cat:'house',w:2,h:2,cost:350,lv:2,steps:3,pop:12,rent:60,time:120,xp:12,art:{wall:'#D98B68',roof:'#6B4E3D',H:22,roofType:'pyramid',roofH:16,chimney:true}},
+  cottage:{name:'小洋楼',cat:'house',w:2,h:2,cost:1000,lv:4,steps:4,pop:22,rent:150,time:240,xp:25,art:{wall:'#F4EEDF',roof:'#3F7FA8',H:36,floors:2,roofType:'gable',roofH:15}},
+  apartment:{name:'公寓楼',cat:'house',w:2,h:2,cost:2800,lv:6,steps:5,pop:40,rent:330,time:360,xp:45,art:{wall:'#E8D3B2',roof:'#8C7B6A',H:58,floors:4,roofType:'flat'}},
+  villa:{name:'花园别墅',cat:'house',w:3,h:3,cost:7000,lv:8,steps:6,pop:60,rent:800,time:600,xp:80,art:{wall:'#FFFDF8',roof:'#2F6B5A',H:36,floors:2,roofType:'pyramid',roofH:22,garden:true,m:0.55}},
+  tower:{name:'高层住宅',cat:'house',w:3,h:3,cost:16000,lv:11,steps:7,pop:130,rent:1700,time:900,xp:150,art:{wall:'#CBD7E0',roof:'#56636E',H:112,floors:8,roofType:'flat',m:0.42,glass:true}},
+  // 商业
+  breakfast:{name:'早餐铺',cat:'shop',w:2,h:2,cost:200,lv:1,steps:2,goods:10,income:60,time:90,xp:8,art:{wall:'#FCE8C4',roof:'#E0703E',H:20,roofType:'gable',roofH:12,awning:'#E0703E'}},
+  grocery:{name:'杂货店',cat:'shop',w:2,h:2,cost:600,lv:2,steps:3,goods:25,income:150,time:180,xp:14,art:{wall:'#DCEBCF',roof:'#7FA36A',H:22,roofType:'flat',awning:'#4C9E44',sign:'#2F6B3A'}},
+  bakery:{name:'面包房',cat:'shop',w:2,h:2,cost:1500,lv:3,steps:3,goods:40,income:290,time:300,xp:24,art:{wall:'#F6D6AE',roof:'#9C5B3B',H:22,roofType:'pyramid',roofH:14,awning:'#C9473A',chimney:true}},
+  florist:{name:'花店',cat:'shop',w:2,h:2,cost:3000,lv:5,steps:4,goods:60,income:500,time:480,xp:36,art:{wall:'#FBE2E9',roof:'#C9839C',H:24,roofType:'flat',awning:'#E06C9F',sign:'#A94A72',pots:true}},
+  inn:{name:'小旅馆',cat:'shop',w:3,h:3,cost:6000,lv:7,steps:5,goods:100,income:950,time:720,xp:60,art:{wall:'#EFDFC2',roof:'#4D6E9C',H:48,floors:3,roofType:'gable',roofH:18,awning:'#4D6E9C',m:0.35}},
+  cinema:{name:'电影院',cat:'shop',w:3,h:3,cost:14000,lv:10,steps:6,goods:160,income:2000,time:1200,xp:110,art:{wall:'#3F4B6C',roof:'#2D3550',H:42,roofType:'flat',awning:'#E8B52F',sign:'#E8B52F',m:0.3,marquee:true}},
+  mall:{name:'百货大楼',cat:'shop',w:3,h:3,cost:32000,lv:13,steps:7,goods:300,income:4200,time:1800,xp:200,art:{wall:'#E4E9EE',roof:'#9AA6B0',H:64,floors:4,roofType:'flat',awning:'#D65A35',sign:'#D65A35',m:0.25,glass:true}},
+  // 农业
+  farm:{name:'农田',cat:'farm',w:2,h:2,cost:50,lv:1,draw:'farm',hz:16,xp:2},
+  // 公共
+  park:{name:'街心公园',cat:'public',w:2,h:2,cost:300,lv:1,steps:2,cap:40,xp:10,draw:'park',hz:30},
+  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true}},
+  school:{name:'小学',cat:'public',w:3,h:3,cost:2500,lv:4,steps:4,cap:150,xp:40,art:{wall:'#F2C879',roof:'#B4483A',H:32,floors:2,roofType:'gable',roofH:16,flag:true,m:0.3}},
+  fire:{name:'消防站',cat:'public',w:2,h:2,cost:3500,lv:6,steps:4,cap:160,xp:50,art:{wall:'#D64A3A',roof:'#9E2F25',H:28,roofType:'flat',garage:true}},
+  library:{name:'图书馆',cat:'public',w:2,h:2,cost:6000,lv:8,steps:5,cap:220,xp:70,art:{wall:'#ECE4D2',roof:'#5D6F80',H:30,roofType:'pyramid',roofH:14,columns:true}},
+  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3}},
+  stadium:{name:'体育馆',cat:'public',w:3,h:3,cost:25000,lv:12,steps:7,cap:700,xp:180,draw:'stadium',hz:34},
+  // 装饰
+  tree:{name:'小树',cat:'decor',w:1,h:1,cost:20,lv:1,bonus:1,xp:1,draw:'tree',hz:34},
+  flowers:{name:'花坛',cat:'decor',w:1,h:1,cost:60,lv:1,bonus:2,xp:2,draw:'flowers',hz:12},
+  bench:{name:'长椅',cat:'decor',w:1,h:1,cost:80,lv:2,bonus:2,xp:2,draw:'bench',hz:14},
+  lamp:{name:'路灯',cat:'decor',w:1,h:1,cost:120,lv:3,bonus:2,xp:3,draw:'lamp',hz:36},
+  fountain:{name:'喷泉',cat:'decor',w:2,h:2,cost:900,lv:4,bonus:5,xp:10,draw:'fountain',hz:30},
+  sakura:{name:'樱花树',cat:'decor',w:1,h:1,cost:400,lv:5,bonus:3,xp:5,draw:'sakura',hz:36},
+  statue:{name:'铜像',cat:'decor',w:1,h:1,cost:1500,lv:7,bonus:4,xp:12,draw:'statue',hz:40},
+  gazebo:{name:'凉亭',cat:'decor',w:2,h:2,cost:2500,lv:9,bonus:7,xp:20,draw:'gazebo',hz:40},
+};
+const CROPS = {
+  lettuce:{name:'生菜',lv:1,cost:5,t:30,goods:6,xp:1,col:'#9BD96A'},
+  wheat:{name:'小麦',lv:1,cost:15,t:120,goods:18,xp:2,col:'#E7C55A'},
+  corn:{name:'玉米',lv:2,cost:30,t:300,goods:36,xp:3,col:'#F2CF3E'},
+  strawberry:{name:'草莓',lv:4,cost:60,t:600,goods:70,xp:5,col:'#E2434B'},
+  pumpkin:{name:'南瓜',lv:6,cost:120,t:1800,goods:180,xp:9,col:'#F08A2C'},
+  grape:{name:'葡萄',lv:8,cost:250,t:3600,goods:340,xp:15,col:'#7B4FB8'},
+};
+const NEIGHBORS = [
+  {id:'lin', name:'林小满', town:'青石镇', lv:6,  seed:1103, col:'#4C9E44'},
+  {id:'zhen',name:'阿珍',   town:'柚子湾', lv:11, seed:2207, col:'#E0703E'},
+  {id:'zhou',name:'老周',   town:'风车坡', lv:4,  seed:3301, col:'#3F7FA8'},
+  {id:'mi',  name:'米乐',   town:'云朵村', lv:14, seed:4409, col:'#7A5BD6'},
+];
+const STAR_POP = [0, 120, 350, 800, 1600];
+const DECOR_RADIUS = 2, DECOR_CAP = 60;
+
+/* ================= state ================= */
+let S = null;
+function newState(){
+  const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
+    owned:Array(NB*NB).fill(false), objs:[], nid:1,
+    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,built:{}},
+    q:0, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, welcomed:false};
+  for (const [bx,by] of [[2,2],[3,2],[2,3],[3,3]]) s.owned[by*NB+bx] = true;
+  const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
+  for (let x=12; x<24; x++) add('road', x, 18);
+  add('hall', 17, 16);
+  const r = mulberry32(20110401), occ = new Set();
+  for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){
+    if (occ.has(y*N+x)) continue;
+    const inStart = x>=12&&x<24&&y>=12&&y<24;
+    if (inStart && y>=15 && y<=21 && x>=13 && x<=22) continue;
+    if (r() < (inStart?0.07:0.14)) add(r()<0.78?'wild':'rock', x, y, {v:Math.floor(r()*3)});
+  }
+  return s;
+}
+function migrate(d){
+  const s = newState();
+  if (!d || !Array.isArray(d.objs) || !Array.isArray(d.owned)) return s;
+  const out = Object.assign(s, d);
+  out.stats = Object.assign(newState().stats, d.stats||{});
+  out.stats.built = Object.assign({}, (d.stats&&d.stats.built)||{});
+  out.objs = d.objs.filter(o => TYPES[o.t]);
+  out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
+  return out;
+}
+function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
+function load(){ try{ const t = localStorage.getItem(SAVE_KEY); return t?JSON.parse(t):null; }catch(e){ return null; } }
+let dirty = false; const touch = () => { dirty = true; };
+
+/* ================= worlds ================= */
+function makeWorld(objs, ownedFn, home){
+  const w = {objs, grid:new Int32Array(N*N), byId:new Map(), owned:ownedFn, home, roads:[]};
+  rebuild(w); return w;
+}
+function rebuild(w){
+  w.grid.fill(0); w.byId.clear(); w.roads = [];
+  for (const o of w.objs){
+    const T = TYPES[o.t]; w.byId.set(o.id, o);
+    if (o.t==='road') w.roads.push(o);
+    for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy; if (X>=0&&Y>=0&&X<N&&Y<N) w.grid[Y*N+X]=o.id; }
+  }
+}
+let HW = null, VW = null; const nbWorlds = {};
+const inMap = (x,y) => x>=0&&y>=0&&x<N&&y<N;
+const homeOwned = (x,y) => inMap(x,y) && S.owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)];
+function objAt(w,x,y){ if(!inMap(x,y)) return null; const id=w.grid[y*N+x]; return id?w.byId.get(id):null; }
+function isRoad(w,x,y){ const o=objAt(w,x,y); return !!o && o.t==='road'; }
+function connected(w,o){
+  const T=TYPES[o.t];
+  for (let d=0; d<T.w; d++) if (isRoad(w,o.x+d,o.y-1)||isRoad(w,o.x+d,o.y+T.h)) return true;
+  for (let d=0; d<T.h; d++) if (isRoad(w,o.x-1,o.y+d)||isRoad(w,o.x+T.w,o.y+d)) return true;
+  return false;
+}
+function canPlace(w,tk,x,y,ignoreId){
+  const T=TYPES[tk];
+  for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){
+    const X=x+dx, Y=y+dy;
+    if (!inMap(X,Y) || !w.owned(X,Y)) return false;
+    const id=w.grid[Y*N+X]; if (id && id!==ignoreId) return false;
+  }
+  return true;
+}
+const isBuilt = o => { const T=TYPES[o.t]; return !T.steps || (o.b||0) >= T.steps; };
+
+/* ================= derived numbers ================= */
+const xpNeed = l => Math.round(25*Math.pow(l,1.65));
+const maxEnergy = () => 20 + Math.floor((S.level-1)/2)*2;
+function popStats(){
+  let pop=0, planned=0, cap=0;
+  for (const o of S.objs){ const T=TYPES[o.t];
+    if (T.pop){ planned+=T.pop; if (isBuilt(o)) pop+=T.pop; }
+    if (T.cap && isBuilt(o)) cap+=T.cap;
+  }
+  return {pop, planned, cap};
+}
+function starsOf(pop){ let s=1; for (let i=1;i<STAR_POP.length;i++) if (pop>=STAR_POP[i]) s=i+1; return s; }
+function decorBonus(o){
+  const T=TYPES[o.t]; let b=0;
+  for (const d of S.objs){ const D=TYPES[d.t]; if (!D.bonus) continue;
+    const gx=Math.max(0, d.x-(o.x+T.w-1), o.x-(d.x+D.w-1)), gy=Math.max(0, d.y-(o.y+T.h-1), o.y-(d.y+D.h-1));
+    if (Math.max(gx,gy) <= DECOR_RADIUS) b += D.bonus;
+  }
+  return Math.min(DECOR_CAP, b);
+}
+const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
+function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.7,n)/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
+function blockAvail(bx,by){
+  if (bx<0||by<0||bx>=NB||by>=NB||S.owned[by*NB+bx]) return false;
+  return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const X=bx+dx,Y=by+dy;return X>=0&&Y>=0&&X<NB&&Y<NB&&S.owned[Y*NB+X];});
+}
+function cropState(o, t){
+  if (!o.c) return 'empty';
+  if (o.fs!=null) return o.fs>=3?'ripe':'grow';
+  const C=CROPS[o.c], el=((t||Date.now())-o.p)/1000;
+  if (el >= C.t*3) return 'wither';
+  if (el >= C.t) return 'ripe';
+  return 'grow';
+}
+function cropStage(o, t){
+  if (o.fs!=null) return o.fs;
+  const C=CROPS[o.c], p=((t||Date.now())-o.p)/1000/C.t;
+  return p<0.15?0:p<0.5?1:p<1?2:3;
+}
+function countBuilt(pred){ let n=0; for (const o of S.objs) if (pred(TYPES[o.t],o) && isBuilt(o)) n++; return n; }
+
+/* ================= formatting ================= */
+function fmtNum(n){ n=Math.floor(n); if (Math.abs(n)<100000) return n.toLocaleString('zh-CN'); return (n/10000).toFixed(n<1e6?1:0).replace(/\.0$/,'')+'万'; }
+function fmtTime(sec){ sec=Math.max(0,Math.ceil(sec)); if (sec<60) return sec+'秒'; const m=Math.floor(sec/60), s=sec%60; if (sec<3600) return m+'分'+(s?s+'秒':''); const h=Math.floor(sec/3600), mm=Math.floor((sec%3600)/60); return h+'小时'+(mm?mm+'分':''); }
+const coinIc = '<svg class="ic"><use href="#i-coin"/></svg>';
+const goodsIc = '<svg class="ic"><use href="#i-goods"/></svg>';
+const boltIc = '<svg class="ic"><use href="#i-bolt"/></svg>';
+
+/* ================= quests ================= */
+const QUESTS = [
+  {t:'修路', d:'点下方“道路”，在空地上再铺 3 格路。', g:3, p:()=>S.stats.roads, r:{coins:50,xp:10}},
+  {t:'第一户人家', d:'在“建造 · 住宅”里买一座木板屋，放在路边，然后点击工地施工。', g:1, p:()=>S.stats.built.cabin||0, r:{coins:100,xp:15}},
+  {t:'收房租', d:'房子上冒出金币时，点一下就能收租。', g:1, p:()=>S.stats.rent, r:{coins:60,xp:10}},
+  {t:'开垦农田', d:'在“建造 · 农业”里买一块农田。', g:1, p:()=>countBuilt(T=>T.cat==='farm'), r:{coins:40,xp:10}},
+  {t:'播种', d:'点击空农田，种下生菜或小麦。', g:1, p:()=>S.stats.plant, r:{coins:30,xp:8}},
+  {t:'丰收', d:'作物成熟后点击收获，得到货物。', g:1, p:()=>S.stats.harvest, r:{coins:40,xp:10,energy:3}},
+  {t:'开一家店', d:'建好一家早餐铺。商店也要挨着道路。', g:1, p:()=>S.stats.built.breakfast||0, r:{coins:120,xp:15}},
+  {t:'进货', d:'点击冒出货箱的商店，用货物进货。', g:1, p:()=>S.stats.stock, r:{coins:40,xp:8}},
+  {t:'开张大吉', d:'商店把货卖完后，点击收钱。', g:1, p:()=>S.stats.shop, r:{coins:80,xp:12}},
+  {t:'绿化', d:'种 2 棵小树。装饰会让附近 2 格内的住宅和商店多赚钱。', g:2, p:()=>S.stats.built.tree||0, r:{coins:40,xp:8}},
+  {t:'串门', d:'点“邻居”去拜访一位邻居，帮他们 1 次忙。', g:1, p:()=>S.stats.help, r:{coins:60,xp:10,energy:5}},
+  {t:'街心公园', d:'建一座街心公园。公共设施会提高人口上限。', g:1, p:()=>S.stats.built.park||0, r:{coins:100,xp:15}},
+  {t:'小镇初具规模', d:'让人口达到 60。', g:60, p:()=>popStats().pop, r:{coins:200,xp:25}},
+  {t:'开荒', d:'清理 3 处野树或石头（每次 1 体力）。', g:3, p:()=>S.stats.clear, r:{coins:60,xp:12}},
+  {t:'步步高升', d:'升到 4 级。', g:4, p:()=>S.level, r:{coins:300,xp:0,energy:5}},
+  {t:'拓荒', d:'点“扩地”，买下一块相邻的土地。', g:1, p:()=>S.stats.expand, r:{coins:300,xp:30}},
+  {t:'商业街', d:'拥有 3 家已建好的商店。', g:3, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:300,xp:30}},
+  {t:'二星小镇', d:'人口达到 120。', g:120, p:()=>popStats().pop, r:{coins:500,xp:40}},
+  {t:'中坚力量', d:'升到 7 级。', g:7, p:()=>S.level, r:{coins:800,xp:0,energy:8}},
+  {t:'三星小镇', d:'人口达到 350。', g:350, p:()=>popStats().pop, r:{coins:1500,xp:80}},
+  {t:'繁华街区', d:'拥有 6 家已建好的商店。', g:6, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:2000,xp:100}},
+  {t:'镇长之路', d:'升到 10 级。', g:10, p:()=>S.level, r:{coins:3000,xp:0,energy:10}},
+  {t:'四星小镇', d:'人口达到 800。', g:800, p:()=>popStats().pop, r:{coins:6000,xp:200}},
+  {t:'五星小镇', d:'人口达到 1600。', g:1600, p:()=>popStats().pop, r:{coins:15000,xp:400}},
+];
+
+/* ================= canvas & camera ================= */
+const cv = $('view'); const mainCtx = cv.getContext('2d'); let ctx = mainCtx;
+let W=0, H=0, dpr=1;
+const cam = {x:0, y:0, z:1};
+function resize(){
+  const r = cv.getBoundingClientRect(); W=r.width; H=r.height; dpr=Math.min(2, window.devicePixelRatio||1);
+  cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
+  document.documentElement.style.setProperty('--hud-h', $('hud').offsetHeight+'px');
+}
+const P = (x,y,z) => [(x-y)*TW/2, (x+y)*TH/2-(z||0)];
+function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.z+cam.x, y:(sy-H/2)/cam.z+cam.y}; }
+function worldToTile(wx,wy){ return {x:Math.floor((wx/(TW/2)+wy/(TH/2))/2), y:Math.floor((wy/(TH/2)-wx/(TW/2))/2)}; }
+function clampCam(){ cam.x=clamp(cam.x,-N*TW/2,N*TW/2); cam.y=clamp(cam.y,0,N*TH); }
+function zoomAt(sx,sy,nz){ const w=screenToWorld(sx,sy); cam.z=clamp(nz,0.4,2.4); cam.x=w.x-(sx-W/2)/cam.z; cam.y=w.y-(sy-H/2)/cam.z; clampCam(); }
+function centerOn(x,y){ const p=P(x,y); cam.x=p[0]; cam.y=p[1]; clampCam(); }
+
+/* ================= drawing primitives ================= */
+const shadeCache = new Map();
+function shade(hex, a){
+  const k=hex+a; let v=shadeCache.get(k); if (v) return v;
+  let c=hex.slice(1); if (c.length===3) c=c.split('').map(q=>q+q).join('');
+  let r=parseInt(c.slice(0,2),16), g=parseInt(c.slice(2,4),16), b=parseInt(c.slice(4,6),16);
+  if (a>=0){ r+=(255-r)*a; g+=(255-g)*a; b+=(255-b)*a; } else { r*=1+a; g*=1+a; b*=1+a; }
+  v=`rgb(${r|0},${g|0},${b|0})`; shadeCache.set(k,v); return v;
+}
+function poly(pts, fill, stroke, lw){
+  ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath();
+  if (fill){ ctx.fillStyle=fill; ctx.fill(); }
+  if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw||1; ctx.stroke(); }
+}
+function line(a,b,col,lw){ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.strokeStyle=col; ctx.lineWidth=lw||1; ctx.stroke(); }
+const faceY = (x0,x1,y,z0,z1) => [P(x0,y,z0),P(x1,y,z0),P(x1,y,z1),P(x0,y,z1)];   // front-left face (constant y)
+const faceX = (y0,y1,x,z0,z1) => [P(x,y1,z0),P(x,y0,z0),P(x,y0,z1),P(x,y1,z1)];   // front-right face (constant x)
+const topQ = (x0,y0,x1,y1,z) => [P(x0,y0,z),P(x1,y0,z),P(x1,y1,z),P(x0,y1,z)];
+function box(x0,y0,x1,y1,z0,z1,col){
+  poly(faceY(x0,x1,y1,z0,z1), shade(col,-0.05));
+  poly(faceX(y0,y1,x1,z0,z1), shade(col,-0.22));
+  poly(topQ(x0,y0,x1,y1,z1), shade(col,0.12));
+}
+function groundShadow(x0,y0,x1,y1,k){ poly(topQ(x0+0.05,y0+0.1,x1+(k||0.32),y1+0.12,0),'rgba(40,70,30,.16)'); }
+function disc(sx,sy,r,col){ ctx.beginPath(); ctx.arc(sx,sy,r,0,Math.PI*2); ctx.fillStyle=col; ctx.fill(); }
+function ell(sx,sy,rx,ry,col){ ctx.beginPath(); ctx.ellipse(sx,sy,rx,ry,0,0,Math.PI*2); ctx.fillStyle=col; ctx.fill(); }
+
+/* ================= object drawing ================= */
+function topZ(T){
+  if (T.hz) return T.hz;
+  if (!T.art) return 4;
+  const A=T.art; return A.H + (A.roofType==='flat'?4:(A.roofH||12)) + (A.tower?34:0) + (A.flag?14:0);
+}
+function drawObj(o, t){
+  const T=TYPES[o.t];
+  if (T.steps && (o.b||0) < T.steps) return drawConstruction(o,T);
+  switch (T.draw){
+    case 'farm': return drawFarm(o,t);
+    case 'park': return drawPark(o.x,o.y);
+    case 'stadium': return drawStadium(o.x,o.y,t);
+    case 'tree': return drawTree(o.x+0.5,o.y+0.5,1,'#4E9A3E','#6DB858');
+    case 'sakura': return drawTree(o.x+0.5,o.y+0.5,1.05,'#E992B4','#F7C6D8');
+    case 'wild': return drawWild(o);
+    case 'rock': return drawRock(o);
+    case 'flowers': return drawFlowers(o.x,o.y);
+    case 'bench': return drawBench(o.x,o.y);
+    case 'lamp': return drawLamp(o.x,o.y,t);
+    case 'fountain': return drawFountain(o.x,o.y,t);
+    case 'statue': return drawStatue(o.x,o.y);
+    case 'gazebo': return drawGazebo(o.x,o.y);
+  }
+  if (T.art) drawBuilding(T, o.x, o.y, t);
+}
+function drawBuilding(T, x, y, t){
+  const A=T.art, m=A.m ?? 0.17;
+  const x0=x+m, y0=y+m, x1=x+T.w-m, y1=y+T.h-m, H=A.H, xm=(x0+x1)/2, ym=(y0+y1)/2;
+  if (A.garden){
+    poly(topQ(x+0.06,y+0.06,x+T.w-0.06,y+T.h-0.06,1),'#A3D57E');
+    poly(topQ(xm-0.18,y1,xm+0.18,y+T.h-0.06,1.2),'#EADFC4');
+    for (const [hx,hy] of [[x+0.3,y+T.h-0.3],[x+T.w-0.3,y+T.h-0.3],[x+T.w-0.3,y+0.35]]) drawBush(hx,hy,0.8);
+  }
+  groundShadow(x0,y0,x1,y1);
+  box(x0-0.05,y0-0.05,x1+0.05,y1+0.05,0,3,A.base||'#D4CAB9');
+  box(x0,y0,x1,y1,3,H,A.wall);
+  if (A.wood){ for (let z=7; z<H; z+=4){ line(P(x0,y1,z),P(x1,y1,z),shade(A.wall,-0.18),0.8); line(P(x1,y1,z),P(x1,y0,z),shade(A.wall,-0.32),0.8);} }
+  const floors=A.floors||1, fh=(H-3)/floors, glass=A.glass?'#9CD0E8':'#A9DCEF';
+  const nx=Math.max(1,Math.round((x1-x0)*1.6)), ny=Math.max(1,Math.round((y1-y0)*1.6));
+  const shop = T.cat==='shop';
+  for (let f=0; f<floors; f++){
+    const z0=3+f*fh+fh*0.28, z1=3+f*fh+fh*0.76;
+    if (f===0 && (shop || A.garage)) continue;
+    for (let i=0;i<nx;i++){
+      if (f===0 && i===Math.floor(nx/2) && !A.columns) continue;
+      const a=x0+(x1-x0)*(i+0.2)/nx, b=x0+(x1-x0)*(i+0.8)/nx;
+      poly(faceY(a,b,y1+0.004,z0,z1), glass); line(P(a,y1+0.004,z0),P(b,y1+0.004,z0),'rgba(255,255,255,.7)',1);
+    }
+    for (let i=0;i<ny;i++){
+      const a=y0+(y1-y0)*(i+0.2)/ny, b=y0+(y1-y0)*(i+0.8)/ny;
+      poly(faceX(a,b,x1+0.004,z0,z1), shade(glass,-0.22));
+    }
+  }
+  if (!shop && !A.garage && !A.columns){
+    const dh=Math.min(13,fh*0.78);
+    poly(faceY(xm-0.13,xm+0.13,y1+0.006,3,3+dh), A.door||'#7A4E31');
+    disc(...P(xm+0.08,y1+0.006,3+dh*0.5),1,'#F4D27A');
+  }
+  if (A.columns){ for (let i=0;i<5;i++){ const cx=x0+0.1+(x1-x0-0.2)*i/4; poly(faceY(cx-0.04,cx+0.04,y1+0.05,3,H-2),'#FFFFFF'); } poly(faceY(xm-0.14,xm+0.14,y1+0.008,3,14),'#6B4A33'); }
+  if (A.garage){ for (const [a,b] of [[x0+0.12,xm-0.06],[xm+0.06,x1-0.12]]){ poly(faceY(a,b,y1+0.006,3,3+fh*0.7),'#F1EDE6'); for (let z=6;z<3+fh*0.7;z+=3) line(P(a,y1+0.007,z),P(b,y1+0.007,z),'#C9C2B6',0.8);} }
+  if (A.cross){ const cz=H-10, cx=xm; poly(faceY(cx-0.06,cx+0.06,y1+0.006,cz-6,cz+6),'#E25555'); poly(faceY(cx-0.2,cx+0.2,y1+0.006,cz-2,cz+2),'#E25555'); }
+  if (shop){
+    const gz=3+fh*0.72;
+    poly(faceY(x0+0.1,xm-0.17,y1+0.004,5,gz-2), glass);
+    poly(faceY(xm+0.17,x1-0.1,y1+0.004,5,gz-2), glass);
+    poly(faceY(xm-0.13,xm+0.13,y1+0.006,3,gz-1),'#5A3E2B');
+    poly(faceX(y0+0.15,y1-0.15,x1+0.004,6,gz-3), shade(glass,-0.22));
+    const k=Math.max(4,Math.round((x1-x0)*5)), zt=gz+3;
+    for (let i=0;i<k;i++){
+      const a=x0+0.02+(x1-x0-0.04)*i/k, b=x0+0.02+(x1-x0-0.04)*(i+1)/k;
+      poly([P(a,y1,zt),P(b,y1,zt),P(b,y1+0.3,zt-7),P(a,y1+0.3,zt-7)], i%2?'#FFFFFF':A.awning);
+    }
+    if (A.pots){ for (let i=0;i<3;i++){ const px=x0+0.25+i*0.5; const [sx,sy]=P(px,y1+0.42,0); disc(sx,sy-3,3,'#B36A3E'); disc(sx,sy-7,3.4,['#F06C9B','#F5B941','#B07CE0'][i]); } }
+  }
+  // roofs
+  const R=A.roof;
+  if (A.roofType==='gable'){
+    const e=0.08, rh=A.roofH||12;
+    poly([P(x0-e,y0-e,H),P(x1+e,y0-e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh)], shade(R,0.2));
+    poly([P(x1,y0,H),P(x1,y1,H),P(x1,ym,H+rh)], shade(A.wall,-0.22));
+    poly([P(x0-e,y1+e,H),P(x1+e,y1+e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh)], R);
+    for (let i=1;i<4;i++){ const yy=ym+(y1+e-ym)*i/4, zz=H+rh-rh*i/4; line(P(x0-e,yy,zz),P(x1+e,yy,zz),shade(R,-0.12),0.8); }
+    line(P(x0-e,ym,H+rh),P(x1+e,ym,H+rh),shade(R,0.35),1.5);
+    if (A.chimney) box(x0+0.3,ym-0.35,x0+0.5,ym-0.15,H+rh*0.4,H+rh+5,'#8A5A44');
+    if (shop) { poly(faceY(x0+0.3,x1-0.3,y1+0.01,3+fh*0.72+4,3+fh*0.72+10), A.sign||shade(A.awning,-0.25)); }
+  } else if (A.roofType==='pyramid'){
+    const e=0.07, rh=A.roofH||12, ap=P(xm,ym,H+rh);
+    const c00=P(x0-e,y0-e,H), c10=P(x1+e,y0-e,H), c11=P(x1+e,y1+e,H), c01=P(x0-e,y1+e,H);
+    poly([c00,c10,ap],shade(R,0.25)); poly([c00,c01,ap],shade(R,0.12));
+    poly([c01,c11,ap],R); poly([c11,c10,ap],shade(R,-0.2));
+    if (A.chimney) box(x1-0.45,ym-0.1,x1-0.25,ym+0.1,H+rh*0.35,H+rh+3,'#8A5A44');
+  } else {
+    const RR=R||shade(A.wall,-0.12);
+    box(x0-0.03,y0-0.03,x1+0.03,y1+0.03,H,H+4,RR);
+    poly(topQ(x0+0.12,y0+0.12,x1-0.12,y1-0.12,H+4), shade(RR,-0.06));
+    if (!A.tower && T.w>=2) box(x0+0.25,y0+0.25,x0+0.6,y0+0.55,H+4,H+10,'#B5BFC5');
+    if (A.sign && shop) { poly(faceY(x0+0.22,x1-0.22,y1-0.02,H+4,H+(A.marquee?16:12)), A.sign); if (A.marquee){ for (let i=0;i<9;i++){ const px=x0+0.3+(x1-x0-0.6)*i/8; const on=reduceMotion||((Math.floor(t*4)+i)%2===0); disc(...P(px,y1-0.01,H+13),1.4,on?'#FFF6C8':'#8C6A1A'); } } }
+    if (A.cross && T.w>=3){ const c=P(xm,ym,H+4.5); ctx.fillStyle='#E25555'; ctx.fillRect(c[0]-7,c[1]-2,14,4); ctx.fillRect(c[0]-2,c[1]-5,4,10); }
+  }
+  if (A.tower){
+    const a=xm-0.32,b=xm+0.32,c=ym-0.32,d=ym+0.32, top=H+4+24;
+    box(a,c,b,d,H+4,top,A.wall);
+    const cl=P(xm,d+0.01,top-10); disc(cl[0],cl[1],5,'#FFFFFF'); ctx.strokeStyle='#38485A'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(cl[0],cl[1]-3.5); ctx.lineTo(cl[0],cl[1]); ctx.lineTo(cl[0]+2.5,cl[1]); ctx.stroke();
+    const ap=P(xm,ym,top+12);
+    poly([P(a-0.05,c-0.05,top),P(b+0.05,c-0.05,top),ap],shade(R,0.25)); poly([P(a-0.05,c-0.05,top),P(a-0.05,d+0.05,top),ap],shade(R,0.1));
+    poly([P(a-0.05,d+0.05,top),P(b+0.05,d+0.05,top),ap],R); poly([P(b+0.05,d+0.05,top),P(b+0.05,c-0.05,top),ap],shade(R,-0.2));
+    line(ap,[ap[0],ap[1]-8],'#38485A',1.2); poly([[ap[0],ap[1]-8],[ap[0]+7,ap[1]-6],[ap[0],ap[1]-4]],'#E0703E');
+  }
+  if (A.flag){
+    const base=P(x0+0.25,y0+0.25,H+(A.roofH||0)*0.2), top=[base[0],base[1]-28];
+    line(base,top,'#55606A',1.4);
+    const wv=reduceMotion?0:Math.sin(t*4)*1.5;
+    poly([top,[top[0]+12,top[1]+3+wv],[top[0],top[1]+7]],'#E25555');
+  }
+}
+function drawConstruction(o,T){
+  const x=o.x,y=o.y,m=0.15, x0=x+m,y0=y+m,x1=x+T.w-m,y1=y+T.h-m;
+  const p=(o.b||0)/T.steps, h=6+topZ(T)*0.55*p;
+  poly(topQ(x+0.04,y+0.04,x+T.w-0.04,y+T.h-0.04,0),'#C9A574');
+  for (let i=0;i<6;i++){ const rx=x+0.2+hash2(o.id,i)*(T.w-0.4), ry=y+0.2+hash2(i,o.id)*(T.h-0.4); disc(...P(rx,ry,0.5),1.4,'#A9875A'); }
+  const col=(T.art&&T.art.wall)||'#D9CDB6';
+  if (p>0) box(x0+0.1,y0+0.1,x1-0.1,y1-0.1,0,h,col);
+  else box(x0+0.1,y0+0.1,x1-0.1,y1-0.1,0,3,'#BDB3A2');
+  const pole='#A57A4C', top=h+10;
+  for (const [px,py] of [[x0,y0],[x1,y0],[x0,y1],[x1,y1]]) line(P(px,py,0),P(px,py,top),pole,1.6);
+  for (let z=8; z<top; z+=8){ line(P(x0,y1,z),P(x1,y1,z),pole,1.2); line(P(x1,y1,z),P(x1,y0,z),pole,1.2); }
+  line(P(x0,y1,0),P(x1,y1,top),shade(pole,-0.15),1); line(P(x1,y1,0),P(x1,y0,top),shade(pole,-0.15),1);
+  // little sign
+  const s=P(x+0.15,y+T.h-0.05,0); ctx.fillStyle='#F4B21F'; ctx.fillRect(s[0]-1,s[1]-12,2,12); ctx.fillRect(s[0]-7,s[1]-18,14,8); ctx.fillStyle='#24342A'; ctx.fillRect(s[0]-5,s[1]-15,10,2);
+}
+function drawBush(x,y,s){ const [sx,sy]=P(x,y,0); ell(sx,sy,6*s,3*s,'rgba(40,70,30,.18)'); disc(sx,sy-5*s,5.5*s,'#4F9A3F'); disc(sx-2*s,sy-7*s,3.2*s,'#6CB657'); }
+function drawTree(x,y,s,c1,c2){
+  const [sx,sy]=P(x,y,0);
+  ell(sx+4,sy+1,10*s,5*s,'rgba(40,70,30,.18)');
+  ctx.fillStyle='#8A5B36'; ctx.fillRect(sx-1.6*s,sy-12*s,3.2*s,12*s);
+  disc(sx,sy-20*s,10*s,c1); disc(sx-5*s,sy-16*s,6.5*s,c1); disc(sx+5*s,sy-17*s,7*s,c1);
+  disc(sx-3*s,sy-24*s,5.5*s,c2); disc(sx+2*s,sy-21*s,3*s,c2);
+}
+function drawWild(o){
+  const [sx,sy]=P(o.x+0.5,o.y+0.5,0), v=o.v||0;
+  ell(sx+4,sy+1,10,5,'rgba(40,70,30,.18)');
+  if (v===2){ drawTree(o.x+0.5,o.y+0.5,0.9,'#3F7F3A','#5A9E4A'); return; }
+  ctx.fillStyle='#6E4A2E'; ctx.fillRect(sx-1.5,sy-8,3,8);
+  const g=v?'#2F6B3A':'#3B7A3F';
+  for (let i=0;i<3;i++){ const w=12-i*3, yy=sy-6-i*8; poly([[sx-w,yy],[sx+w,yy],[sx,yy-13]], i%2?shade(g,0.12):g); }
+}
+function drawRock(o){
+  const [sx,sy]=P(o.x+0.5,o.y+0.5,0);
+  ell(sx+3,sy+1,10,4.5,'rgba(40,70,30,.18)');
+  poly([[sx-11,sy],[sx-8,sy-8],[sx-1,sy-12],[sx+8,sy-9],[sx+11,sy-1],[sx+3,sy+3]],'#9AA2A5');
+  poly([[sx-8,sy-8],[sx-1,sy-12],[sx+8,sy-9],[sx+1,sy-5]],'#B9C0C2');
+  if (o.v===1){ disc(sx-6,sy-1,2.2,'#6FAE4E'); disc(sx-3,sy,1.6,'#6FAE4E'); }
+}
+function drawFlowers(x,y){
+  box(x+0.18,y+0.18,x+0.82,y+0.82,0,5,'#B07A4C');
+  poly(topQ(x+0.24,y+0.24,x+0.76,y+0.76,5.1),'#6B4A2C');
+  const cols=['#F06C9B','#F5B941','#FFFFFF','#B07CE0','#E8513E'];
+  for (let i=0;i<7;i++){ const px=x+0.3+hash2(x*7+i,y)*0.4, py=y+0.3+hash2(y*5+i,x)*0.4; const [sx,sy]=P(px,py,7); disc(sx,sy+1,2.6,'#4E9A3E'); disc(sx,sy-1,2.2,cols[(x+y+i)%5]); }
+}
+function drawBench(x,y){
+  const [sx,sy]=P(x+0.5,y+0.5,0); ell(sx+3,sy+1,10,4,'rgba(40,70,30,.16)');
+  for (const lx of [x+0.25,x+0.75]){ box(lx-0.04,y+0.45,lx+0.04,y+0.6,0,5,'#4A4F52'); }
+  box(x+0.18,y+0.42,x+0.82,y+0.62,5,7,'#B0703F');
+  box(x+0.18,y+0.36,x+0.82,y+0.42,7,13,'#B0703F');
+}
+function drawLamp(x,y,t){
+  const b=P(x+0.5,y+0.5,0), tp=P(x+0.5,y+0.5,30);
+  ell(b[0]+2,b[1]+1,5,2.5,'rgba(40,70,30,.18)');
+  line(b,tp,'#3D4A52',2.2);
+  ctx.fillStyle='#3D4A52'; ctx.fillRect(tp[0]-4,tp[1]-3,8,3);
+  const g=ctx.createRadialGradient(tp[0],tp[1]+2,0,tp[0],tp[1]+2,14); g.addColorStop(0,'rgba(255,236,150,.85)'); g.addColorStop(1,'rgba(255,236,150,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(tp[0],tp[1]+2,14,0,Math.PI*2); ctx.fill();
+  disc(tp[0],tp[1]+2,3,'#FFF3B0');
+}
+function drawStatue(x,y){
+  const [sx,sy]=P(x+0.5,y+0.5,0); ell(sx+4,sy+1,10,4.5,'rgba(40,70,30,.18)');
+  box(x+0.22,y+0.22,x+0.78,y+0.78,0,10,'#D9D3C5');
+  box(x+0.42,y+0.42,x+0.58,y+0.58,10,26,'#B4823F');
+  const h=P(x+0.5,y+0.5,31); disc(h[0],h[1],4.5,'#C08C46');
+  line(P(x+0.58,y+0.5,22),P(x+0.75,y+0.45,32),'#B4823F',2.4);
+}
+function drawFountain(x,y,t){
+  const c=P(x+1,y+1,0), rx=36, ry=18;
+  ell(c[0]+4,c[1]+2,rx+3,ry+2,'rgba(40,70,30,.16)');
+  ell(c[0],c[1],rx,ry,'#B8B2A6'); ctx.fillStyle='#CFC9BC'; ctx.fillRect(c[0]-rx,c[1]-7,rx*2,7); ell(c[0],c[1]-7,rx,ry,'#DDD8CC');
+  ell(c[0],c[1]-7,rx-4,ry-2,'#6FB7DC'); ell(c[0]-6,c[1]-9,rx*0.4,ry*0.3,'rgba(255,255,255,.35)');
+  ctx.fillStyle='#CFC9BC'; ctx.fillRect(c[0]-3,c[1]-22,6,15); ell(c[0],c[1]-22,7,3.5,'#DDD8CC');
+  const ph=reduceMotion?0:t*2;
+  ctx.strokeStyle='rgba(190,230,250,.9)'; ctx.lineWidth=1.6;
+  for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+ph*0.2, dx=Math.cos(a)*16, dy=Math.sin(a)*8;
+    ctx.beginPath(); ctx.moveTo(c[0],c[1]-24); ctx.quadraticCurveTo(c[0]+dx*0.5,c[1]-34,c[0]+dx,c[1]-8+dy); ctx.stroke(); }
+  for (let i=0;i<5;i++){ const q=((ph*0.5+i/5)%1); disc(c[0]+Math.cos(i*2.3)*rx*0.6*q, c[1]-8+Math.sin(i*2.3)*ry*0.6*q, 1.4,'rgba(255,255,255,'+(1-q).toFixed(2)+')'); }
+}
+function drawGazebo(x,y){
+  groundShadow(x+0.2,y+0.2,x+1.8,y+1.8);
+  box(x+0.2,y+0.2,x+1.8,y+1.8,0,4,'#D9C4A0');
+  const posts=[[x+0.35,y+0.35],[x+1.65,y+0.35],[x+0.35,y+1.65],[x+1.65,y+1.65]];
+  for (const [px,py] of posts) box(px-0.05,py-0.05,px+0.05,py+0.05,4,26,'#FFFFFF');
+  box(x+0.5,y+1.5,x+1.5,y+1.6,8,10,'#B0703F');
+  const ap=P(x+1,y+1,40), e=0.1, z=26, R='#B4483A';
+  const c00=P(x+0.2-e,y+0.2-e,z), c10=P(x+1.8+e,y+0.2-e,z), c11=P(x+1.8+e,y+1.8+e,z), c01=P(x+0.2-e,y+1.8+e,z);
+  poly([c00,c10,ap],shade(R,0.25)); poly([c00,c01,ap],shade(R,0.1)); poly([c01,c11,ap],R); poly([c11,c10,ap],shade(R,-0.2));
+}
+function drawPark(x,y){
+  box(x+0.05,y+0.05,x+1.95,y+1.95,0,2,'#7FC25A');
+  poly(topQ(x+0.85,y+0.05,x+1.15,y+1.95,2.05),'#EADFC4'); poly(topQ(x+0.05,y+0.85,x+1.95,y+1.15,2.05),'#EADFC4');
+  disc(...P(x+1,y+1,2.1),6,'#F06C9B');
+  drawTree(x+0.45,y+0.45,0.85,'#4E9A3E','#6DB858'); drawTree(x+1.55,y+0.45,0.75,'#4E9A3E','#6DB858'); drawTree(x+0.45,y+1.55,0.75,'#4E9A3E','#6DB858');
+  drawBush(x+1.6,y+1.6,0.8);
+}
+function drawStadium(x,y,t){
+  const c=P(x+1.5,y+1.5,0), rx=58, ry=29, h=20;
+  ell(c[0]+6,c[1]+4,rx+4,ry+3,'rgba(40,70,30,.16)');
+  ell(c[0],c[1],rx,ry,'#9AA6B0'); ctx.fillStyle='#B9C3CB'; ctx.fillRect(c[0]-rx,c[1]-h,rx*2,h); ell(c[0],c[1]-h,rx,ry,'#D8DEE3');
+  for (let i=0;i<14;i++){ const a=i/14*Math.PI*2; ctx.fillStyle=i%2?'#3F7FA8':'#D65A35'; ctx.beginPath(); ctx.ellipse(c[0],c[1]-h,rx-3,ry-2,0,a,a+Math.PI*2/14); ctx.lineTo(c[0],c[1]-h); ctx.fill(); }
+  ell(c[0],c[1]-h+2,rx*0.68,ry*0.66,'#6DB04F'); ell(c[0],c[1]-h+2,rx*0.5,ry*0.48,'#7CC25C');
+  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0],c[1]-h+2,rx*0.2,ry*0.2,0,0,Math.PI*2); ctx.stroke();
+  for (const [dx,dy] of [[-rx,0],[rx,0],[0,-ry]]){ line([c[0]+dx*0.92,c[1]-h+dy*0.92],[c[0]+dx*0.92,c[1]-h+dy*0.92-24],'#55606A',1.5); disc(c[0]+dx*0.92,c[1]-h+dy*0.92-25,3,'#FFF3B0'); }
+}
+function drawPlant(crop, st, px, py, wither){
+  const [sx,sy]=P(px,py,2);
+  if (wither){ line([sx,sy],[sx-3,sy-6],'#8A6B3F',1.4); line([sx,sy],[sx+3,sy-5],'#8A6B3F',1.4); return; }
+  if (st===0){ ell(sx-2,sy-2,2.2,1.2,'#7CC25C'); ell(sx+2,sy-2.5,2.2,1.2,'#6CB657'); return; }
+  const C=CROPS[crop], g='#5AA645';
+  switch(crop){
+    case 'lettuce': disc(sx,sy-3,2+st*1.3,st===3?'#7CC25C':g); if (st===3) disc(sx,sy-4,3.2,C.col); break;
+    case 'wheat': { const hh=4+st*4, col=st===3?C.col:'#8CC45E'; for (const d of [-2.5,0,2.5]){ line([sx+d,sy],[sx+d*1.2,sy-hh],col,1.3); if (st>=2) ell(sx+d*1.2,sy-hh,1.4,2.8,col); } break; }
+    case 'corn': { const hh=6+st*5; line([sx,sy],[sx,sy-hh],'#4E9A3E',2); ell(sx-3,sy-hh*0.5,4,1.4,g); ell(sx+3,sy-hh*0.65,4,1.4,g); if (st===3) ell(sx+1.5,sy-hh*0.55,2,4,C.col); break; }
+    case 'strawberry': disc(sx,sy-2,2.5+st,'#3F8A3A'); if (st===3){ disc(sx-2,sy-1,1.8,C.col); disc(sx+2,sy-2,1.8,C.col); disc(sx,sy-4,1.6,C.col);} break;
+    case 'pumpkin': ell(sx,sy-1,3+st,1.6+st*0.4,g); if (st===3){ ell(sx,sy-4,6,4.2,C.col); line([sx,sy-8],[sx,sy-6],'#4E7A2E',1.6); } break;
+    case 'grape': line([sx,sy],[sx,sy-14],'#8A5B36',1.4); disc(sx,sy-11,2+st*1.2,g); if (st===3){ for (const [dx,dy] of [[-1.5,-7],[1.5,-7],[0,-5],[0,-9]]) disc(sx+dx,sy+dy,1.7,C.col);} break;
+  }
+}
+function drawFarm(o,t){
+  const x=o.x,y=o.y;
+  box(x+0.06,y+0.06,x+1.94,y+1.94,0,2,'#9A6A43');
+  for (let i=0;i<4;i++){ const yy=y+0.28+i*0.48; line(P(x+0.15,yy,2.1),P(x+1.85,yy,2.1),'#7C5333',2); }
+  if (!o.c) return;
+  const st=cropStage(o,t), w=cropState(o,t)==='wither';
+  for (let s=0;s<=6;s++) for (let i=0;i<4;i++){ const j=s-i; if (j<0||j>3) continue; drawPlant(o.c, st, x+0.28+i*0.48, y+0.28+j*0.48, w); }
+}
+function drawRoad(w,o){
+  const x=o.x,y=o.y, a=0.13, b=0.87, A='#717C83';
+  poly(topQ(x,y,x+1,y+1,0),'#CCD2CF','#CCD2CF',0.6);
+  poly(topQ(x+a,y+a,x+b,y+b,0),A);
+  const n=isRoad(w,x,y-1), s=isRoad(w,x,y+1), wv=isRoad(w,x-1,y), e=isRoad(w,x+1,y);
+  if (n) poly(topQ(x+a,y,x+b,y+a+0.01,0),A);
+  if (s) poly(topQ(x+a,y+b-0.01,x+b,y+1,0),A);
+  if (wv) poly(topQ(x,y+a,x+a+0.01,y+b,0),A);
+  if (e) poly(topQ(x+b-0.01,y+a,x+1,y+b,0),A);
+  const h=(e||wv), v=(n||s);
+  if (h && !v) line(P(x+0.3,y+0.5),P(x+0.7,y+0.5),'rgba(255,255,255,.8)',1.4);
+  else if (v && !h) line(P(x+0.5,y+0.3),P(x+0.5,y+0.7),'rgba(255,255,255,.8)',1.4);
+}
+function drawCar(c){
+  const fx=c.x+(c.nx-c.x)*c.t+0.5, fy=c.y+(c.ny-c.y)*c.t+0.5, dx=c.nx-c.x, dy=c.ny-c.y;
+  const ox=-dy*0.17, oy=dx*0.17, cx=fx+ox, cy=fy+oy;
+  const L=dx!==0?0.2:0.11, Wd=dx!==0?0.11:0.2;
+  box(cx-L,cy-Wd,cx+L,cy+Wd,1,6,c.col);
+  box(cx-L*0.6,cy-Wd*0.8,cx+L*0.5,cy+Wd*0.8,6,10,'#E3F2F8');
+}
+
+/* ================= icons on canvas ================= */
+function drawBubble(sx,sy,kind,s){
+  ctx.save(); ctx.translate(sx,sy); ctx.scale(s,s);
+  ctx.fillStyle='rgba(36,52,42,.18)'; ctx.beginPath(); ctx.ellipse(0,15,7,2.5,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.moveTo(-5,10); ctx.lineTo(0,16); ctx.lineTo(5,10); ctx.fill();
+  ctx.strokeStyle='rgba(36,52,42,.15)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.stroke();
+  switch(kind){
+    case 'coin': disc(0,0,8,'#F4B21F'); disc(0,0,5.6,'#FFD45C'); ctx.fillStyle='#B07A0C'; ctx.fillRect(-1,-3.5,2,7); break;
+    case 'crate': ctx.fillStyle='#C98C55'; ctx.fillRect(-7,-6,14,12); ctx.strokeStyle='#8B5A2F'; ctx.lineWidth=1.6; ctx.strokeRect(-7,-6,14,12); ctx.beginPath(); ctx.moveTo(-7,-6); ctx.lineTo(7,6); ctx.moveTo(7,-6); ctx.lineTo(-7,6); ctx.stroke(); break;
+    case 'hammer': ctx.rotate(-0.6); ctx.fillStyle='#A0703F'; ctx.fillRect(-1.5,-3,3,11); ctx.fillStyle='#6E7A82'; ctx.fillRect(-6,-7,12,5); break;
+    case 'harvest': ctx.strokeStyle='#C99A22'; ctx.lineWidth=1.8; for (const d of [-3.5,0,3.5]){ ctx.beginPath(); ctx.moveTo(d*0.4,7); ctx.lineTo(d,-3); ctx.stroke(); ell(d,-4,1.8,3.2,'#E7C55A'); } break;
+    case 'wither': ctx.fillStyle='#9A6A43'; ctx.font='900 16px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!',0,1); break;
+    case 'noroad': disc(0,0,8,'#D65A35'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-5,-1.5,10,3); break;
+    case 'heart': ctx.fillStyle='#E8513E'; ctx.beginPath(); ctx.moveTo(0,7); ctx.bezierCurveTo(-11,-1,-6,-10,0,-4); ctx.bezierCurveTo(6,-10,11,-1,0,7); ctx.fill(); break;
+    case 'sale': ctx.fillStyle='#4C9E44'; ctx.font='900 18px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',0,1); break;
+  }
+  ctx.restore();
+}
+function bubbleKind(w,o,t,h){
+  const T=TYPES[o.t];
+  if (!w.home){ return (h.left>0 && h.targets.includes(o.id) && !h.done.includes(o.id)) ? 'heart' : null; }
+  if (T.steps && (o.b||0)<T.steps) return 'hammer';
+  if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
+  if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
+  if (T.cat==='farm'){ const s=cropState(o,t); return s==='ripe'?'harvest':s==='wither'?'wither':null; }
+  return null;
+}
+
+/* ================= scene render ================= */
+const G = {grassA:'#94CD6D', grassB:'#8DC867', lockA:'#B6CC9B', lockB:'#AFC795', soilL:'#BF8A5A', soilR:'#9C6B45', lip:'#74B350'};
+let drawList = [], ghost = null, roadHover = null;
+const floats = [], puffs = [], confetti = [];
+const clouds = Array.from({length:5},(_,i)=>({x:Math.random()*1400, y:40+Math.random()*260, s:0.6+Math.random()*0.8, v:6+Math.random()*10}));
+let cars = [], carWorld = null;
+
+function render(t){
+  ctx = mainCtx;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  const z=cam.z;
+  ctx.setTransform(dpr*z,0,0,dpr*z,dpr*(W/2-cam.x*z),dpr*(H/2-cam.y*z));
+  const wl=cam.x-W/2/z-80, wr=cam.x+W/2/z+80, wt=cam.y-H/2/z-140, wb=cam.y+H/2/z+80;
+  const w=VW, nowMs=Date.now();
+  // island sides
+  poly([P(0,N,0),P(N,N,0),P(N,N,-30),P(0,N,-30)],G.soilL); poly([P(N,N,0),P(N,0,0),P(N,0,-30),P(N,N,-30)],G.soilR);
+  poly([P(0,N,0),P(N,N,0),P(N,N,-5),P(0,N,-5)],G.lip); poly([P(N,N,0),P(N,0,0),P(N,0,-5),P(N,N,-5)],shade(G.lip,-0.15));
+  line(P(0,N,-17),P(N,N,-17),shade(G.soilL,-0.12),1.5); line(P(N,N,-17),P(N,0,-17),shade(G.soilR,-0.12),1.5);
+  // tiles
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){
+    const cx=(x-y)*TW/2, cy=(x+y+1)*TH/2;
+    if (cx<wl||cx>wr||cy<wt||cy>wb) continue;
+    const own=w.owned(x,y), alt=(x+y)&1, col=own?(alt?G.grassA:G.grassB):(alt?G.lockA:G.lockB);
+    poly(topQ(x,y,x+1,y+1,0),col,col,0.6);
+    const hv=hash2(x,y);
+    if (hv<0.12){ const [sx,sy]=P(x+0.3+hv*3,y+0.6,0); line([sx,sy],[sx-1,sy-4],shade(col,-0.14),1); line([sx+2,sy],[sx+3,sy-4],shade(col,-0.14),1); }
+  }
+  // owned outline
+  ctx.lineCap='round';
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){
+    if (!w.owned(x,y)) continue;
+    const o=(X,Y)=>inMap(X,Y)&&w.owned(X,Y);
+    if (!o(x,y-1)) line(P(x,y),P(x+1,y),'rgba(255,255,255,.75)',2);
+    if (!o(x+1,y)) line(P(x+1,y),P(x+1,y+1),'rgba(255,255,255,.75)',2);
+    if (!o(x,y+1)) line(P(x,y+1),P(x+1,y+1),'rgba(255,255,255,.75)',2);
+    if (!o(x-1,y)) line(P(x,y),P(x,y+1),'rgba(255,255,255,.75)',2);
+  }
+  ctx.lineCap='butt';
+  // expansion highlight
+  if (w.home && mode==='expand'){
+    const pulse=reduceMotion?0.3:0.22+Math.sin(t*4)*0.1;
+    for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){
+      poly(topQ(bx*BLK,by*BLK,bx*BLK+BLK,by*BLK+BLK,0),`rgba(255,214,80,${pulse.toFixed(2)})`,'rgba(201,142,16,.9)',2);
+    }
+  }
+  if (w.home && mode==='road' && roadHover && inMap(roadHover.x,roadHover.y)){
+    const ok=HW.owned(roadHover.x,roadHover.y)&&!objAt(HW,roadHover.x,roadHover.y);
+    poly(topQ(roadHover.x,roadHover.y,roadHover.x+1,roadHover.y+1,0),ok?'rgba(113,124,131,.55)':'rgba(214,90,53,.45)','rgba(255,255,255,.9)',1.5);
+  }
+  // roads
+  for (const o of w.roads){ const [cx,cy]=P(o.x+0.5,o.y+0.5); if (cx<wl||cx>wr||cy<wt||cy>wb) continue; drawRoad(w,o); }
+  // ghost footprint
+  if (ghost){
+    const T=TYPES[ghost.t];
+    if (T.bonus){ poly(topQ(ghost.x-DECOR_RADIUS,ghost.y-DECOR_RADIUS,ghost.x+T.w+DECOR_RADIUS,ghost.y+T.h+DECOR_RADIUS,0),'rgba(255,214,80,.18)','rgba(201,142,16,.7)',1.5); }
+    const col = !ghost.ok ? 'rgba(214,90,53,.5)' : ghost.warn ? 'rgba(244,178,31,.55)' : 'rgba(76,158,68,.5)';
+    poly(topQ(ghost.x,ghost.y,ghost.x+T.w,ghost.y+T.h,0),col,'rgba(255,255,255,.9)',1.5);
+  }
+  // sortable items
+  const items=[];
+  for (const o of w.objs){
+    if (o.t==='road') continue;
+    const T=TYPES[o.t], l=P(o.x,o.y+T.h)[0], r=P(o.x+T.w,o.y)[0], b=P(o.x+T.w,o.y+T.h)[1], tp=P(o.x,o.y,topZ(T)+6)[1];
+    if (r<wl||l>wr||b<wt||tp>wb) continue;
+    items.push({o, x:o.x,y:o.y,w:T.w,h:T.h,l,r,t:tp,b});
+  }
+  if (cars.length && carWorld===w) for (const c of cars){
+    const fx=c.x+(c.nx-c.x)*c.t+0.5, fy=c.y+(c.ny-c.y)*c.t+0.5, p=P(fx,fy);
+    items.push({car:c, x:fx-0.25,y:fy-0.25,w:0.5,h:0.5,l:p[0]-14,r:p[0]+14,t:p[1]-16,b:p[1]+8});
+  }
+  drawList = depthSort(items);
+  for (const it of drawList){
+    if (it.car) drawCar(it.car);
+    else drawObj(it.o, t);
+  }
+  // ghost object
+  if (ghost){ ctx.globalAlpha=0.72; drawObj({id:0,t:ghost.t,x:ghost.x,y:ghost.y,b:TYPES[ghost.t].steps||0,c:ghost.t==='farm'?null:undefined,r:Infinity,s:1,e:Infinity},t); ctx.globalAlpha=1; }
+  // bubbles
+  const bs=clamp(1/Math.sqrt(z),0.85,1.5), help=w.home?null:nbHelp(w.nb.id);
+  for (const it of drawList){
+    if (!it.o) continue;
+    const k=bubbleKind(w,it.o,nowMs,help); if (!k) continue;
+    const T=TYPES[it.o.t], p=P(it.o.x+T.w/2,it.o.y+T.h/2,topZ(T)+16);
+    const bob=reduceMotion?0:Math.sin(t*3+it.o.id)*2.2;
+    drawBubble(p[0],p[1]+bob,k,bs);
+  }
+  if (w.home && mode==='expand'){
+    for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){ const p=P(bx*BLK+BLK/2,by*BLK+BLK/2,26); drawBubble(p[0],p[1],'sale',bs*1.2); }
+  }
+  // puffs & floats
+  for (let i=puffs.length-1;i>=0;i--){ const f=puffs[i], a=(nowMs-f.t0)/600; if (a>1){ puffs.splice(i,1); continue; } disc(f.x+f.vx*a*20,f.y+f.vy*a*12-a*8,4+a*6,`rgba(255,255,255,${(0.8*(1-a)).toFixed(2)})`); }
+  ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
+  for (let i=floats.length-1;i>=0;i--){
+    const f=floats[i], a=(nowMs-f.t0)/1300; if (a>1){ floats.splice(i,1); continue; }
+    ctx.globalAlpha=a<0.75?1:(1-a)*4;
+    ctx.font=`900 ${15*bs}px Nunito, 'Noto Sans SC', sans-serif`;
+    const yy=f.y-a*34*bs;
+    ctx.lineWidth=4; ctx.strokeStyle='#FFFFFF'; ctx.strokeText(f.text,f.x,yy);
+    ctx.fillStyle=f.col; ctx.fillText(f.text,f.x,yy);
+  }
+  ctx.globalAlpha=1;
+  // screen space
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  for (const c of clouds){ drawCloud(c.x,c.y,c.s); }
+  for (let i=confetti.length-1;i>=0;i--){ const p=confetti[i]; p.vy+=0.12; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; if (p.y>H+20){ confetti.splice(i,1); continue; } ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-4,-2.5,8,5); ctx.restore(); }
+}
+function drawCloud(x,y,s){ ctx.globalAlpha=0.55; disc(x,y,22*s,'#FFFFFF'); disc(x+22*s,y+4*s,17*s,'#FFFFFF'); disc(x-22*s,y+6*s,15*s,'#FFFFFF'); disc(x+6*s,y-10*s,16*s,'#FFFFFF'); ctx.globalAlpha=1; }
+function depthSort(items){
+  const n=items.length;
+  for (const a of items){ a.behind=null; a.vis=0; }
+  for (let i=0;i<n;i++){ const a=items[i];
+    for (let j=0;j<n;j++){ if (i===j) continue; const b=items[j];
+      if (b.r<=a.l||b.l>=a.r||b.b<=a.t||b.t>=a.b) continue;
+      if (b.x+b.w<=a.x+1e-6 || b.y+b.h<=a.y+1e-6) (a.behind||(a.behind=[])).push(b);
+    }
+  }
+  const out=[];
+  const visit=a=>{ if (a.vis) return; a.vis=1; if (a.behind) for (const b of a.behind) visit(b); out.push(a); };
+  items.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+  for (const a of items) visit(a);
+  return out;
+}
+function pickObj(wx,wy){
+  for (let i=drawList.length-1;i>=0;i--){
+    const it=drawList[i]; if (!it.o) continue;
+    const o=it.o, T=TYPES[o.t], Z=topZ(T)*0.92;
+    const hex=[P(o.x,o.y,Z),P(o.x+T.w,o.y,Z),P(o.x+T.w,o.y,0),P(o.x+T.w,o.y+T.h,0),P(o.x,o.y+T.h,0),P(o.x,o.y+T.h,Z)];
+    if (inPoly(wx,wy,hex)) return o;
+  }
+  const tl=worldToTile(wx,wy); return objAt(VW,tl.x,tl.y);
+}
+function inPoly(x,y,pts){ let c=false; for (let i=0,j=pts.length-1;i<pts.length;j=i++){ const [xi,yi]=pts[i],[xj,yj]=pts[j]; if (((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
+
+/* ================= effects ================= */
+function objTop(o){ const T=TYPES[o.t]; return P(o.x+T.w/2,o.y+T.h/2,topZ(T)+4); }
+function float(o,text,col,dy){ const p=objTop(o); floats.push({x:p[0],y:p[1]+(dy||0),text,col,t0:Date.now()}); }
+function puff(o){ const T=TYPES[o.t]; for (let i=0;i<10;i++){ const p=P(o.x+Math.random()*T.w,o.y+Math.random()*T.h,4); puffs.push({x:p[0],y:p[1],vx:Math.random()*2-1,vy:Math.random()*2-1,t0:Date.now()}); } }
+function burst(){ if (reduceMotion) return; const cols=['#F4B21F','#4C9E44','#3F7FA8','#E06C9F','#D65A35']; for (let i=0;i<90;i++) confetti.push({x:W/2+(Math.random()-0.5)*200,y:H*0.35,vx:(Math.random()-0.5)*9,vy:-Math.random()*8-3,r:Math.random()*6,vr:(Math.random()-0.5)*0.3,c:cols[i%5]}); }
+const COL = {coin:'#C98E10', goods:'#8B5A2F', xp:'#3F7FA8', energy:'#377A31', bad:'#D65A35'};
+
+/* ================= cars ================= */
+function updateCars(dt){
+  const w=VW;
+  if (carWorld!==w){ cars=[]; carWorld=w; }
+  const target=Math.min(14,Math.floor(w.roads.length/5));
+  const cols=['#E25555','#3F7FA8','#F4B21F','#FFFFFF','#4C9E44','#7A5BD6'];
+  while (cars.length<target){ const r=w.roads[Math.floor(Math.random()*w.roads.length)]; cars.push({x:r.x,y:r.y,nx:r.x,ny:r.y,px:-1,py:-1,t:1,sp:0.9+Math.random()*0.8,col:cols[cars.length%cols.length]}); }
+  if (cars.length>target) cars.length=target;
+  for (const c of cars){
+    if (!isRoad(w,c.x,c.y) || !isRoad(w,c.nx,c.ny)){ const r=w.roads[Math.floor(Math.random()*w.roads.length)]; if (!r) continue; c.x=c.nx=r.x; c.y=c.ny=r.y; c.t=1; }
+    c.t+=dt*c.sp;
+    if (c.t>=1){
+      c.px=c.x; c.py=c.y; c.x=c.nx; c.y=c.ny; c.t=0;
+      const opts=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[c.x+dx,c.y+dy]).filter(([X,Y])=>isRoad(w,X,Y));
+      let pick=opts.filter(([X,Y])=>!(X===c.px&&Y===c.py)); if (!pick.length) pick=opts;
+      if (pick.length){ const q=pick[Math.floor(Math.random()*pick.length)]; c.nx=q[0]; c.ny=q[1]; } else { c.t=1; }
+    }
+  }
+}
+
+/* ================= game actions ================= */
+function toast(msg){ const el=document.createElement('div'); el.className='toast'; el.textContent=msg; const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),2600); }
+function addXP(n){
+  if (!n) return; S.xp+=n;
+  while (S.xp>=xpNeed(S.level)){ S.xp-=xpNeed(S.level); S.level++; onLevelUp(S.level); }
+}
+function onLevelUp(l){
+  const bonus=50*l; S.coins+=bonus; S.energy=Math.max(S.energy,maxEnergy());
+  const un=[...Object.values(TYPES).filter(T=>T.lv===l).map(T=>T.name), ...Object.values(CROPS).filter(C=>C.lv===l).map(C=>C.name)];
+  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}<button class="btn" data-act="closeModal">继续经营</button>`);
+  burst();
+}
+function spendEnergy(o){ if (S.energy<1){ toast('体力不足。体力每分钟恢复 1 点，也可以去邻居家帮忙获得。'); return false; } S.energy--; float(o,'-1 体力',COL.energy,-18); return true; }
+function buildStep(o){
+  const T=TYPES[o.t]; if (!spendEnergy(o)) return;
+  o.b=(o.b||0)+1; addXP(1); puff(o);
+  if (o.b>=T.steps) onBuilt(o); else float(o,`施工 ${o.b}/${T.steps}`,COL.xp);
+  touch(); refreshCard();
+}
+function onBuilt(o){
+  const T=TYPES[o.t];
+  if (T.cat==='house') o.r=Date.now()+T.time*1000;
+  if (T.cat==='shop'){ o.s=0; o.e=0; }
+  S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
+  addXP(T.xp||0); if (T.xp) float(o,`+${T.xp} 经验`,COL.xp);
+  if (T.steps) toast(`${T.name}建好了`);
+  puff(o);
+}
+function collectRent(o){
+  const T=TYPES[o.t];
+  if (!connected(HW,o)){ toast(`${T.name}还没连上道路，居民进不了门`); openCard(o); return; }
+  const amt=Math.round(T.rent*(1+decorBonus(o)/100));
+  S.coins+=amt; o.r=Date.now()+T.time*1000; S.stats.rent++; addXP(Math.max(1,Math.round(T.xp/5)));
+  float(o,`+${amt}`,COL.coin); touch(); refreshCard();
+}
+function stockShop(o){
+  const T=TYPES[o.t];
+  if (!connected(HW,o)){ toast(`${T.name}还没连上道路`); openCard(o); return; }
+  if (S.goods<T.goods){ toast(`货物不够：进货需要 ${T.goods}，现有 ${Math.floor(S.goods)}。去农田收获吧`); openCard(o); return; }
+  S.goods-=T.goods; o.s=1; o.e=Date.now()+T.time*1000/shopSpeed(); S.stats.stock++;
+  float(o,`-${T.goods} 货物`,COL.goods); touch(); refreshCard();
+}
+function collectShop(o){
+  const T=TYPES[o.t], amt=Math.round(T.income*(1+decorBonus(o)/100));
+  S.coins+=amt; o.s=0; o.e=0; S.stats.shop++; addXP(Math.max(2,Math.round(T.xp/4)));
+  float(o,`+${amt}`,COL.coin); touch(); refreshCard();
+}
+function plant(o,ck){
+  const C=CROPS[ck];
+  if (S.level<C.lv){ toast(`${C.name} ${C.lv} 级解锁`); return; }
+  if (S.coins<C.cost){ toast('金币不够买种子'); return; }
+  S.coins-=C.cost; o.c=ck; o.p=Date.now(); S.stats.plant++; addXP(1);
+  float(o,`-${C.cost}`,COL.bad); touch(); refreshCard();
+}
+function harvest(o){
+  const C=CROPS[o.c]; S.goods+=C.goods; addXP(C.xp); S.stats.harvest++;
+  float(o,`+${C.goods} 货物`,COL.goods); o.c=null; o.p=0; touch(); refreshCard();
+}
+function plow(o){
+  const C=CROPS[o.c], back=Math.max(2,Math.round(C.cost*0.3)); S.coins+=back; o.c=null; o.p=0;
+  float(o,`+${back}`,COL.coin); toast('枯萎的作物已经犁掉了，记得按时收获'); touch(); refreshCard();
+}
+function clearWild(o){
+  const T=TYPES[o.t]; if (!spendEnergy(o)) return;
+  S.coins+=T.clear.coins; addXP(T.clear.xp); S.stats.clear++;
+  float(o,`+${T.clear.coins}`,COL.coin); puff(o); removeObj(o); touch();
+}
+function removeObj(o){ const i=S.objs.indexOf(o); if (i>=0) S.objs.splice(i,1); rebuild(HW); if (cardId===o.id) closeCard(); }
+function addObj(t,x,y,ex){ const T=TYPES[t]; const o={id:S.nid++,t,x,y,b:0,...ex}; S.objs.push(o); rebuild(HW); if (!T.steps) onBuilt(o); return o; }
+function paintRoad(tl){
+  if (!inMap(tl.x,tl.y)) return;
+  if (!HW.owned(tl.x,tl.y)){ toast('这块地还不属于小镇'); return; }
+  if (objAt(HW,tl.x,tl.y)) return;
+  if (S.coins<TYPES.road.cost){ toast('金币不够铺路'); return; }
+  S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
+}
+function demolish(o){
+  const T=TYPES[o.t];
+  const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
+  S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
+  removeObj(o); touch(); toast(`拆除了${T.name}${back?`，返还 ${back} 金币`:''}`);
+}
+function storeObj(o){ S.inv[o.t]=(S.inv[o.t]||0)+1; removeObj(o); touch(); toast(`${TYPES[o.t].name}已收进仓库`); }
+function buyBlock(bx,by){
+  if (!blockAvail(bx,by)) return;
+  const c=expandCost(), ps=popStats();
+  if (ps.pop<c.pop){ toast(`人口需要达到 ${c.pop}（现在 ${ps.pop}）`); return; }
+  if (S.coins<c.coins){ toast(`金币不够：需要 ${fmtNum(c.coins)}`); return; }
+  S.coins-=c.coins; S.owned[by*NB+bx]=true; S.exp++; S.stats.expand++; addXP(20+S.exp*10);
+  toast('小镇的土地变大了'); closeCard(); touch(); renderModebar();
+}
+function interact(o){
+  const T=TYPES[o.t], t=Date.now();
+  if (T.cat==='wild') return clearWild(o);
+  if (T.steps && (o.b||0)<T.steps) return buildStep(o);
+  if (T.cat==='house' && t>=o.r) return collectRent(o);
+  if (T.cat==='shop'){ if (!o.s) return stockShop(o); if (t>=o.e) return collectShop(o); }
+  if (T.cat==='farm'){ const s=cropState(o,t); if (s==='empty') return openSeeds(o); if (s==='ripe') return harvest(o); if (s==='wither') return plow(o); }
+  openCard(o);
+}
+
+/* ================= neighbors & gifts ================= */
+function genTown(nb){
+  const r=mulberry32(nb.seed), objs=[], g=new Int32Array(N*N); let id=1;
+  const lo=11, hi=25, inside=(x,y)=>x>=lo&&y>=lo&&x<hi&&y<hi;
+  const free=(x,y,w,h)=>{ for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){ if(!inside(x+dx,y+dy)||g[(y+dy)*N+x+dx]) return false; } return true; };
+  const put=(t,x,y,ex)=>{ const T=TYPES[t]; if(!free(x,y,T.w,T.h)) return null; const o={id:id++,t,x,y,b:T.steps||0,...ex}; objs.push(o); for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) g[(y+dy)*N+x+dx]=o.id; return o; };
+  const road=(x,y)=>inside(x,y)&&g[y*N+x]&&objs[g[y*N+x]-1].t==='road';
+  const adj=(x,y,w,h)=>{ for(let d=0;d<w;d++) if(road(x+d,y-1)||road(x+d,y+h)) return true; for(let d=0;d<h;d++) if(road(x-1,y+d)||road(x+w,y+d)) return true; return false; };
+  for (let x=lo;x<hi;x++){ put('road',x,15); put('road',x,21); }
+  for (let y=lo;y<hi;y++){ if (y!==15&&y!==21) put('road',18,y); }
+  put('hall',16,13);
+  const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv);
+  for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
+  const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
+  for (let i=0;i<300&&farms<3+Math.floor(nb.lv/3);i++){ const x=lo+Math.floor(r()*(hi-lo-1)), y=lo+Math.floor(r()*(hi-lo-1)); if (put('farm',x,y,{c:crops[Math.floor(r()*crops.length)],fs:r()<0.6?3:2})) farms++; }
+  const dec=['tree','tree','flowers','bench','lamp','sakura','statue','fountain'].filter(k=>TYPES[k].lv<=nb.lv);
+  for (let i=0;i<500;i++){ const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (r()<0.55) put(dec[Math.floor(r()*dec.length)],x,y); }
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
+  const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
+}
+function nbWorld(id){ if (!nbWorlds[id]) nbWorlds[id]=genTown(NEIGHBORS.find(n=>n.id===id)); return nbWorlds[id]; }
+function resetNbDay(){ const d=dayKey(); if (S.nb.day!==d){ S.nb={day:d,d:{}}; touch(); } }
+function nbHelp(id){
+  resetNbDay();
+  if (!S.nb.d[id]){
+    const w=nbWorld(id), cand=w.objs.filter(o=>['house','shop','farm'].includes(TYPES[o.t].cat));
+    const r=mulberry32(strHash(id+S.nb.day)); const pick=[];
+    while (pick.length<Math.min(5,cand.length)){ const o=cand[Math.floor(r()*cand.length)]; if (!pick.includes(o.id)) pick.push(o.id); }
+    S.nb.d[id]={left:5,targets:pick,done:[]};
+  }
+  return S.nb.d[id];
+}
+function helpNeighbor(o){
+  const nb=VW.nb, h=nbHelp(nb.id), T=TYPES[o.t];
+  if (h.left<=0){ toast(`今天已经帮${nb.name}够多忙了，明天再来`); return; }
+  if (!h.targets.includes(o.id) || h.done.includes(o.id)){ toast(`${T.name}：这里不需要帮忙，找找冒出爱心的地方`); return; }
+  h.left--; h.done.push(o.id);
+  const coins=20+5*S.level; S.coins+=coins; addXP(5); S.energy+=1; S.stats.help++;
+  float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o);
+  const verb=T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子';
+  toast(`你帮${nb.name}${verb}`); touch(); renderVisit();
+}
+function dailyGifts(){
+  const d=dayKey(), t=Date.now();
+  S.gifts=S.gifts.filter(g=>t-g.at<7*86400000);
+  if (S.giftDay===d) return;
+  S.giftDay=d;
+  for (const nb of NEIGHBORS){
+    const r=Math.random(); let g;
+    if (r<0.3) g={k:'energy',n:5}; else if (r<0.55) g={k:'coins',n:100+S.level*30}; else if (r<0.75) g={k:'goods',n:20+S.level*3};
+    else g={k:'item',it:['tree','flowers','bench','sakura'][Math.floor(Math.random()*4)]};
+    S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
+  }
+  touch();
+}
+function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:`装饰：${TYPES[g.it].name}`; }
+function takeGift(id){
+  const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
+  if (g.k==='energy') S.energy+=g.n; else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
+  S.gifts.splice(i,1); touch();
+}
+
+/* ================= modes ================= */
+let mode='select', placing=null;
+function setMode(m, opts){
+  mode=m; placing=null; ghost=null; roadHover=null; closeCard();
+  if (m==='place') placing=opts;
+  cv.classList.toggle('placing', m!=='select');
+  renderModebar();
+}
+function renderModebar(){
+  const mb=$('modebar'), dock=$('dock');
+  const inVisit = VW && !VW.home;
+  if (mode==='select'){ mb.hidden=true; dock.hidden=inVisit; return; }
+  dock.hidden=true; mb.hidden=false;
+  let txt='', acts='';
+  if (mode==='place'){
+    const T=TYPES[placing.t];
+    const price = placing.moveId ? '移动免费' : placing.inv ? `仓库里还有 ${S.inv[placing.t]||0} 个` : `${fmtNum(T.cost)} 金币`;
+    txt=`${placing.moveId?'移动':'放置'}${T.name}<small>${price} · 点地图选位置${T.cat==='house'||T.cat==='shop'?'，要挨着道路':''}</small>`;
+    acts=`<button class="btn" data-act="confirmPlace" ${ghost&&ghost.ok?'':'disabled'}>放这里</button><button class="btn soft" data-act="cancelMode">取消</button>`;
+  } else if (mode==='road'){ txt=`铺路<small>点击空地铺一格，按住鼠标拖动可连续铺 · 每格 10 金币</small>`; acts=`<button class="btn" data-act="cancelMode">完成</button>`; }
+  else if (mode==='move'){ txt=`移动<small>点选要搬家的建筑</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
+  else if (mode==='demolish'){ txt=`拆除<small>点选要拆的建筑，返还一半造价</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
+  else if (mode==='expand'){ const c=expandCost(); txt=`扩地<small>点击发光的地块 · 这一块需要 ${fmtNum(c.coins)} 金币、人口 ${c.pop}</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
+  $('modeText').innerHTML=txt; $('modeActs').innerHTML=acts;
+}
+function anchorFor(tk,tl){ const T=TYPES[tk]; return {x:tl.x-Math.floor((T.w-1)/2), y:tl.y-Math.floor((T.h-1)/2)}; }
+function setGhost(tl){
+  if (!placing) return;
+  const a=anchorFor(placing.t,tl), T=TYPES[placing.t];
+  const ok=canPlace(HW,placing.t,a.x,a.y,placing.moveId||0);
+  let warn=false;
+  if (ok && (T.cat==='house'||T.cat==='shop')){ const tmp={t:placing.t,x:a.x,y:a.y}; warn=!connected(HW,tmp); }
+  const changed=!ghost||ghost.x!==a.x||ghost.y!==a.y||ghost.ok!==ok;
+  ghost={t:placing.t,x:a.x,y:a.y,ok,warn};
+  if (changed) renderModebar();
+}
+function confirmPlace(){
+  if (!placing || !ghost) return;
+  const T=TYPES[placing.t];
+  if (!ghost.ok){ toast('这里放不下：要放在自己的空地上'); return; }
+  if (placing.moveId){
+    const o=HW.byId.get(placing.moveId); if (o){ o.x=ghost.x; o.y=ghost.y; rebuild(HW); puff(o); touch(); }
+    setMode('move'); return;
+  }
+  if (placing.inv){
+    if (!(S.inv[placing.t]>0)){ setMode('select'); return; }
+    S.inv[placing.t]--; if (!S.inv[placing.t]) delete S.inv[placing.t];
+    const o=addObj(placing.t,ghost.x,ghost.y); puff(o); touch();
+    if (!(S.inv[placing.t]>0)) setMode('select'); else renderModebar();
+    return;
+  }
+  if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; }
+  if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; }
+  if (T.pop){ const ps=popStats(); if (ps.planned+T.pop>ps.cap){ toast(`人口上限不够（${ps.planned}+${T.pop} > ${ps.cap}）。先建公共设施提高上限`); return; } }
+  S.coins-=T.cost; const o=addObj(placing.t,ghost.x,ghost.y); float(o,`-${fmtNum(T.cost)}`,COL.bad); puff(o); touch();
+  if (ghost.warn) toast(`${T.name}还没挨着道路，记得修路过去`);
+  else if (T.steps) toast(`工地已就位：点击它施工 ${T.steps} 次（每次 1 体力）`);
+  const repeat = T.cat==='decor'||T.cat==='farm';
+  if (repeat && S.coins>=T.cost){ ghost=null; renderModebar(); } else setMode('select');
+}
+function startMove(o){
+  const T=TYPES[o.t];
+  if (['road','wild'].includes(T.cat)){ toast('道路和荒地不能移动'); return; }
+  setMode('place',{t:o.t,moveId:o.id});
+  setGhost({x:o.x+Math.floor((T.w-1)/2), y:o.y+Math.floor((T.h-1)/2)});
+}
+function expandTap(tl){
+  if (!inMap(tl.x,tl.y)) return;
+  const bx=Math.floor(tl.x/BLK), by=Math.floor(tl.y/BLK);
+  if (S.owned[by*NB+bx]) return;
+  if (!blockAvail(bx,by)){ toast('只能买和小镇相连的土地'); return; }
+  openExpandCard(bx,by);
+}
+
+/* ================= input ================= */
+const pointers=new Map(); let drag=null, pinch=null;
+const rel = e => { const r=cv.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
+const tileAtScreen = (sx,sy) => { const w=screenToWorld(sx,sy); return worldToTile(w.x,w.y); };
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId); const p=rel(e); pointers.set(e.pointerId,p);
+  if (pointers.size===2){ const [a,b]=[...pointers.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:cam.z}; drag=null; return; }
+  drag={sx:p.x,sy:p.y,cx:cam.x,cy:cam.y,moved:false,paint:mode==='road'&&e.pointerType==='mouse'&&e.button===0,type:e.pointerType,lastKey:''};
+  if (drag.paint){ const tl=tileAtScreen(p.x,p.y); drag.lastKey=tl.x+','+tl.y; paintRoad(tl); }
+  if (e.button===1||e.button===2) drag.paint=false;
+});
+cv.addEventListener('pointermove',e=>{
+  const p=rel(e);
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId,p);
+  if (pinch && pointers.size>=2){ const [a,b]=[...pointers.values()]; zoomAt((a.x+b.x)/2,(a.y+b.y)/2,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d); return; }
+  if (drag){
+    const dx=p.x-drag.sx, dy=p.y-drag.sy;
+    if (!drag.moved && Math.hypot(dx,dy)>6) drag.moved=true;
+    if (drag.paint){ const tl=tileAtScreen(p.x,p.y), k=tl.x+','+tl.y; if (k!==drag.lastKey){ drag.lastKey=k; paintRoad(tl); } }
+    else if (drag.moved){ cam.x=drag.cx-dx/cam.z; cam.y=drag.cy-dy/cam.z; clampCam(); cv.style.cursor='grabbing'; }
+  } else if (e.pointerType==='mouse' && mode==='place'){ setGhost(tileAtScreen(p.x,p.y)); }
+  else if (e.pointerType==='mouse' && mode==='road'){ roadHover=tileAtScreen(p.x,p.y); }
+});
+function endPointer(e,cancel){
+  pointers.delete(e.pointerId); cv.style.cursor='';
+  if (pinch){ if (pointers.size<2) pinch=null; drag=null; return; }
+  if (drag && !drag.moved && !drag.paint && !cancel){ const p=rel(e); tap(p.x,p.y,drag.type); }
+  drag=null;
+}
+cv.addEventListener('pointerup',e=>endPointer(e,false));
+cv.addEventListener('pointercancel',e=>endPointer(e,true));
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('wheel',e=>{ e.preventDefault(); const p=rel(e); zoomAt(p.x,p.y,cam.z*Math.exp(-e.deltaY*0.0015)); },{passive:false});
+function tap(sx,sy,ptype){
+  const w=screenToWorld(sx,sy), tl=worldToTile(w.x,w.y);
+  if (!$('sheet').hidden){ closeSheet(); return; }
+  if (!VW.home){ const o=pickObj(w.x,w.y); if (o && TYPES[o.t].cat!=='wild' && o.t!=='road') helpNeighbor(o); return; }
+  if (mode==='place'){
+    const a=anchorFor(placing.t,tl);
+    if (ptype==='mouse' || (ghost && ghost.x===a.x && ghost.y===a.y)){ setGhost(tl); confirmPlace(); }
+    else setGhost(tl);
+    return;
+  }
+  if (mode==='road'){ paintRoad(tl); return; }
+  if (mode==='expand'){ expandTap(tl); return; }
+  const o=pickObj(w.x,w.y);
+  if (mode==='move'){ if (o) startMove(o); return; }
+  if (mode==='demolish'){ if (o) openCard(o,true); return; }
+  if (o){ interact(o); return; }
+  if (inMap(tl.x,tl.y) && !HW.owned(tl.x,tl.y)){ expandTap(tl); return; }
+  closeCard();
+}
+window.addEventListener('keydown',e=>{
+  if (e.target.tagName==='TEXTAREA') return;
+  if (e.key==='Escape'){ if (!$('modal').hidden) closeModal(); else if (!$('sheet').hidden) closeSheet(); else if (mode!=='select') setMode('select'); else closeCard(); }
+  else if (e.key==='+'||e.key==='=') zoomAt(W/2,H/2,cam.z*1.2);
+  else if (e.key==='-') zoomAt(W/2,H/2,cam.z/1.2);
+});
+$('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
+$('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
+$('zhome').onclick=()=>centerOn(18,18);
+
+/* ================= UI: sheets ================= */
+let sheetKind=null, shopTab='house';
+const previews={};
+function preview(tk){
+  if (previews[tk]) return previews[tk];
+  const T=TYPES[tk], c=document.createElement('canvas'); c.width=264; c.height=184;
+  const pc=c.getContext('2d'), keep=ctx; ctx=pc;
+  const z=topZ(T)+8, ew=(T.w+T.h)*TW/2, eh=(T.w+T.h)*TH/2+z;
+  const s=Math.min(236/ew,166/eh,2.6), xc=(T.w-T.h)*TW/4, yc=((T.w+T.h)*TH/2-z)/2;
+  ctx.setTransform(s,0,0,s,132-xc*s,94-yc*s);
+  const o={id:7,t:tk,x:0,y:0,b:T.steps||0,v:0};
+  if (tk==='farm'){ o.c='wheat'; o.fs=3; }
+  drawObj(o,1);
+  ctx=keep; previews[tk]=c.toDataURL(); return previews[tk];
+}
+function openSheet(kind){
+  sheetKind=kind; $('sheet').hidden=false; closeCard(); renderSheet();
+  for (const b of document.querySelectorAll('[data-dock]')) b.classList.toggle('on', b.dataset.dock===({shop:'build'}[kind]||kind));
+}
+function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
+let seedTarget=null;
+function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
+function renderSheet(){
+  const title=$('sheetTitle'), tabs=$('sheetTabs'), body=$('sheetBody');
+  tabs.innerHTML=''; tabs.hidden=true;
+  if (sheetKind==='shop'){
+    title.textContent='建造';
+    tabs.hidden=false;
+    const invCount=Object.values(S.inv).reduce((a,b)=>a+b,0);
+    tabs.innerHTML=['house','shop','farm','public','decor','inv'].map(k=>`<button data-tab="${k}" class="${k===shopTab?'on':''}">${CAT[k]}${k==='inv'&&invCount?` · ${invCount}`:''}</button>`).join('');
+    if (shopTab==='inv'){
+      const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+      body.innerHTML = ks.length ? `<div class="grid">${ks.map(k=>`<button class="item" data-inv="${k}"><span class="cnt">×${S.inv[k]}</span><img alt="" src="${preview(k)}"><span class="nm">${TYPES[k].name}</span><span class="st">${statLine(k)}</span><span class="cost">免费放置</span></button>`).join('')}</div>`
+        : `<div class="empty">仓库是空的。邻居送的装饰、收起来的装饰都会放在这里。</div>`;
+      return;
+    }
+    const ks=Object.keys(TYPES).filter(k=>TYPES[k].cat===shopTab && TYPES[k].cost);
+    const ps=popStats();
+    const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。</p>`
+      : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
+      : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后放太久会枯萎（成熟时长的 2 倍）。</p>`
+      : shopTab==='public' ? `<p class="note">公共设施提高人口上限，没有它们，房子就盖不了几座。</p>`
+      : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。</p>`;
+    body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], locked=S.level<T.lv, poor=S.coins<T.cost;
+      return `<button class="item${locked?' locked':''}" data-buy="${k}" ${locked?'aria-disabled="true"':''}>${locked?`<span class="lock">${T.lv} 级</span>`:''}<img alt="" src="${preview(k)}"><span class="nm">${T.name}</span><span class="st">${statLine(k)}</span><span class="cost${poor?' no':''}">${coinIc}${fmtNum(T.cost)}<span style="font-weight:700;color:var(--muted);font-size:11px;margin-left:auto">${T.w}×${T.h}</span></span></button>`; }).join('')}</div>`;
+  } else if (sheetKind==='seeds'){
+    title.textContent='选种子';
+    body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
+      return `<div class="row"><span class="ava" style="background:${C.col}">${C.name[0]}</span><div class="grow"><div class="t1">${C.name}${locked?` · ${C.lv} 级解锁`:''}</div><div class="t2">${fmtTime(C.t)} 成熟 · 收获 ${C.goods} 货物 · ${C.xp} 经验</div></div><button class="btn${locked?' soft':''}" data-seed="${k}" ${locked||S.coins<C.cost?'disabled':''}>${coinIc}${C.cost}</button></div>`; }).join('')}</div>`;
+  } else if (sheetKind==='friends'){
+    title.textContent='邻居';
+    body.innerHTML = `<p class="note">每天可以给每位邻居帮 5 次忙，每次得到金币、经验和 1 点体力。</p><div class="list">${NEIGHBORS.map(nb=>{ const h=nbHelp(nb.id);
+      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}</div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div></div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('')}</div>`;
+  } else if (sheetKind==='gifts'){
+    title.textContent='礼物箱';
+    dailyGifts();
+    const t=Date.now();
+    body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]; const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
+      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${nb.name} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
+      : `<div class="empty">今天的礼物都收完了。明天邻居们还会再寄。</div>`;
+  } else if (sheetKind==='settings'){
+    title.textContent='设置与玩法';
+    body.innerHTML = `<h3>怎么玩</h3><ul class="help">
+      <li>拖动地图移动视角，滚轮或双指缩放。</li>
+      <li>住宅提供人口、定时收房租；商店用货物进货，卖完收钱；农田种作物收获货物。</li>
+      <li>住宅和商店必须挨着道路。公共设施提高人口上限，装饰提高附近收入。</li>
+      <li>新建筑先是工地，每点一次施工消耗 1 体力。体力每分钟恢复 1 点，升级时回满。</li>
+      <li>人口够了就能扩地；人口决定小镇星级。每天去邻居家帮忙、收礼物。</li>
+      <li>离开游戏时作物和商店照样计时，回来就能收。</li></ul>
+      <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
+      <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
+      <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>`;
+    $('saveCode').value=encodeSave();
+  }
+}
+function statLine(k){
+  const T=TYPES[k];
+  if (T.cat==='house') return `人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
+  if (T.cat==='shop') return `进货 ${T.goods} 货物 · 卖得 ${T.income}/${fmtTime(T.time)}`;
+  if (T.cat==='public') return `人口上限 +${T.cap}`;
+  if (T.cat==='decor') return `附近收入 +${T.bonus}%`;
+  if (T.cat==='farm') return '种植作物，收获货物';
+  return '';
+}
+function encodeSave(){ const b=new TextEncoder().encode(JSON.stringify(S)); let s=''; for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
+function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }
+
+/* ================= UI: info card ================= */
+let cardId=null, cardDemo=false, cardExpand=null;
+function openCard(o,demo){ cardId=o.id; cardDemo=!!demo; cardExpand=null; renderCard(); }
+function openExpandCard(bx,by){ cardId=null; cardExpand={bx,by}; renderCard(); }
+function closeCard(){ cardId=null; cardExpand=null; $('card').hidden=true; }
+function refreshCard(){ if (cardId!=null || cardExpand) renderCard(); }
+function renderCard(){
+  const el=$('card');
+  if (cardExpand){
+    const c=expandCost(), ps=popStats(), okPop=ps.pop>=c.pop, okCoin=S.coins>=c.coins;
+    el.innerHTML=`<div class="ch"><h4>扩建土地</h4><span class="cat">6×6 格</span><button class="x" data-act="closeCard" aria-label="关闭">✕</button></div>
+      <div class="ln">需要人口 <b>${c.pop}</b>（现在 <span class="${okPop?'':'warn'}">${ps.pop}</span>）</div>
+      <div class="ln">花费 <b>${fmtNum(c.coins)}</b> 金币（现有 <span class="${okCoin?'':'warn'}">${fmtNum(S.coins)}</span>）</div>
+      <div class="acts"><button class="btn sun" data-act="buyBlock" ${okPop&&okCoin?'':'disabled'}>${coinIc}买下这块地</button></div>`;
+    el.hidden=false; return;
+  }
+  const o=HW.byId.get(cardId); if (!o){ closeCard(); return; }
+  const T=TYPES[o.t], t=Date.now(), lines=[], acts=[];
+  const built=isBuilt(o);
+  if (T.steps && !built){
+    lines.push(`施工进度 <b>${o.b||0}/${T.steps}</b>，每次施工消耗 1 体力`);
+    acts.push(`<button class="btn" data-act="build">${boltIc}施工</button>`);
+  } else if (T.cat==='house'){
+    const con=connected(HW,o), bon=decorBonus(o);
+    lines.push(`人口 <b>${T.pop}</b> · 房租 <b>${Math.round(T.rent*(1+bon/100))}</b> 金币 / ${fmtTime(T.time)}${bon?` · 装饰 +${bon}%`:''}`);
+    if (!con) lines.push(`<span class="warn">没有连上道路，收不了租</span>`);
+    else lines.push(t>=o.r?`<b>可以收租了</b>`:`${fmtTime((o.r-t)/1000)} 后可以收租`);
+    if (t>=o.r && con) acts.push(`<button class="btn sun" data-act="collect">${coinIc}收租</button>`);
+  } else if (T.cat==='shop'){
+    const con=connected(HW,o), bon=decorBonus(o);
+    lines.push(`进货 <b>${T.goods}</b> 货物 → 卖得 <b>${Math.round(T.income*(1+bon/100))}</b> 金币${bon?` · 装饰 +${bon}%`:''}`);
+    if (!con) lines.push(`<span class="warn">没有连上道路，开不了张</span>`);
+    else if (!o.s){ lines.push(`等待进货（现有 ${fmtNum(S.goods)} 货物）· 现在卖完要 ${fmtTime(T.time/shopSpeed())}`); acts.push(`<button class="btn" data-act="stock" ${S.goods>=T.goods?'':'disabled'}>${goodsIc}进货</button>`); }
+    else if (t>=o.e){ lines.push('<b>货卖完了，可以收钱</b>'); acts.push(`<button class="btn sun" data-act="collectShop">${coinIc}收钱</button>`); }
+    else lines.push(`正在营业，${fmtTime((o.e-t)/1000)} 后卖完`);
+  } else if (T.cat==='farm'){
+    const s=cropState(o,t);
+    if (s==='empty'){ lines.push('空地，等着播种'); acts.push(`<button class="btn" data-act="seeds">播种</button>`); }
+    else { const C=CROPS[o.c];
+      if (s==='grow') lines.push(`${C.name}：${fmtTime(C.t-(t-o.p)/1000)} 后成熟，收获 ${C.goods} 货物`);
+      if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(C.t*3-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
+      if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
+  } else if (T.cat==='public' || T.cat==='special'){
+    lines.push(`人口上限 <b>+${T.cap}</b>`);
+    if (T.cat==='special') lines.push('小镇的中心');
+  } else if (T.cat==='decor'){
+    lines.push(`周围 ${DECOR_RADIUS} 格内的住宅和商店收入 <b>+${T.bonus}%</b>`);
+  } else if (T.cat==='wild'){
+    lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
+    acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
+  } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
+  if (T.cat!=='wild' && T.cat!=='road' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
+  if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
+  if (o.t!=='hall' && T.cat!=='wild'){
+    const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
+    acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
+  }
+  el.innerHTML=`<div class="ch"><h4>${T.name}</h4><span class="cat">${CAT[T.cat]}</span><button class="x" data-act="closeCard" aria-label="关闭">✕</button></div>${lines.map(l=>`<div class="ln">${l}</div>`).join('')}<div class="acts">${acts.join('')}</div>`;
+  el.hidden=false;
+}
+
+/* ================= UI: HUD, quest, visit ================= */
+const hudCache={};
+function setHTML(id,v){ if (hudCache[id]!==v){ hudCache[id]=v; $(id).innerHTML=v; } }
+function updateHUD(){
+  const ps=popStats(), need=xpNeed(S.level), mx=maxEnergy();
+  setHTML('lvNum',String(S.level));
+  $('xpFill').style.width=(100*S.xp/need).toFixed(1)+'%';
+  setHTML('xpText',`${fmtNum(S.xp)}/${fmtNum(need)}`);
+  setHTML('coins',fmtNum(S.coins)); setHTML('goods',fmtNum(S.goods));
+  setHTML('energy',`${S.energy}/${mx}`);
+  setHTML('energyT', S.energy<mx ? fmtClock((REGEN-(Date.now()-S.eAt))/1000) : '');
+  setHTML('pop',`${ps.pop}/${ps.cap}`);
+  const st=starsOf(ps.pop); setHTML('stars','★'.repeat(st)+`<span>${'★'.repeat(5-st)}</span>`);
+  const gc=S.gifts.length; const gb=$('giftBadge'); gb.hidden=!gc; setHTML('giftBadge',String(gc));
+}
+function fmtClock(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+let questMin=false;
+function renderQuest(){
+  const el=$('quest');
+  if (!VW.home){ el.hidden=true; return; }
+  el.hidden=false; el.classList.toggle('min',questMin);
+  if (S.q>=QUESTS.length){ setHTML('quest',`<header data-act="toggleQuest"><span class="tag">任务</span><span class="qt">全部完成，自由建设吧</span></header><div class="qb"><p>小镇已经是五星了。继续扩地、换更大的房子吧。</p></div>`); return; }
+  const q=QUESTS[S.q], p=Math.min(q.g,q.p()), done=p>=q.g;
+  const rw=[q.r.coins?`${q.r.coins} 金币`:'', q.r.xp?`${q.r.xp} 经验`:'', q.r.energy?`${q.r.energy} 体力`:''].filter(Boolean).join(' · ');
+  setHTML('quest',`<header data-act="toggleQuest"><span class="tag">任务 ${S.q+1}</span><span class="qt">${q.t}</span><span aria-hidden="true">${questMin?'▾':'▴'}</span></header><div class="qb"><p>${q.d}</p><div class="prog"><b style="width:${(100*p/q.g).toFixed(0)}%"></b></div><div class="qrow"><span>${fmtNum(p)}/${fmtNum(q.g)} · 奖励 ${rw}</span>${done?'<button class="btn sun" data-act="claimQuest">领取</button>':''}</div></div>`);
+}
+function claimQuest(){
+  const q=QUESTS[S.q]; if (!q || q.p()<q.g) return;
+  S.coins+=q.r.coins||0; S.energy+=q.r.energy||0; S.q++; addXP(q.r.xp||0);
+  toast(`完成任务「${q.t}」`); touch(); renderQuest();
+}
+function renderVisit(){
+  const el=$('visit');
+  if (VW.home){ el.hidden=true; return; }
+  const nb=VW.nb, h=nbHelp(nb.id);
+  el.innerHTML=`<span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name}的${nb.town}</div><div class="t2">${h.left?`点冒出爱心的地方帮忙，今天还能帮 ${h.left} 次`:'今天的忙都帮完了'}</div></div><button class="btn" data-act="goHome"><svg class="ic"><use href="#i-home"/></svg>回家</button>`;
+  el.hidden=false;
+}
+function visit(id){
+  closeSheet(); setMode('select'); VW=nbWorld(id); centerOn(18,18); cam.z=Math.max(cam.z,0.8);
+  renderVisit(); renderQuest(); renderModebar();
+}
+function goHome(){ VW=HW; centerOn(18,18); renderVisit(); renderQuest(); renderModebar(); }
+function showModal(html){ const m=$('modal'); m.innerHTML=`<div class="box">${html}</div>`; m.hidden=false; }
+function closeModal(){ $('modal').hidden=true; }
+
+/* ================= UI events ================= */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,header[data-act]'); if (!b) return;
+  const d=b.dataset;
+  if (d.dock){
+    const k=d.dock;
+    if (k==='build') return sheetKind==='shop'?closeSheet():openSheet('shop');
+    if (k==='friends'||k==='gifts'||k==='settings') return sheetKind===k?closeSheet():openSheet(k);
+    closeSheet();
+    if (k==='road') return setMode('road');
+    if (k==='move') return setMode('move');
+    if (k==='demolish') return setMode('demolish');
+    if (k==='expand') return setMode('expand');
+  }
+  if (d.tab){ shopTab=d.tab; renderSheet(); return; }
+  if (d.buy){ const T=TYPES[d.buy]; if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
+  if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
+  if (d.seed){ const o=HW.byId.get(seedTarget); if (o && !o.c) plant(o,d.seed); closeSheet(); return; }
+  if (d.visit) return visit(d.visit);
+  if (d.gift){ takeGift(+d.gift); toast('收下了'); renderSheet(); return; }
+  const o = cardId!=null ? HW.byId.get(cardId) : null;
+  switch (d.act){
+    case 'closeCard': return closeCard();
+    case 'closeModal': return closeModal();
+    case 'cancelMode': return setMode('select');
+    case 'confirmPlace': return confirmPlace();
+    case 'build': return o && buildStep(o);
+    case 'collect': return o && collectRent(o);
+    case 'stock': return o && stockShop(o);
+    case 'collectShop': return o && collectShop(o);
+    case 'harvest': return o && harvest(o);
+    case 'plow': return o && plow(o);
+    case 'seeds': return o && openSeeds(o);
+    case 'clear': return o && clearWild(o);
+    case 'move': return o && startMove(o);
+    case 'store': return o && storeObj(o);
+    case 'demoAsk': cardDemo=true; return renderCard();
+    case 'demo': return o && demolish(o);
+    case 'buyBlock': return cardExpand && buyBlock(cardExpand.bx,cardExpand.by);
+    case 'toggleQuest': questMin=!questMin; hudCache.quest=null; return renderQuest();
+    case 'claimQuest': e.stopPropagation(); return claimQuest();
+    case 'goHome': return goHome();
+    case 'takeAll': { const n=S.gifts.length; while (S.gifts.length) takeGift(S.gifts[0].id); toast(`收下了 ${n} 份礼物`); return renderSheet(); }
+    case 'copySave': { const ta=$('saveCode'); ta.value=encodeSave(); const sel=()=>{ ta.focus(); ta.select(); toast('已选中存档码，按 Ctrl+C 复制'); }; try { navigator.clipboard.writeText(ta.value).then(()=>toast('存档码已复制'),sel); } catch(err){ sel(); } return; }
+    case 'loadSave': { try { const data=decodeSave($('loadCode').value); if (!data || !Array.isArray(data.objs)) throw 0; S=migrate(data); bootWorld(); save(); closeSheet(); toast('存档已读取'); } catch(err){ toast('存档码不对，请检查是否复制完整'); } return; }
+    case 'reset': {
+      if (b.dataset.armed!=='1'){ b.dataset.armed='1'; b.textContent='再点一次确认重新开始'; setTimeout(()=>{ if (b.isConnected){ b.dataset.armed=''; b.textContent='重新开始'; } },3500); return; }
+      S=newState(); bootWorld(); save(); closeSheet(); toast('新的小镇开张了'); return;
+    }
+  }
+});
+$('sheetClose').onclick=closeSheet;
+
+/* ================= loop ================= */
+function regen(){
+  const mx=maxEnergy(), t=Date.now();
+  if (S.energy>=mx){ S.eAt=t; return; }
+  const n=Math.floor((t-S.eAt)/REGEN);
+  if (n>0){ S.energy=Math.min(mx,S.energy+n); S.eAt+=n*REGEN; if (S.energy>=mx) S.eAt=t; }
+}
+let last=performance.now(), uiT=0, saveT=0, dayT=0;
+function frame(ts){
+  const dt=Math.min(0.1,(ts-last)/1000); last=ts;
+  regen();
+  if (!reduceMotion) for (const c of clouds){ c.x+=c.v*dt; if (c.x>W+80){ c.x=-80; c.y=40+Math.random()*Math.max(120,H*0.5); } }
+  updateCars(dt);
+  render(ts/1000);
+  uiT+=dt; saveT+=dt; dayT+=dt;
+  if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
+  if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); }
+  if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
+  requestAnimationFrame(frame);
+}
+let cardSig='';
+let cardHold=false;
+$('card').addEventListener('pointerdown',()=>{ cardHold=true; });
+window.addEventListener('pointerup',()=>{ setTimeout(()=>{ cardHold=false; },0); });
+function renderCardLive(){ // re-render only when the countdown text would change (once per second)
+  if (cardHold) return;
+  const sig=Math.floor(Date.now()/1000)+'|'+S.goods+'|'+S.coins+'|'+S.energy;
+  if (sig!==cardSig){ cardSig=sig; renderCard(); }
+}
+function bootWorld(){
+  HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
+  cars=[]; carWorld=null; mode='select'; placing=null; ghost=null; closeCard();
+  centerOn(18,18); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD();
+}
+function start(){
+  S = migrate(load());
+  resize(); cam.z = W<600 ? 0.72 : 1;
+  bootWorld(); dailyGifts(); resetNbDay();
+  if (!S.welcomed){ S.welcomed=true; touch(); showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。</p><p>跟着左上角的任务一步步来就好。</p><button class="btn" data-act="closeModal">开始经营</button>`); }
+  window.addEventListener('resize',resize);
+  if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });
+  window.addEventListener('pagehide',save);
+  requestAnimationFrame(ts=>{ last=ts; frame(ts); });
+}
+start();
+})();
+</script>
+</body>
+</html>
