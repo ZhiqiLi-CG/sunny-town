@@ -99,6 +99,8 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--sea);outline
 /* zoom */
 .zoom{position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:5}
 .zoom button{width:38px;height:38px;border-radius:50%;border:0;background:var(--panel);box-shadow:0 2px 0 var(--shadow);font-size:20px;font-weight:900;display:grid;place-items:center}
+.zoom .guide{width:44px;height:44px;margin-left:-3px;border-radius:14px;background:var(--sun);color:var(--ink);box-shadow:0 3px 0 var(--sun-d);font-family:var(--f-display);font-weight:400;font-size:15px}
+.guide-list .ic{display:inline-block;width:16px;height:16px;vertical-align:-3px}
 
 /* sheet */
 .sheet{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(780px,100%);max-height:74%;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -6px 24px var(--shadow);z-index:20;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px);animation:up .22s ease-out}
@@ -243,7 +245,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
   </nav>
   <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div></div>
 
-  <div class="zoom"><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+  <div class="zoom"><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
   <div class="card" id="card" hidden></div>
   <section class="sheet" id="sheet" hidden>
@@ -270,7 +272,7 @@ function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
 /* ================= content (content.js) ================= */
-const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP} = window.SUNNY_CONTENT;
+const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP} = window.SUNNY_CONTENT;
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -1703,6 +1705,7 @@ window.addEventListener('keydown',e=>{
 $('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
 $('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
 $('zhome').onclick=()=>centerOn(HOME_X,HOME_Y);
+$('zguide').onclick=()=>sheetKind==='guide'?closeSheet():openSheet('guide');
 
 /* ================= UI: sheets ================= */
 let sheetKind=null, shopTab='house';
@@ -1724,7 +1727,7 @@ function openSheet(kind){
   for (const b of document.querySelectorAll('[data-dock]')) b.classList.toggle('on', b.dataset.dock===({shop:'build'}[kind]||kind));
 }
 function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; sheetTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
-let seedTarget=null, sheetTarget=null;
+let seedTarget=null, sheetTarget=null, guideTab='start';
 function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
 // Re-rendering a sheet (e.g. when friends arrive from the server) must not wipe what the player is typing.
 function renderSheet(){
@@ -1778,18 +1781,15 @@ function drawSheet(){
     body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=g.name?{name:g.name,col:avaCol(g.from)}:(NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]); const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
       return `<div class="row"><span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${esc(nb.name)}${g.note?` · ${esc(g.note)}`:''} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
       : `<div class="empty">今天的礼物都收完了。明天邻居们还会再寄。</div>`;
+  } else if (sheetKind==='guide'){
+    title.textContent='玩法指南';
+    tabs.hidden=false;
+    tabs.innerHTML=GUIDE.map(g=>`<button data-gtab="${g.k}" class="${g.k===guideTab?'on':''}">${g.name}</button>`).join('');
+    const g=GUIDE.find(g=>g.k===guideTab)||GUIDE[0];
+    body.innerHTML=`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`;
   } else if (sheetKind==='settings'){
-    title.textContent='设置与玩法';
-    body.innerHTML = `<h3>怎么玩</h3><ul class="help">
-      <li>拖动地图移动视角，滚轮或双指缩放。</li>
-      <li>住宅提供人口、定时收房租；商店用货物进货，卖完收钱；农田种作物收获货物。</li>
-      <li>住宅和商店必须挨着道路。公共设施提高人口上限，装饰提高附近收入。</li>
-      <li>新建筑先是工地，每点一次施工消耗 1 体力。体力每分钟恢复 1 点，升级时回满。</li>
-      <li>人口够了就能扩地；人口决定小镇星级。每天去好友家帮忙、收礼物。</li>
-      <li>派出所、消防站、诊所和医院、学校和图书馆覆盖周围一片区域，覆盖到的住宅和商店收入更高。</li>
-      <li>在线时偶尔会来小偷（派出所覆盖的地方不会来），30 秒内点它抓住；有诊所或医院后，点红十字救治生病的居民。</li>
-      <li>地图是固定的：背面两边是连绵的雪山，正面两边是沙滩和大海；一条大江从北边山谷流进南海，江上有座老桥；铁路沿西边山脚从隧道里穿出来，旁边是老火车站；南边海湾有旧码头，近海有一口油井。买下那块地、等级够了就能修复，修好后可以买火车、买货船、接采油订单。</li>
-      <li>离开游戏时作物和商店照样计时，回来就能收。</li></ul>
+    title.textContent='设置';
+    body.innerHTML = `<h3>怎么玩</h3><p class="note">第一次玩，或者忘了某个功能怎么用，就打开玩法指南看看。右下角的「玩法」按钮随时都能打开。</p><button class="btn" data-act="openGuide">打开玩法指南</button>
       ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
       <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
@@ -2216,6 +2216,7 @@ document.addEventListener('click',e=>{
     if (k==='demolish') return setMode('demolish');
     if (k==='expand') return setMode('expand');
   }
+  if (d.gtab){ guideTab=d.gtab; renderSheet(); $('sheetBody').scrollTop=0; return; }
   if (d.tab){ shopTab=d.tab; renderSheet(); return; }
   if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
@@ -2249,6 +2250,7 @@ document.addEventListener('click',e=>{
     case 'toggleQuest': questMin=!questMin; hudCache.quest=null; return renderQuest();
     case 'claimQuest': e.stopPropagation(); return claimQuest();
     case 'goHome': return goHome();
+    case 'openGuide': closeModal(); return openSheet('guide');
     case 'unlockFixed': return o && unlockFixed(o);
     case 'fixedSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet(o.t); } return;
     case 'copyCode': { const c=NET.me&&NET.me.code; if (!c) return; try { navigator.clipboard.writeText(c).then(()=>toast('好友码已复制'),()=>toast(`好友码：${c}`)); } catch(err){ toast(`好友码：${c}`); } return; }
@@ -2310,7 +2312,7 @@ function start(){
   S = migrate(load());
   resize(); cam.z = W<600 ? 0.72 : 1;
   bootWorld(); dailyGifts(); resetNbDay();
-  if (!S.welcomed){ S.welcomed=true; touch(); showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。</p><p>跟着左上角的任务一步步来就好。</p><button class="btn" data-act="closeModal">开始经营</button>`); }
+  if (!S.welcomed){ S.welcomed=true; touch(); showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。</p><p>跟着左上角的任务一步步来就好。不会玩的话，右下角的「玩法」按钮随时能打开指南。</p><div class="gpick"><button class="btn" data-act="closeModal">开始经营</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div>`); }
   window.addEventListener('resize',resize);
   if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });

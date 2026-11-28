@@ -150,6 +150,22 @@ await pg.screenshot({ path: `${OUT}/f12_house_card.png` });
 await ev(() => document.querySelector('#card [data-act=closeCard]')?.click()); await pg.click('[data-dock=build]'); await pg.click('[data-tab=decor]'); await pg.waitForTimeout(300);
 ok((await pg.textContent('#sheetBody')).includes('已建'), 'unique landmark shows 已建');
 await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
+// ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
+await ev(() => { __g.closeSheet(); __g.closeModal(); });
+await pg.click('#zguide'); await pg.waitForTimeout(300);
+ok((await pg.textContent('#sheetTitle')) === '玩法指南', 'guide button opens the guide');
+const gtabs = await pg.$$eval('#sheetTabs [data-gtab]', b => b.map(x => x.dataset.gtab));
+ok(gtabs.length === 6, 'guide has 6 tabs: ' + gtabs.join(','));
+const seen = new Set();
+for (const k of gtabs) { await pg.click(`[data-gtab=${k}]`); const t = await pg.textContent('#sheetBody'); ok(t.length > 80 && !seen.has(t) && !/\{(coin|goods|bolt)\}/.test(t), 'guide tab has its own text: ' + k); seen.add(t); }
+await pg.click('[data-gtab=start]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/g1_guide.png` });
+await pg.click('#sheetClose'); await pg.click('[data-dock=settings]'); await pg.click('[data-act=openGuide]'); await pg.waitForTimeout(200);
+ok((await pg.textContent('#sheetTitle')) === '玩法指南', 'settings opens the guide');
+await pg.click('#sheetClose');
+await ev(() => { __g.S.welcomed = false; }); await pg.reload(); await pg.waitForFunction(() => window.__g && __g.S);
+ok(await pg.isVisible('#modal [data-act=openGuide]'), 'welcome window offers the guide');
+await pg.click('#modal [data-act=openGuide]'); await pg.waitForTimeout(200);
+ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisible('#modal')), 'welcome window opens the guide');
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);
