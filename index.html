@@ -1298,7 +1298,16 @@ function openSheet(kind){
 function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
 let seedTarget=null;
 function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
+// Re-rendering a sheet (e.g. when friends arrive from the server) must not wipe what the player is typing.
 function renderSheet(){
+  const body=$('sheetBody'), typed={}, act=document.activeElement;
+  for (const el of body.querySelectorAll('input[id]')) typed[el.id]=el.value;
+  const focus=act && act.id && body.contains(act) ? {id:act.id, a:act.selectionStart, b:act.selectionEnd} : null;
+  drawSheet();
+  for (const id in typed){ const el=$(id); if (el && body.contains(el)) el.value=typed[id]; }
+  if (focus){ const el=$(focus.id); if (el){ el.focus(); try { el.setSelectionRange(focus.a,focus.b); } catch(e){} } }
+}
+function drawSheet(){
   const title=$('sheetTitle'), tabs=$('sheetTabs'), body=$('sheetBody');
   tabs.innerHTML=''; tabs.hidden=true;
   if (sheetKind==='shop'){
@@ -1649,6 +1658,7 @@ const NET = {
       const f=await this.rpc('st_add_friend',{p_code:code});
       if (!this.friends.some(x=>x.id===f.id)) this.friends.unshift(f);
       this.discover=this.discover.filter(x=>x.id!==f.id);
+      const box=$('fcode'); if (box) box.value='';
       toast(`${f.mayor||'新朋友'}成了你的邻居`); this.refresh();
     } catch(e){ toast(this.errText(e)); }
   },
