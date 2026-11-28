@@ -275,20 +275,20 @@ const TYPES = {
   wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
   rock:{name:'石头',cat:'wild',w:1,h:1,draw:'rock',hz:14,clear:{coins:12,xp:2}},
   // 住宅
-  cabin:{name:'木板屋',cat:'house',w:2,h:2,cost:100,lv:1,steps:2,pop:6,rent:25,time:60,xp:6,art:{wall:'#E8C28C',roof:'#C2553A',H:18,roofType:'gable',roofH:15,wood:true}},
-  brick:{name:'砖瓦房',cat:'house',w:2,h:2,cost:350,lv:2,steps:3,pop:12,rent:60,time:120,xp:12,art:{wall:'#D98B68',roof:'#6B4E3D',H:22,roofType:'pyramid',roofH:16,chimney:true}},
-  cottage:{name:'小洋楼',cat:'house',w:2,h:2,cost:1000,lv:4,steps:4,pop:22,rent:150,time:240,xp:25,art:{wall:'#F4EEDF',roof:'#3F7FA8',H:36,floors:2,roofType:'gable',roofH:15}},
-  apartment:{name:'公寓楼',cat:'house',w:2,h:2,cost:2800,lv:6,steps:5,pop:40,rent:330,time:360,xp:45,art:{wall:'#E8D3B2',roof:'#8C7B6A',H:58,floors:4,roofType:'flat'}},
-  villa:{name:'花园别墅',cat:'house',w:3,h:3,cost:7000,lv:8,steps:6,pop:60,rent:800,time:600,xp:80,art:{wall:'#FFFDF8',roof:'#2F6B5A',H:36,floors:2,roofType:'pyramid',roofH:22,garden:true,m:0.55}},
-  tower:{name:'高层住宅',cat:'house',w:3,h:3,cost:16000,lv:11,steps:7,pop:130,rent:1700,time:900,xp:150,art:{wall:'#CBD7E0',roof:'#56636E',H:112,floors:8,roofType:'flat',m:0.42,glass:true}},
+  cabin:{name:'木板屋',cat:'house',w:2,h:2,cost:100,lv:1,steps:2,pop:6,rent:25,time:300,xp:6,art:{wall:'#E8C28C',roof:'#C2553A',H:18,roofType:'gable',roofH:15,wood:true}},
+  brick:{name:'砖瓦房',cat:'house',w:2,h:2,cost:350,lv:2,steps:3,pop:12,rent:70,time:900,xp:12,art:{wall:'#D98B68',roof:'#6B4E3D',H:22,roofType:'pyramid',roofH:16,chimney:true}},
+  cottage:{name:'小洋楼',cat:'house',w:2,h:2,cost:1000,lv:4,steps:4,pop:22,rent:200,time:1800,xp:25,art:{wall:'#F4EEDF',roof:'#3F7FA8',H:36,floors:2,roofType:'gable',roofH:15}},
+  apartment:{name:'公寓楼',cat:'house',w:2,h:2,cost:2800,lv:6,steps:5,pop:40,rent:470,time:3600,xp:45,art:{wall:'#E8D3B2',roof:'#8C7B6A',H:58,floors:4,roofType:'flat'}},
+  villa:{name:'花园别墅',cat:'house',w:3,h:3,cost:7000,lv:8,steps:6,pop:60,rent:1350,time:7200,xp:80,art:{wall:'#FFFDF8',roof:'#2F6B5A',H:36,floors:2,roofType:'pyramid',roofH:22,garden:true,m:0.55}},
+  tower:{name:'高层住宅',cat:'house',w:3,h:3,cost:16000,lv:11,steps:7,pop:130,rent:3600,time:14400,xp:150,art:{wall:'#CBD7E0',roof:'#56636E',H:112,floors:8,roofType:'flat',m:0.42,glass:true}},
   // 商业
-  breakfast:{name:'早餐铺',cat:'shop',w:2,h:2,cost:200,lv:1,steps:2,goods:10,income:60,time:90,xp:8,art:{wall:'#FCE8C4',roof:'#E0703E',H:20,roofType:'gable',roofH:12,awning:'#E0703E'}},
-  grocery:{name:'杂货店',cat:'shop',w:2,h:2,cost:600,lv:2,steps:3,goods:25,income:150,time:180,xp:14,art:{wall:'#DCEBCF',roof:'#7FA36A',H:22,roofType:'flat',awning:'#4C9E44',sign:'#2F6B3A'}},
-  bakery:{name:'面包房',cat:'shop',w:2,h:2,cost:1500,lv:3,steps:3,goods:40,income:290,time:300,xp:24,art:{wall:'#F6D6AE',roof:'#9C5B3B',H:22,roofType:'pyramid',roofH:14,awning:'#C9473A',chimney:true}},
-  florist:{name:'花店',cat:'shop',w:2,h:2,cost:3000,lv:5,steps:4,goods:60,income:500,time:480,xp:36,art:{wall:'#FBE2E9',roof:'#C9839C',H:24,roofType:'flat',awning:'#E06C9F',sign:'#A94A72',pots:true}},
-  inn:{name:'小旅馆',cat:'shop',w:3,h:3,cost:6000,lv:7,steps:5,goods:100,income:950,time:720,xp:60,art:{wall:'#EFDFC2',roof:'#4D6E9C',H:48,floors:3,roofType:'gable',roofH:18,awning:'#4D6E9C',m:0.35}},
-  cinema:{name:'电影院',cat:'shop',w:3,h:3,cost:14000,lv:10,steps:6,goods:160,income:2000,time:1200,xp:110,art:{wall:'#3F4B6C',roof:'#2D3550',H:42,roofType:'flat',awning:'#E8B52F',sign:'#E8B52F',m:0.3,marquee:true}},
-  mall:{name:'百货大楼',cat:'shop',w:3,h:3,cost:32000,lv:13,steps:7,goods:300,income:4200,time:1800,xp:200,art:{wall:'#E4E9EE',roof:'#9AA6B0',H:64,floors:4,roofType:'flat',awning:'#D65A35',sign:'#D65A35',m:0.25,glass:true}},
+  breakfast:{name:'早餐铺',cat:'shop',w:2,h:2,cost:200,lv:1,steps:2,goods:10,income:55,time:600,xp:8,art:{wall:'#FCE8C4',roof:'#E0703E',H:20,roofType:'gable',roofH:12,awning:'#E0703E'}},
+  grocery:{name:'杂货店',cat:'shop',w:2,h:2,cost:600,lv:2,steps:3,goods:25,income:155,time:1800,xp:14,art:{wall:'#DCEBCF',roof:'#7FA36A',H:22,roofType:'flat',awning:'#4C9E44',sign:'#2F6B3A'}},
+  bakery:{name:'面包房',cat:'shop',w:2,h:2,cost:1500,lv:3,steps:3,goods:40,income:290,time:3600,xp:24,art:{wall:'#F6D6AE',roof:'#9C5B3B',H:22,roofType:'pyramid',roofH:14,awning:'#C9473A',chimney:true}},
+  florist:{name:'花店',cat:'shop',w:2,h:2,cost:3000,lv:5,steps:4,goods:60,income:505,time:7200,xp:36,art:{wall:'#FBE2E9',roof:'#C9839C',H:24,roofType:'flat',awning:'#E06C9F',sign:'#A94A72',pots:true}},
+  inn:{name:'小旅馆',cat:'shop',w:3,h:3,cost:6000,lv:7,steps:5,goods:100,income:990,time:14400,xp:60,art:{wall:'#EFDFC2',roof:'#4D6E9C',H:48,floors:3,roofType:'gable',roofH:18,awning:'#4D6E9C',m:0.35}},
+  cinema:{name:'电影院',cat:'shop',w:3,h:3,cost:14000,lv:10,steps:6,goods:160,income:2070,time:21600,xp:110,art:{wall:'#3F4B6C',roof:'#2D3550',H:42,roofType:'flat',awning:'#E8B52F',sign:'#E8B52F',m:0.3,marquee:true}},
+  mall:{name:'百货大楼',cat:'shop',w:3,h:3,cost:32000,lv:13,steps:7,goods:300,income:4320,time:28800,xp:200,art:{wall:'#E4E9EE',roof:'#9AA6B0',H:64,floors:4,roofType:'flat',awning:'#D65A35',sign:'#D65A35',m:0.25,glass:true}},
   // 农业
   farm:{name:'农田',cat:'farm',w:2,h:2,cost:50,lv:1,draw:'farm',hz:16,xp:2},
   // 公共
@@ -310,12 +310,12 @@ const TYPES = {
   gazebo:{name:'凉亭',cat:'decor',w:2,h:2,cost:2500,lv:9,bonus:7,xp:20,draw:'gazebo',hz:40},
 };
 const CROPS = {
-  lettuce:{name:'生菜',lv:1,cost:5,t:30,goods:6,xp:1,col:'#9BD96A'},
-  wheat:{name:'小麦',lv:1,cost:15,t:120,goods:18,xp:2,col:'#E7C55A'},
-  corn:{name:'玉米',lv:2,cost:30,t:300,goods:36,xp:3,col:'#F2CF3E'},
-  strawberry:{name:'草莓',lv:4,cost:60,t:600,goods:70,xp:5,col:'#E2434B'},
-  pumpkin:{name:'南瓜',lv:6,cost:120,t:1800,goods:180,xp:9,col:'#F08A2C'},
-  grape:{name:'葡萄',lv:8,cost:250,t:3600,goods:340,xp:15,col:'#7B4FB8'},
+  lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
+  wheat:{name:'小麦',lv:1,cost:15,t:600,goods:20,xp:2,col:'#E7C55A'},
+  corn:{name:'玉米',lv:2,cost:30,t:1800,goods:45,xp:3,col:'#F2CF3E'},
+  strawberry:{name:'草莓',lv:4,cost:60,t:3600,goods:80,xp:5,col:'#E2434B'},
+  pumpkin:{name:'南瓜',lv:6,cost:120,t:14400,goods:220,xp:9,col:'#F08A2C'},
+  grape:{name:'葡萄',lv:8,cost:250,t:28800,goods:400,xp:15,col:'#7B4FB8'},
 };
 const NEIGHBORS = [
   {id:'lin', name:'林小满', town:'青石镇', lv:6,  seed:1103, col:'#4C9E44'},
@@ -327,6 +327,8 @@ const NEIGHBORS = [
 ];
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
+const MAX_LEVEL = 30, WITHER_MIN = 7200;
+const witherAfter = C => Math.max(C.t*3, C.t+WITHER_MIN);   // seconds after planting
 
 /* ================= state ================= */
 let S = null;
@@ -399,7 +401,7 @@ function canPlace(w,tk,x,y,ignoreId){
 const isBuilt = o => { const T=TYPES[o.t]; return !T.steps || (o.b||0) >= T.steps; };
 
 /* ================= derived numbers ================= */
-const xpNeed = l => Math.round(25*Math.pow(l,1.65));
+const xpNeed = l => Math.round(25*Math.pow(l,1.75));
 const maxEnergy = () => 20 + Math.floor((S.level-1)/2)*2;
 function popStats(){
   let pop=0, planned=0, cap=0;
@@ -419,7 +421,7 @@ function decorBonus(o){
   return Math.min(DECOR_CAP, b);
 }
 const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
-function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.7,n)/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
+function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,n)/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
 function blockAvail(bx,by){
   if (bx<0||by<0||bx>=NB||by>=NB||S.owned[by*NB+bx]) return false;
   return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const X=bx+dx,Y=by+dy;return X>=0&&Y>=0&&X<NB&&Y<NB&&S.owned[Y*NB+X];});
@@ -428,7 +430,7 @@ function cropState(o, t){
   if (!o.c) return 'empty';
   if (o.fs!=null) return o.fs>=3?'ripe':'grow';
   const C=CROPS[o.c], el=((t||Date.now())-o.p)/1000;
-  if (el >= C.t*3) return 'wither';
+  if (el >= witherAfter(C)) return 'wither';
   if (el >= C.t) return 'ripe';
   return 'grow';
 }
@@ -449,17 +451,17 @@ const boltIc = '<svg class="ic"><use href="#i-bolt"/></svg>';
 /* ================= quests ================= */
 const QUESTS = [
   {t:'修路', d:'点下方“道路”，在空地上再铺 3 格路。', g:3, p:()=>S.stats.roads, r:{coins:50,xp:10}},
-  {t:'第一户人家', d:'在“建造 · 住宅”里买一座木板屋，放在路边，然后点击工地施工。', g:1, p:()=>S.stats.built.cabin||0, r:{coins:100,xp:15}},
+  {t:'第一户人家', d:'在“建造 · 住宅”里买一座房子（木板屋最便宜），放在路边，然后点击工地施工。', g:1, p:()=>countBuilt(T=>T.cat==='house'), r:{coins:100,xp:15}},
   {t:'收房租', d:'房子上冒出金币时，点一下就能收租。', g:1, p:()=>S.stats.rent, r:{coins:60,xp:10}},
   {t:'开垦农田', d:'在“建造 · 农业”里买一块农田。', g:1, p:()=>countBuilt(T=>T.cat==='farm'), r:{coins:40,xp:10}},
   {t:'播种', d:'点击空农田，种下生菜或小麦。', g:1, p:()=>S.stats.plant, r:{coins:30,xp:8}},
   {t:'丰收', d:'作物成熟后点击收获，得到货物。', g:1, p:()=>S.stats.harvest, r:{coins:40,xp:10,energy:3}},
-  {t:'开一家店', d:'建好一家早餐铺。商店也要挨着道路。', g:1, p:()=>S.stats.built.breakfast||0, r:{coins:120,xp:15}},
+  {t:'开一家店', d:'建好一家商店（早餐铺最便宜）。商店也要挨着道路。', g:1, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:120,xp:15}},
   {t:'进货', d:'点击冒出货箱的商店，用货物进货。', g:1, p:()=>S.stats.stock, r:{coins:40,xp:8}},
   {t:'开张大吉', d:'商店把货卖完后，点击收钱。', g:1, p:()=>S.stats.shop, r:{coins:80,xp:12}},
-  {t:'绿化', d:'种 2 棵小树。装饰会让附近 2 格内的住宅和商店多赚钱。', g:2, p:()=>S.stats.built.tree||0, r:{coins:40,xp:8}},
-  {t:'串门', d:'点“邻居”去拜访一位邻居，帮他们 1 次忙。', g:1, p:()=>S.stats.help, r:{coins:60,xp:10,energy:5}},
-  {t:'街心公园', d:'建一座街心公园。公共设施会提高人口上限。', g:1, p:()=>S.stats.built.park||0, r:{coins:100,xp:15}},
+  {t:'绿化', d:'放 2 个装饰，比如小树。装饰会让附近 2 格内的住宅和商店多赚钱。', g:2, p:()=>countBuilt(T=>T.cat==='decor'), r:{coins:40,xp:8}},
+  {t:'串门', d:'点“好友”去拜访一位好友（人机也行），帮他们 1 次忙。', g:1, p:()=>S.stats.help, r:{coins:60,xp:10,energy:5}},
+  {t:'公共设施', d:'建一座公共设施（街心公园最便宜）。公共设施会提高人口上限。', g:1, p:()=>countBuilt(T=>T.cat==='public'), r:{coins:100,xp:15}},
   {t:'小镇初具规模', d:'让人口达到 60。', g:60, p:()=>popStats().pop, r:{coins:200,xp:25}},
   {t:'开荒', d:'清理 3 处野树或石头（每次 1 体力）。', g:3, p:()=>S.stats.clear, r:{coins:60,xp:12}},
   {t:'步步高升', d:'升到 4 级。', g:4, p:()=>S.level, r:{coins:300,xp:0,energy:5}},
@@ -975,7 +977,8 @@ function updateCars(dt){
 function toast(msg){ const el=document.createElement('div'); el.className='toast'; el.textContent=msg; const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),2600); }
 function addXP(n){
   if (!n) return; S.xp+=n;
-  while (S.xp>=xpNeed(S.level)){ S.xp-=xpNeed(S.level); S.level++; onLevelUp(S.level); }
+  while (S.level<MAX_LEVEL && S.xp>=xpNeed(S.level)){ S.xp-=xpNeed(S.level); S.level++; onLevelUp(S.level); }
+  if (S.level>=MAX_LEVEL) S.xp=0;
 }
 function onLevelUp(l){
   const bonus=50*l; S.coins+=bonus; S.energy=Math.max(S.energy,maxEnergy());
@@ -983,7 +986,8 @@ function onLevelUp(l){
   showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}<button class="btn" data-act="closeModal">继续经营</button>`);
   burst();
 }
-function spendEnergy(o){ if (S.energy<1){ toast('体力不足。体力每分钟恢复 1 点，也可以去邻居家帮忙获得。'); return false; } S.energy--; float(o,'-1 体力',COL.energy,-18); return true; }
+function addEnergy(n){ S.energy = Math.max(S.energy, Math.min(S.energy+n, maxEnergy()*2)); }
+function spendEnergy(o){ if (S.energy<1){ toast('体力不足。体力每分钟恢复 1 点，也可以去好友家帮忙获得。'); return false; } S.energy--; float(o,'-1 体力',COL.energy,-18); return true; }
 function buildStep(o){
   const T=TYPES[o.t]; if (!spendEnergy(o)) return;
   o.b=(o.b||0)+1; addXP(1); puff(o);
@@ -1114,7 +1118,7 @@ function helpNeighbor(o){
 function rewardHelp(nb,o,h){
   const T=TYPES[o.t];
   h.left--; h.done.push(o.id);
-  const coins=20+5*S.level; S.coins+=coins; addXP(5); S.energy+=1; S.stats.help++;
+  const coins=20+5*S.level; S.coins+=coins; addXP(5); addEnergy(1); S.stats.help++;
   float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o);
   const verb=T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子';
   toast(`你帮${nb.name}${verb}`); touch(); renderVisit();
@@ -1136,7 +1140,7 @@ function dailyGifts(){
 function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:`装饰：${TYPES[g.it].name}`; }
 function takeGift(id){
   const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
-  if (g.k==='energy') S.energy+=g.n; else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
+  if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
   S.gifts.splice(i,1); touch();
 }
 
@@ -1325,7 +1329,7 @@ function drawSheet(){
     const ps=popStats();
     const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
-      : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后放太久会枯萎（成熟时长的 2 倍）。</p>`
+      : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
       : shopTab==='public' ? `<p class="note">公共设施提高人口上限，没有它们，房子就盖不了几座。</p>`
       : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。</p>`;
     body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], locked=S.level<T.lv, poor=S.coins<T.cost;
@@ -1415,7 +1419,7 @@ function renderCard(){
     if (s==='empty'){ lines.push('空地，等着播种'); acts.push(`<button class="btn" data-act="seeds">播种</button>`); }
     else { const C=CROPS[o.c];
       if (s==='grow') lines.push(`${C.name}：${fmtTime(C.t-(t-o.p)/1000)} 后成熟，收获 ${C.goods} 货物`);
-      if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(C.t*3-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
+      if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(witherAfter(C)-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
       if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
   } else if (T.cat==='public' || T.cat==='special'){
     lines.push(`人口上限 <b>+${T.cap}</b>`);
@@ -1442,8 +1446,9 @@ function setHTML(id,v){ if (hudCache[id]!==v){ hudCache[id]=v; $(id).innerHTML=v
 function updateHUD(){
   const ps=popStats(), need=xpNeed(S.level), mx=maxEnergy();
   setHTML('lvNum',String(S.level));
-  $('xpFill').style.width=(100*S.xp/need).toFixed(1)+'%';
-  setHTML('xpText',`${fmtNum(S.xp)}/${fmtNum(need)}`);
+  const top=S.level>=MAX_LEVEL;
+  $('xpFill').style.width=top?'100%':(100*S.xp/need).toFixed(1)+'%';
+  setHTML('xpText',top?'满级':`${fmtNum(S.xp)}/${fmtNum(need)}`);
   setHTML('coins',fmtNum(S.coins)); setHTML('goods',fmtNum(S.goods));
   setHTML('energy',`${S.energy}/${mx}`);
   setHTML('energyT', S.energy<mx ? fmtClock((REGEN-(Date.now()-S.eAt))/1000) : '');
@@ -1464,7 +1469,7 @@ function renderQuest(){
 }
 function claimQuest(){
   const q=QUESTS[S.q]; if (!q || q.p()<q.g) return;
-  S.coins+=q.r.coins||0; S.energy+=q.r.energy||0; S.q++; addXP(q.r.xp||0);
+  S.coins+=q.r.coins||0; addEnergy(q.r.energy||0); S.q++; addXP(q.r.xp||0);
   toast(`完成任务「${q.t}」`); touch(); renderQuest();
 }
 function renderVisit(){
