@@ -1,0 +1,155 @@
+// Buildings, services, events, terrain and the fixed facilities, through the real game code with a debug hook.
+// Functional + visual test of the new buildings and systems (offline build, virtual clock, debug hook).
+import fs from 'fs'; import path from 'path';
+import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
+const PORT = 8820, OUT = path.join(OUTROOT, 'features');
+fs.mkdirSync(OUT, { recursive: true });
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}};\nstart();\n`;
+await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
+const browser = await launch();
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const T0 = new Date(2026, 11, 3, 10, 0).getTime();
+await ctx.addInitScript(`(()=>{ const rn=Date.now.bind(Date); let off=${T0}-rn(); Date.now=()=>rn()+off; window.__adv=ms=>{off+=ms}; })();`);
+const pg = await ctx.newPage();
+const errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await pg.goto(`http://localhost:${PORT}/`); await pg.waitForFunction(() => window.__g && __g.S && __g.HW);
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+const ev = (f, a) => pg.evaluate(f, a);
+await ev(() => { __g.closeModal(); const S = __g.S; S.coins = 2000000; S.goods = 500; S.level = 20; S.energy = 999; S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => __g.TYPES[o.t].cat !== 'wild'); __g.bootWorld(); });
+// helper: place through the real placement flow (ghost + confirm), then finish construction
+const place = (t, x, y) => ev(([t, x, y]) => { const T = __g.TYPES[t]; __g.setMode('place', { t }); __g.setGhost({ x: x + Math.floor((T.w - 1) / 2), y: y + Math.floor((T.h - 1) / 2) });
+  const okG = __g.ghost && __g.ghost.ok; const n = __g.S.objs.length; __g.confirmPlace(); const o = __g.S.objs.length > n ? __g.S.objs[__g.S.objs.length - 1] : null;
+  if (o) while (!(T.steps ? o.b >= T.steps : true)) __g.buildStep(o); __g.setMode('select'); return { ok: okG, id: o && o.id }; }, [t, x, y]);
+const roads = () => ev(() => { for (let x = 20; x < 42; x++) for (const y of [22, 26, 34]) if (!__g.HW.grid[y * 48 + x]) __g.addObj('road', x, y); });
+await roads();
+// ---- services
+const pol = await place('police', 24, 27); ok(pol.ok && pol.id, 'police placed');
+const hNear = await place('cottage', 27, 27), hFar = await place('cottage', 33, 31);
+let r = await ev(([a, b]) => { const A = __g.HW.byId.get(a), B = __g.HW.byId.get(b); return { a: __g.servicesOf(A), b: __g.servicesOf(B), ba: __g.incomeBonus(A), bb: __g.incomeBonus(B) }; }, [hNear.id, hFar.id]);
+ok(r.a.safety && !r.b.safety && r.ba - r.bb === 5, 'police covers the near house only: ' + JSON.stringify(r));
+const fire = await place('fire', 28, 23), clinic = await place('clinic', 31, 27), school = await place('school', 32, 23);
+r = await ev(id => { const o = __g.HW.byId.get(id); return { s: __g.servicesOf(o), b: __g.incomeBonus(o), d: __g.decorBonus(o) }; }, hNear.id);
+ok(Object.keys(r.s).length === 4 && r.b === r.d + 20, 'four services → +20%: ' + JSON.stringify(r));
+const rent = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S; o.r = 0; const c = S.coins; __g.interact(o); return S.coins - c; }, hNear.id);
+ok(rent === Math.round(__g_rent(200, r.b)), 'rent includes the service bonus: ' + rent);
+function __g_rent(base, b) { return base * (1 + b / 100); }
+// ---- fixed terrain
+let c0, g0;
+r = await ev(() => { const find = k => { for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (__g.TERR[y * 48 + x] === k && !__g.HW.grid[y * 48 + x]) return [x, y]; }; const at = (k) => { const [x, y] = find(k); return __g.canPlace(__g.HW, 'tree', x, y); };
+  return { sea: at(1), rail: at(2), mount: at(3), river: at(5), beach: at(4), land: __g.canPlace(__g.HW, 'tree', 24, 24) }; });
+ok(!r.sea && !r.rail && !r.mount && !r.river && r.beach && r.land, 'terrain blocks building on sea/rail/mountain only: ' + JSON.stringify(r));
+const fx = await ev(() => Object.fromEntries(['station', 'harbor', 'oilrig'].map(k => { const o = __g.S.objs.find(o => o.t === k); return [k, o && { id: o.id, x: o.x, y: o.y, open: o.open }]; })));
+ok(fx.station && fx.harbor && fx.oilrig && !fx.station.open && fx.station.x === 19 && fx.harbor.x === 27, 'fixed facilities exist, locked: ' + JSON.stringify(fx));
+// station: locked → card with requirements; unlock at level 20 with coins
+await ev(id => __g.interact(__g.HW.byId.get(id)), fx.station.id);
+ok((await pg.textContent('#card')).includes('修复条件'), 'locked station shows repair conditions');
+await pg.screenshot({ path: `${OUT}/f1_station_locked_card.png` });
+c0 = await ev(() => __g.S.coins);
+await pg.click('[data-act=unlockFixed]');
+r = await ev(id => { const o = __g.HW.byId.get(id); return { open: o.open, trains: o.trains.length }; }, fx.station.id);
+ok(r.open && r.trains === 1 && c0 - await ev(() => __g.S.coins) === 3000, 'station repaired for 3000 with one train');
+await ev(() => __g.closeModal());
+await ev(id => __g.interact(__g.HW.byId.get(id)), fx.station.id);
+ok(await ev(() => __g.sheetKind) === 'station', 'repaired station opens its sheet');
+await pg.click('[data-fx=buy]');
+ok(await ev(id => __g.HW.byId.get(id).trains.length, fx.station.id) === 2, 'bought a second train');
+await pg.screenshot({ path: `${OUT}/f2_station_sheet.png` });
+g0 = await ev(() => __g.S.goods); c0 = await ev(() => __g.S.coins);
+await pg.click('[data-fx=trade][data-v=s1]');
+await pg.click('[data-fx=trade][data-v=b2]');
+r = await ev(id => __g.HW.byId.get(id).trains.map(t => t && t.k), fx.station.id);
+ok(JSON.stringify(r) === '["s1","b2"]' && g0 - await ev(() => __g.S.goods) === 100, 'two trains out at once: ' + JSON.stringify(r));
+await ev(() => { __g.closeSheet(); __g.centerOn(22, 14); __g.cam.z = 1.0; window.__adv(6000); }); await pg.waitForTimeout(400);
+await pg.screenshot({ path: `${OUT}/f3_train_leaving.png` });
+await ev(() => window.__adv(1801 * 1000));
+await ev(id => { const o = __g.HW.byId.get(id); __g.interact(o); __g.interact(o); }, fx.station.id);
+ok(await ev(() => __g.S.coins) - c0 === 220 - 900 && await ev(() => __g.S.goods) - g0 === -100 + 300, 'both trains collected');
+// harbour: needs its block; unlock, buy a ship, send two ships
+r = await ev(id => { const o = __g.HW.byId.get(id); return o.open; }, fx.harbor.id);
+await ev(id => { const o = __g.HW.byId.get(id); __g.unlockFixed(o); __g.closeModal(); }, fx.harbor.id);
+ok(await ev(id => __g.HW.byId.get(id).open, fx.harbor.id), 'harbour repaired');
+await ev(id => { __g.interact(__g.HW.byId.get(id)); }, fx.harbor.id);
+ok(await ev(() => __g.sheetKind) === 'harbor', 'harbour sheet opens');
+await pg.click('[data-fx=buy]');
+await pg.screenshot({ path: `${OUT}/f4_harbor_sheet.png` });
+c0 = await ev(() => __g.S.coins);
+await pg.click('[data-fx=ship][data-v=near]'); await pg.click('[data-fx=ship][data-v=mid]');
+r = await ev(id => __g.HW.byId.get(id).ships.map(sh => sh && __g.shipState(sh)), fx.harbor.id);
+ok(JSON.stringify(r) === '["sail","sail"]' && c0 - await ev(() => __g.S.coins) === 650, 'two ships sailing, 650 paid');
+await ev(() => { __g.closeSheet(); { const h = __g.S.objs.find(o => o.t === 'harbor'); __g.centerOn(h.x + 1, h.y + 5); } __g.cam.z = 1.0; window.__adv(9000); }); await pg.waitForTimeout(400);
+await pg.screenshot({ path: `${OUT}/f5_ships_leaving.png` });
+await ev(() => window.__adv(1800 * 1000));
+g0 = await ev(() => __g.S.goods); await ev(id => __g.interact(__g.HW.byId.get(id)), fx.harbor.id);
+ok(await ev(() => __g.S.goods) - g0 === 90, 'near ship unloaded 90 goods');
+await ev(() => window.__adv((7200 + 14401) * 1000));
+r = await ev(id => __g.shipState(__g.HW.byId.get(id).ships[1]), fx.harbor.id); ok(r === 'lost', 'mid ship cargo lost after 2x trip');
+await ev(id => __g.interact(__g.HW.byId.get(id)), fx.harbor.id);
+ok(await ev(id => __g.HW.byId.get(id).ships.every(sh => !sh), fx.harbor.id), 'harbour cleared');
+await ev(id => { const o = __g.HW.byId.get(id); __g.sendShip(o, 'far'); window.__adv(28801 * 1000); }, fx.harbor.id);
+// oil rig
+await ev(id => { const o = __g.HW.byId.get(id); __g.unlockFixed(o); __g.closeModal(); }, fx.oilrig.id);
+await ev(id => __g.interact(__g.HW.byId.get(id)), fx.oilrig.id);
+ok(await ev(() => __g.sheetKind) === 'oilrig', 'oil rig sheet opens');
+await pg.screenshot({ path: `${OUT}/f6_oil_sheet.png` });
+await pg.click('[data-fx=oil][data-v=j4]');
+await ev(() => window.__adv(14401 * 1000)); g0 = await ev(() => __g.S.goods);
+await ev(id => __g.interact(__g.HW.byId.get(id)), fx.oilrig.id);
+ok(await ev(() => __g.S.goods) - g0 === 500 && await ev(() => __g.S.stats.oil) === 1, 'oil job yields 500 goods');
+await ev(id => { const o = __g.HW.byId.get(id); __g.upgradeOil(o); __g.startOil(o, 'j8'); }, fx.oilrig.id);
+ok(await ev(id => __g.HW.byId.get(id).lv, fx.oilrig.id) === 2, 'oil rig upgraded to level 2');
+// a locked facility on land the player does not own cannot be repaired
+r = await ev(() => { const s = __g.newState(); s.level = 30; s.coins = 1e6; const o = s.objs.find(o => o.t === 'harbor'); const keep = __g.S; __g.S = s; __g.bootWorld(); const ho = __g.HW.byId.get(o.id); __g.unlockFixed(ho); const res = ho.open; __g.S = keep; __g.bootWorld(); return res; });
+ok(r === false, 'harbour stays locked until its land is bought');
+// old saves: things on the new terrain are refunded / stored, facilities added
+r = await ev(() => { const s = { objs: [{ id: 1, t: 'cabin', x: 33, y: 20, b: 2 }, { id: 2, t: 'tree', x: 10, y: 9 }, { id: 3, t: 'cabin', x: 7, y: 14, b: 2 }, { id: 4, t: 'cabin', x: 20, y: 20, b: 2 }], owned: Array(36).fill(true), coins: 0, nid: 5, inv: {} };
+  const m = __g.migrate(s); return { coins: m.coins, inv: m.inv, kinds: m.objs.map(o => o.t).sort().join(','), fixed: m.objs.filter(o => __g.TYPES[o.t].cat === 'fixed').length }; });
+ok(r.coins === 200 && r.inv.tree === 1 && r.fixed === 4 && r.kinds.split(',').filter(k => k === 'cabin').length === 1, 'old save fitted to terrain: ' + JSON.stringify(r));
+// ---- thief
+r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const th = __g.EV.thief; const o = th && __g.HW.byId.get(th.id); return { th: !!th, safe: o ? !!__g.servicesOf(o).safety : null, bub: o ? __g.bubbleKind(__g.HW, o, Date.now(), null) : null, id: th && th.id }; });
+ok(r.th && r.safe === false && r.bub === 'thief', 'thief appears on an unprotected building: ' + JSON.stringify(r));
+await pg.waitForTimeout(400); await ev(id => { __g.centerOn(32, 29); __g.cam.z = 0.8; }, 0); await pg.waitForTimeout(300);
+await pg.screenshot({ path: `${OUT}/f3_thief.png` });
+c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
+ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.S.stats.thief) === 1 && !(await ev(() => __g.EV.thief)), 'tapping catches the thief');
+r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; return __g.EV.thief && __g.EV.thief.id; });
+c0 = await ev(() => __g.S.coins); await ev(() => { window.__adv(31000); __g.tickEvents(); });
+ok(c0 - await ev(() => __g.S.coins) === 20 + 20 * 15, 'an uncaught thief steals 320 at level 20');
+// all covered → no thief
+r = await ev(() => { const live = __g.S.objs.filter(o => ['house', 'shop'].includes(__g.TYPES[o.t].cat)); const R = Math.random; Math.random = () => 0.1; const sv = __g.servicesOf; let spawned = false;
+  // pretend everything is covered by a police station
+  for (const o of live) if (!sv(o).safety) { __g.S.objs.splice(__g.S.objs.indexOf(o), 1); }
+  __g.bootWorld(); __g.EV.next = Date.now() - 1; __g.EV.thief = null; __g.tickEvents(); spawned = !!__g.EV.thief; Math.random = R; return spawned; });
+ok(r === false, 'no thief when every house and shop is covered by police');
+// ---- patients
+r = await ev(() => { __g.EV.patient = null; const R = Math.random; Math.random = () => 0.9; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const p = __g.EV.patient; return { p: !!p, id: p && p.id, left: __g.medLeft() }; });
+ok(r.p && r.left === 3, 'patient appears when a clinic exists: ' + JSON.stringify(r));
+c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
+ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.medLeft()) === 2 && await ev(() => __g.S.stats.heal) === 1, 'treating a patient pays and uses a bed');
+// ---- landmarks
+const ct = await place('clocktower', 24, 31); ok(ct.ok && ct.id, 'clock tower placed');
+ok(await ev(() => __g.townBonus()) === 5, 'clock tower gives +5% town-wide');
+const ct2 = await place('clocktower', 26, 31); ok(!ct2.id, 'second clock tower refused');
+const fw = await place('ferris', 28, 31); ok(fw.ok && fw.id && await ev(() => __g.townBonus()) === 13, 'ferris wheel adds +8%');
+// ---- quest index migration for old saves
+r = await ev(() => { const old = ['商业街', '二星小镇', '三星小镇']; return [16, 17, 19, 24].map(q => { const m = __g.migrate({ objs: [], owned: [true], q }); return __g.QUESTS[m.q] ? __g.QUESTS[m.q].t : 'END'; }); });
+ok(JSON.stringify(r) === JSON.stringify(['商业街', '二星小镇', '三星小镇', '扬帆起航']), 'old quest index remapped: ' + JSON.stringify(r));
+// ---- a showcase corner with every new building
+await ev(() => { const S = __g.S;
+  for (const [t, x, y] of [['row', 23, 35], ['tea', 25, 35], ['bookstore', 27, 35], ['cafe', 29, 35], ['seaview', 23, 37], ['arcade', 26, 37], ['windmill', 31, 35], ['windmill', 31, 36], ['pond', 32, 35], ['police', 29, 38]]) { if (__g.canPlace(__g.HW, t, x, y)) { const o = __g.addObj(t, x, y); o.b = __g.TYPES[t].steps || 0; if (__g.TYPES[t].cat === 'house') o.r = Date.now() + 1e9; if (__g.TYPES[t].cat === 'shop') { o.s = 1; o.e = Date.now() + 1e9; } } }
+  __g.EV.thief = null; __g.EV.patient = null; __g.bootWorld(); __g.closeModal(); });
+for (const [name, cx, cy, z] of [['f7_overview', 24, 23, 0.38], ['f8_coast', 32, 42, 0.8], ['f9_mountains', 10, 8, 0.8], ['f10_newbuildings', 28, 36, 1.0]]) {
+  await ev(([cx, cy, z]) => { __g.closeSheet(); __g.centerOn(cx, cy); __g.cam.z = z; }, [cx, cy, z]); await pg.waitForTimeout(500);
+  await pg.screenshot({ path: `${OUT}/${name}.png` }); }
+// service card + coverage overlay
+await ev(id => { __g.centerOn(26, 28); __g.cam.z = 0.9; __g.openCard(__g.HW.byId.get(id)); }, pol.id); await pg.waitForTimeout(400);
+await pg.screenshot({ path: `${OUT}/f11_police_card.png` });
+await ev(id => __g.openCard(__g.HW.byId.get(id)), hNear.id); await pg.waitForTimeout(300);
+ok((await pg.textContent('#card')).includes('治安✓'), 'house card lists services');
+await pg.screenshot({ path: `${OUT}/f12_house_card.png` });
+// build sheet tabs
+await ev(() => document.querySelector('#card [data-act=closeCard]')?.click()); await pg.click('[data-dock=build]'); await pg.click('[data-tab=decor]'); await pg.waitForTimeout(300);
+ok((await pg.textContent('#sheetBody')).includes('已建'), 'unique landmark shows 已建');
+await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
+ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
+console.log(`PASS ${pass} FAIL ${fail}`);
+await browser.close(); process.exit(fail ? 1 : 0);

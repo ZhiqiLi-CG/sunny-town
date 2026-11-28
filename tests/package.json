@@ -1,0 +1,13 @@
+{
+  "name": "sunny-town-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node sql.test.mjs && node online.test.mjs && node features.test.mjs",
+    "playtest": "node playtest/playtest.mjs active 30"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "playwright-core": "1.65.1"
+  }
+}

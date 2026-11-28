@@ -1,8 +1,8 @@
 // 晴天小镇 service worker：打开过一次之后，没网也能玩。
 // 本站文件走「网络优先、断网用缓存」，所以发布新版本后联网打开就是最新的；
 // 字体走缓存优先；其他请求（联机用的 Supabase 接口）不经过缓存。
-const CACHE = 'sunnytown-v1';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'config.js', 'vendor/supabase.js',
+const CACHE = 'sunnytown-v2';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'config.js', 'content.js', 'vendor/supabase.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

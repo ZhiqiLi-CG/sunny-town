@@ -1,0 +1,167 @@
+// Two players through the real UI against a fake Supabase (PGlite running the real schema): friends, visits, help, gifts,
+// cloud save; then the shipped build with no config: offline play, service worker, installability.
+// End-to-end: two players through the real UI against the fake Supabase; then PWA/offline and no-config checks.
+import fs from 'fs'; import path from 'path';
+import { launch, OUT as OUTROOT } from './lib.mjs';
+const PORT = 8791, base = `http://localhost:${PORT}`;
+await import('./fake-supabase.mjs');
+const browser = await launch();
+const SHOT = path.join(OUTROOT, 'online'); fs.mkdirSync(SHOT, { recursive: true });
+let pass = 0, fail = 0; const errs = [];
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+async function player(name, opts = {}) {
+  const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1280, height: 800 } });
+  if (opts.init) await ctx.addInitScript(opts.init);
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errs.push(`${name}: ${e.message}`));
+  pg.on('requestfailed', r => { if (!/favicon/.test(r.url())) console.log('REQFAIL', name, r.url().slice(0, 90), r.failure() && r.failure().errorText); });
+  pg.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_INTERNET_DISCONNECTED|fonts/.test(m.text())) errs.push(`${name} console: ${m.text()}`); });
+  await pg.goto(opts.url || base + '/');
+  if (!opts.noWait) await pg.waitForFunction(() => window.__d && __d.NET.on, null, { timeout: 15000 });
+  return { ctx, pg };
+}
+const ev = (pg, f, a) => pg.evaluate(f, a);
+async function dock(pg, k) { if (await pg.isVisible('#sheet')) await pg.click('#sheetClose'); await pg.click(`[data-dock=${k}]`); }
+const lastToast = pg => ev(pg, () => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join(' | '));
+
+// ---------- two players ----------
+const A = await player('A'), B = await player('B');
+for (const [P, mayor, town] of [[A, '小A', '苹果镇'], [B, '<img src=x>', '香蕉村']]) {
+  await P.pg.click('[data-act=closeModal]');
+  await dock(P.pg,'friends');
+  ok(await P.pg.isVisible('#nmMayor'), 'name form shown first');
+  await P.pg.fill('#nmMayor', mayor); await P.pg.fill('#nmTown', town);
+  await P.pg.click('[data-act=saveName]');
+  await P.pg.waitForFunction(m => __d.NET.me.mayor === m, mayor);
+}
+const npcRows = await ev(A.pg, () => [...document.querySelectorAll('#sheetBody .row')].filter(r => r.textContent.includes('人机')).length);
+ok(npcRows === 6, 'six NPC friends tagged 人机: ' + npcRows);
+const aId = await ev(A.pg, () => __d.NET.me.id), aCode = await ev(A.pg, () => __d.NET.me.code);
+const bId = await ev(B.pg, () => __d.NET.me.id);
+ok(/^[A-Z2-9]{6}$/.test(aCode), 'friend code shown ' + aCode);
+ok((await A.pg.textContent('#sheetBody')).includes(aCode), 'code visible in sheet');
+
+// A builds something helpable and syncs it to the cloud
+await ev(A.pg, () => { const S = __d.S; for (const [t, x, y] of [['cabin', 25, 31], ['cabin', 27, 31], ['breakfast', 31, 31], ['farm', 25, 25], ['farm', 28, 25], ['brick', 33, 31]]) S.objs.push({ id: S.nid++, t, x, y, b: __d.TYPES[t].steps || 0, r: Date.now() }); S.level = 4; S.q = 6; S.ts = Date.now(); __d.bootWorld(); });
+await ev(A.pg, () => __d.NET.push(true));
+
+// B adds A by code through the UI
+await B.pg.fill('#fcode', aCode.toLowerCase());
+await B.pg.click('[data-act=addFriend]');
+await B.pg.waitForFunction(id => __d.NET.friends.some(f => f.id === id), aId);
+ok((await lastToast(B.pg)).includes('小A成了你的邻居'), 'add-friend toast');
+ok(await B.pg.isVisible(`[data-visit="u:${aId}"]`), 'friend row with visit button');
+
+// A sees B (escaped name, no XSS)
+await dock(A.pg,'friends'); await dock(A.pg,'friends');
+await A.pg.waitForFunction(id => __d.NET.friends.some(f => f.id === id), bId);
+await A.pg.waitForTimeout(300);
+ok(await ev(A.pg, () => !document.querySelector('#sheetBody img') && !window.__xss), 'hostile name rendered as text');
+ok((await A.pg.textContent('#sheetBody')).includes('<img src=x'), 'hostile name visible literally');
+await A.pg.screenshot({ path: SHOT + '/e2e_friends.png' });
+
+// B visits A and helps 5 times (server-limited), then a 6th is refused
+await B.pg.click(`[data-visit="u:${aId}"]`);
+await B.pg.waitForFunction(() => __d.VW && __d.VW.nb && __d.VW.nb.real);
+ok((await B.pg.textContent('#visit')).includes('小A的苹果镇'), 'visit bar names friend town');
+const coins0 = await ev(B.pg, () => __d.S.coins);
+const targets = await ev(B.pg, () => __d.nbHelp(__d.VW.nb.id).targets);
+ok(targets.length === 5, 'five help targets: ' + targets.length);
+await B.pg.screenshot({ path: SHOT + '/e2e_visit.png' });
+for (const id of targets) { await ev(B.pg, id => __d.helpNeighbor(__d.VW.objs.find(o => o.id === id)), id); await B.pg.waitForFunction(() => !__d.NET.busy); }
+ok(await ev(B.pg, () => __d.nbHelp(__d.VW.nb.id).left) === 0, 'help count reaches 0');
+ok(await ev(B.pg, c => __d.S.coins > c, coins0), 'helper got coins');
+ok((await B.pg.textContent('#visit')).includes('今天的忙都帮完了'), 'visit bar shows done');
+// server enforces the cap even if the client forgets
+await ev(B.pg, () => { const h = __d.nbHelp(__d.VW.nb.id); h.left = 5; h.done = []; });
+await ev(B.pg, id => __d.helpNeighbor(__d.VW.objs.find(o => o.id === id)), targets[0]); await B.pg.waitForFunction(() => !__d.NET.busy);
+ok((await lastToast(B.pg)).includes('今天已经帮小A够多忙了'), 'server refuses 6th help');
+
+// B sends a gift from the visit bar (helping levelled B up → close that modal first)
+ok(await B.pg.isVisible('#modal') && (await B.pg.textContent('#modal')).includes('升级'), 'helping levelled up B');
+await B.pg.click('#modal [data-act=closeModal]');
+await B.pg.click('#visit [data-sendgift]');
+await B.pg.click('[data-gk=coins]');
+await B.pg.waitForFunction(id => __d.NET.friends.find(f => f.id === id).gifted, aId);
+ok(await B.pg.isDisabled('#visit [data-sendgift]'), 'gift button disabled after sending');
+
+// A receives: help coins + gift, shown in the gift box
+const g0 = await ev(A.pg, () => __d.S.gifts.length);
+await ev(A.pg, () => __d.NET.pull());
+const got = await ev(A.pg, () => __d.S.gifts.filter(g => g.from && g.from.startsWith('u:')));
+ok(got.length === 2 && got.some(g => g.note === '帮你忙了 5 次') && got.some(g => g.k === 'coins' && !g.note), 'inbox → gifts: ' + JSON.stringify(got));
+await dock(A.pg,'gifts');
+const giftText = await A.pg.textContent('#sheetBody');
+ok(giftText.includes('帮你忙了 5 次') && giftText.includes('<img src=x'), 'gift box shows sender + help note');
+ok(await ev(A.pg, () => !document.querySelector('#sheetBody img') && !window.__xss), 'no XSS in gift box');
+const coinsA = await ev(A.pg, () => __d.S.coins);
+await A.pg.click('[data-act=takeAll]');
+ok(await ev(A.pg, c => __d.S.coins > c, coinsA), 'taking gifts pays out');
+await A.pg.screenshot({ path: SHOT + '/e2e_gifts.png' });
+
+// settings: online section + email binding call
+await dock(A.pg,'settings');
+const st = await A.pg.textContent('#sheetBody');
+ok(st.includes('联机') && st.includes(aCode) && st.includes('绑定邮箱'), 'settings online section');
+await A.pg.fill('#emBind', 'a@example.com'); await A.pg.click('[data-act=bindEmail]');
+ok((await ev(A.pg, () => window.__lastAuth))[0] === 'updateUser', 'bind email calls updateUser');
+
+// cloud restore on a fresh device logged in as A
+await ev(A.pg, () => { __d.S.coins = 77777; __d.S.ts = Date.now(); return __d.NET.push(); });
+const C = await player('C', { init: `localStorage.setItem('mock.uid','${aId}')` });
+ok(await ev(C.pg, () => __d.S.coins === 77777 && __d.S.level === 4 && __d.S.uid), 'fresh device adopts cloud town');
+// device with its own progress → asks
+const D = await player('D', { init: `localStorage.setItem('mock.uid','${aId}'); if(!sessionStorage.x){ sessionStorage.x=1; localStorage.setItem('sunnytown.save.v1', JSON.stringify({objs:[],owned:Array(36).fill(true),level:7,q:9,coins:5,ts:1})); }` });
+await D.pg.waitForTimeout(400);
+ok(await D.pg.isVisible('[data-act=useCloud]') && await D.pg.isVisible('[data-act=useLocal]'), 'asks cloud vs local');
+await D.pg.click('[data-act=useCloud]');
+await D.pg.waitForFunction(() => __d.S.coins === 77777);
+ok(true, 'choose cloud');
+
+// discover + unfriend
+const E = await player('E');
+await E.pg.click('[data-act=closeModal]');
+await ev(E.pg, () => __d.NET.setName('小E', '橙子港'));
+await B.pg.click('[data-act=goHome]');
+await dock(B.pg,'friends'); await B.pg.waitForTimeout(500);
+const bSheet = await B.pg.textContent('#sheetBody');
+ok(bSheet.includes('最近上线的镇长') && bSheet.includes('小E'), 'discover lists new player');
+await B.pg.click(`[data-unfriend="${aId}"]`); await B.pg.click(`[data-unfriend="${aId}"]`);
+await B.pg.waitForFunction(() => __d.NET.friends.length === 0);
+ok(true, 'unfriend via two taps');
+await B.pg.screenshot({ path: SHOT + '/e2e_discover.png' });
+
+// mobile layout of the friends sheet
+const M = await player('M', { viewport: { width: 390, height: 844 } });
+await M.pg.click('[data-act=closeModal]');
+await dock(M.pg,'friends'); await M.pg.waitForTimeout(300);
+ok(await ev(M.pg, () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#sheetBody .row')].every(r => r.scrollWidth <= r.clientWidth + 1)), 'mobile: no horizontal overflow');
+await M.pg.screenshot({ path: SHOT + '/e2e_mobile.png' });
+
+// ---------- shipped build: no config, service worker, offline ----------
+const R = await player('R', { url: base + '/real/', noWait: true });
+await R.pg.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller || false, null, { timeout: 15000 }).catch(() => {});
+if (!(await ev(R.pg, () => !!navigator.serviceWorker.controller))) { await R.pg.reload(); await R.pg.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 }); }
+ok(await ev(R.pg, () => !!navigator.serviceWorker.controller), 'service worker controls page');
+const cached = await ev(R.pg, async () => (await (await caches.open('sunnytown-v2')).keys()).map(r => new URL(r.url).pathname));
+ok(['/real/index.html', '/real/content.js', '/real/vendor/supabase.js', '/real/manifest.webmanifest'].every(p => cached.includes(p)), 'shell cached: ' + cached.join(','));
+await R.pg.click('[data-act=closeModal]');
+await dock(R.pg,'friends');
+ok(await ev(R.pg, () => document.querySelectorAll('#sheetBody .row').length === 6 && !document.querySelector('#fcode')), 'no config: only NPC friends, no code box');
+await dock(R.pg,'settings');
+ok((await R.pg.textContent('#sheetBody')).includes('没有开启联机'), 'no config: settings explains');
+ok(await ev(R.pg, () => !document.querySelector('script[src="vendor/supabase.js"]')), 'no config: supabase not loaded');
+await R.ctx.setOffline(true);
+await R.pg.reload();
+await R.pg.waitForSelector('#dock', { timeout: 10000 });
+ok(await ev(R.pg, () => document.title === '晴天小镇' && !!document.querySelector('#view') && document.querySelector('#coins').textContent !== ''), 'offline reload works');
+const cdp = await R.ctx.newCDPSession(R.pg);
+await R.ctx.setOffline(false);
+const man = await cdp.send('Page.getAppManifest');
+ok(man.errors.length === 0 && man.url.endsWith('manifest.webmanifest'), 'manifest parses: ' + JSON.stringify(man.errors));
+const inst = await cdp.send('Page.getInstallabilityErrors').catch(e => ({ installabilityErrors: [{ errorId: 'cdp:' + e.message }] }));
+ok(inst.installabilityErrors.length === 0, 'installable: ' + JSON.stringify(inst.installabilityErrors));
+
+ok(errs.length === 0, 'page errors: ' + errs.join(' || '));
+console.log(`PASS ${pass} FAIL ${fail}`);
+await browser.close(); process.exit(fail ? 1 : 0);

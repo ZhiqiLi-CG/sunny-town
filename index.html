@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>晴天小镇</title>
 <script src="config.js"></script>
+<script src="content.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;600;800&family=ZCOOL+KuaiLe&display=swap">
@@ -268,80 +269,8 @@ function hash2(x,y){let h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|
 function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
-/* ================= content ================= */
-const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'设施',decor:'装饰',landmark:'地标',inv:'仓库',road:'道路',special:'市政',wild:'荒地'};
-const TYPES = {
-  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:44,fx:[25,18],need:{lv:6,coins:3000},xp:60},
-  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[42,25],need:{lv:8,coins:6000},xp:80},
-  oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[46,39],need:{lv:15,coins:20000},xp:150},
-  bridge:{name:'跨江大桥',cat:'fixed',w:3,h:1,draw:'bridge',hz:22,fx:[0,0],need:{lv:12,coins:30000},xp:200},
-  hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
-  road:{name:'道路',cat:'road',w:1,h:1,cost:10,lv:1,flat:true},
-  wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
-  rock:{name:'石头',cat:'wild',w:1,h:1,draw:'rock',hz:14,clear:{coins:12,xp:2}},
-  // 住宅
-  cabin:{name:'木板屋',cat:'house',w:2,h:2,cost:100,lv:1,steps:2,pop:6,rent:25,time:300,xp:6,art:{wall:'#E8C28C',roof:'#C2553A',H:18,roofType:'gable',roofH:15,wood:true}},
-  brick:{name:'砖瓦房',cat:'house',w:2,h:2,cost:350,lv:2,steps:3,pop:12,rent:70,time:900,xp:12,art:{wall:'#D98B68',roof:'#6B4E3D',H:22,roofType:'pyramid',roofH:16,chimney:true}},
-  row:{name:'联排小楼',cat:'house',w:2,h:2,cost:600,lv:3,steps:3,pop:16,rent:100,time:1200,xp:16,art:{wall:'#EAD7B8',roof:'#8E3B2F',H:26,floors:2,roofType:'gable',roofH:14}},
-  cottage:{name:'小洋楼',cat:'house',w:2,h:2,cost:1000,lv:4,steps:4,pop:22,rent:200,time:1800,xp:25,art:{wall:'#F4EEDF',roof:'#3F7FA8',H:36,floors:2,roofType:'gable',roofH:15}},
-  apartment:{name:'公寓楼',cat:'house',w:2,h:2,cost:2800,lv:6,steps:5,pop:40,rent:470,time:3600,xp:45,art:{wall:'#E8D3B2',roof:'#8C7B6A',H:58,floors:4,roofType:'flat'}},
-  villa:{name:'花园别墅',cat:'house',w:3,h:3,cost:7000,lv:8,steps:6,pop:60,rent:1350,time:7200,xp:80,art:{wall:'#FFFDF8',roof:'#2F6B5A',H:36,floors:2,roofType:'pyramid',roofH:22,garden:true,m:0.55}},
-  tower:{name:'高层住宅',cat:'house',w:3,h:3,cost:16000,lv:11,steps:7,pop:130,rent:3600,time:14400,xp:150,art:{wall:'#CBD7E0',roof:'#56636E',H:112,floors:8,roofType:'flat',m:0.42,glass:true}},
-  seaview:{name:'海景公寓',cat:'house',w:3,h:3,cost:26000,lv:14,steps:8,pop:200,rent:5400,time:21600,xp:220,art:{wall:'#E3F0F6',roof:'#3F7FA8',H:96,floors:7,roofType:'flat',m:0.4,glass:true,balcony:true}},
-  // 商业
-  breakfast:{name:'早餐铺',cat:'shop',w:2,h:2,cost:200,lv:1,steps:2,goods:10,income:55,time:600,xp:8,art:{wall:'#FCE8C4',roof:'#E0703E',H:20,roofType:'gable',roofH:12,awning:'#E0703E'}},
-  grocery:{name:'杂货店',cat:'shop',w:2,h:2,cost:600,lv:2,steps:3,goods:25,income:155,time:1800,xp:14,art:{wall:'#DCEBCF',roof:'#7FA36A',H:22,roofType:'flat',awning:'#4C9E44',sign:'#2F6B3A'}},
-  tea:{name:'奶茶店',cat:'shop',w:2,h:2,cost:1000,lv:3,steps:3,goods:30,income:200,time:2700,xp:18,art:{wall:'#FFF0DE',roof:'#E58FA8',H:20,roofType:'flat',awning:'#E58FA8',sign:'#C9577A'}},
-  bakery:{name:'面包房',cat:'shop',w:2,h:2,cost:1500,lv:3,steps:3,goods:40,income:290,time:3600,xp:24,art:{wall:'#F6D6AE',roof:'#9C5B3B',H:22,roofType:'pyramid',roofH:14,awning:'#C9473A',chimney:true}},
-  florist:{name:'花店',cat:'shop',w:2,h:2,cost:3000,lv:5,steps:4,goods:60,income:505,time:7200,xp:36,art:{wall:'#FBE2E9',roof:'#C9839C',H:24,roofType:'flat',awning:'#E06C9F',sign:'#A94A72',pots:true}},
-  bookstore:{name:'书店',cat:'shop',w:2,h:2,cost:4000,lv:6,steps:4,goods:70,income:640,time:9000,xp:40,art:{wall:'#E6DCC8',roof:'#4F6E58',H:24,roofType:'gable',roofH:12,awning:'#4F6E58',chimney:true}},
-  inn:{name:'小旅馆',cat:'shop',w:3,h:3,cost:6000,lv:7,steps:5,goods:100,income:990,time:14400,xp:60,art:{wall:'#EFDFC2',roof:'#4D6E9C',H:48,floors:3,roofType:'gable',roofH:18,awning:'#4D6E9C',m:0.35}},
-  cafe:{name:'咖啡馆',cat:'shop',w:2,h:2,cost:9000,lv:9,steps:5,goods:120,income:1300,time:16200,xp:70,art:{wall:'#C8A07A',roof:'#4A3426',H:22,roofType:'flat',awning:'#3B2B22',sign:'#3B2B22',pots:true}},
-  cinema:{name:'电影院',cat:'shop',w:3,h:3,cost:14000,lv:10,steps:6,goods:160,income:2070,time:21600,xp:110,art:{wall:'#3F4B6C',roof:'#2D3550',H:42,roofType:'flat',awning:'#E8B52F',sign:'#E8B52F',m:0.3,marquee:true}},
-  mall:{name:'百货大楼',cat:'shop',w:3,h:3,cost:32000,lv:13,steps:7,goods:300,income:4320,time:28800,xp:200,art:{wall:'#E4E9EE',roof:'#9AA6B0',H:64,floors:4,roofType:'flat',awning:'#D65A35',sign:'#D65A35',m:0.25,glass:true}},
-  arcade:{name:'游乐中心',cat:'shop',w:3,h:3,cost:40000,lv:15,steps:8,goods:400,income:6400,time:36000,xp:260,art:{wall:'#6C55C9',roof:'#3F2F8A',H:40,roofType:'flat',awning:'#F4B21F',sign:'#F4B21F',m:0.3,marquee:true}},
-  // 农业
-  farm:{name:'农田',cat:'farm',w:2,h:2,cost:50,lv:1,draw:'farm',hz:16,xp:2},
-  // 公共
-  park:{name:'街心公园',cat:'public',w:2,h:2,cost:300,lv:1,steps:2,cap:40,xp:10,draw:'park',hz:30},
-  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,svc:'health',R:4,beds:3,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true}},
-  police:{name:'派出所',cat:'public',w:2,h:2,cost:1500,lv:4,steps:3,cap:60,xp:25,svc:'safety',R:5,art:{wall:'#EEF2F6',roof:'#2F4F7F',H:26,roofType:'flat',door:'#2F4F7F',siren:true}},
-  school:{name:'小学',cat:'public',w:3,h:3,cost:2500,lv:4,steps:4,cap:150,xp:40,svc:'edu',R:5,art:{wall:'#F2C879',roof:'#B4483A',H:32,floors:2,roofType:'gable',roofH:16,flag:true,m:0.3}},
-  fire:{name:'消防站',cat:'public',w:2,h:2,cost:3500,lv:6,steps:4,cap:160,xp:50,svc:'fire',R:6,art:{wall:'#D64A3A',roof:'#9E2F25',H:28,roofType:'flat',garage:true}},
-  library:{name:'图书馆',cat:'public',w:2,h:2,cost:6000,lv:8,steps:5,cap:220,xp:70,svc:'edu',R:6,art:{wall:'#ECE4D2',roof:'#5D6F80',H:30,roofType:'pyramid',roofH:14,columns:true}},
-  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,svc:'health',R:7,beds:8,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3}},
-  stadium:{name:'体育馆',cat:'public',w:3,h:3,cost:25000,lv:12,steps:7,cap:700,xp:180,draw:'stadium',hz:34},
-  // 地标：全镇加成，每样只能建一座
-  clocktower:{name:'钟楼',cat:'landmark',w:2,h:2,cost:20000,lv:10,steps:6,xp:100,town:5,unique:true,draw:'clocktower',hz:112},
-  ferris:{name:'摩天轮',cat:'landmark',w:3,h:3,cost:60000,lv:16,steps:8,xp:200,town:8,unique:true,draw:'ferris',hz:122},
-  // 装饰
-  tree:{name:'小树',cat:'decor',w:1,h:1,cost:20,lv:1,bonus:1,xp:1,draw:'tree',hz:34},
-  flowers:{name:'花坛',cat:'decor',w:1,h:1,cost:60,lv:1,bonus:2,xp:2,draw:'flowers',hz:12},
-  bench:{name:'长椅',cat:'decor',w:1,h:1,cost:80,lv:2,bonus:2,xp:2,draw:'bench',hz:14},
-  lamp:{name:'路灯',cat:'decor',w:1,h:1,cost:120,lv:3,bonus:2,xp:3,draw:'lamp',hz:36},
-  windmill:{name:'小风车',cat:'decor',w:1,h:1,cost:300,lv:4,bonus:3,xp:4,draw:'windmill',hz:44},
-  fountain:{name:'喷泉',cat:'decor',w:2,h:2,cost:900,lv:4,bonus:5,xp:10,draw:'fountain',hz:30},
-  sakura:{name:'樱花树',cat:'decor',w:1,h:1,cost:400,lv:5,bonus:3,xp:5,draw:'sakura',hz:36},
-  pond:{name:'荷花池',cat:'decor',w:2,h:2,cost:1200,lv:6,bonus:6,xp:10,draw:'pond',hz:8},
-  statue:{name:'铜像',cat:'decor',w:1,h:1,cost:1500,lv:7,bonus:4,xp:12,draw:'statue',hz:40},
-  gazebo:{name:'凉亭',cat:'decor',w:2,h:2,cost:2500,lv:9,bonus:7,xp:20,draw:'gazebo',hz:40},
-};
-const CROPS = {
-  lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
-  wheat:{name:'小麦',lv:1,cost:15,t:600,goods:20,xp:2,col:'#E7C55A'},
-  corn:{name:'玉米',lv:2,cost:30,t:1800,goods:45,xp:3,col:'#F2CF3E'},
-  strawberry:{name:'草莓',lv:4,cost:60,t:3600,goods:80,xp:5,col:'#E2434B'},
-  pumpkin:{name:'南瓜',lv:6,cost:120,t:14400,goods:220,xp:9,col:'#F08A2C'},
-  grape:{name:'葡萄',lv:8,cost:250,t:28800,goods:400,xp:15,col:'#7B4FB8'},
-};
-const NEIGHBORS = [
-  {id:'lin', name:'林小满', town:'青石镇', lv:6,  seed:1103, col:'#4C9E44'},
-  {id:'zhen',name:'阿珍',   town:'柚子湾', lv:11, seed:2207, col:'#E0703E'},
-  {id:'zhou',name:'老周',   town:'风车坡', lv:4,  seed:3301, col:'#3F7FA8'},
-  {id:'mi',  name:'米乐',   town:'云朵村', lv:14, seed:4409, col:'#7A5BD6'},
-  {id:'dou', name:'豆豆',   town:'栗子屯', lv:2,  seed:5507, col:'#C98E10'},
-  {id:'lu',  name:'白露',   town:'海风岬', lv:9,  seed:6619, col:'#D6547A'},
-];
+/* ================= content (content.js) ================= */
+const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP} = window.SUNNY_CONTENT;
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -412,7 +341,7 @@ function newState(){
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=24; x<36; x++) add('road', x, 30);
   add('hall', 29, 28);
-  for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], FIXED_INIT[k]());
+  for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], {open:false, ...FACILITIES[k].init()});
   const r = mulberry32(20110401), occ = new Set();
   for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
@@ -439,10 +368,8 @@ function migrate(d){
 }
 // saves from the 36x36 map: the old map becomes the coastal part of the new one
 function upgradeOwned(old){ const ow=Array(NB*NB).fill(false), ob=Math.round(Math.sqrt((old||[]).length))||6; for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx]) ow[(by+MAP_SHIFT/BLK)*NB+bx+MAP_SHIFT/BLK]=true; return ow; }
-const FIXED = ['station','harbor','oilrig','bridge'];
-const FIXED_INIT = {station:()=>({open:false,trains:[]}), harbor:()=>({open:false,ships:[]}), oilrig:()=>({open:false,lv:1,job:null}), bridge:()=>({open:false})};
 function fitTerrain(s){
-  for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, ...FIXED_INIT[k]()});
+  for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, open:false, ...FACILITIES[k].init()});
   const fx=new Set();
   for (const o of s.objs){ const T=TYPES[o.t]; if (T.cat==='fixed') for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) fx.add((o.y+dy)*N+o.x+dx); }
   s.objs=s.objs.filter(o=>{ const T=TYPES[o.t]; if (T.cat==='fixed') return true;
@@ -537,6 +464,7 @@ function cropStage(o, t){
   return p<0.15?0:p<0.5?1:p<1?2:3;
 }
 function countBuilt(pred){ let n=0; for (const o of S.objs) if (pred(TYPES[o.t],o) && isBuilt(o)) n++; return n; }
+const QG = {get S(){ return S; }, countBuilt, pop:()=>popStats().pop};   // what a quest's p(g) can look at
 
 /* ================= formatting ================= */
 function fmtNum(n){ n=Math.floor(n); if (Math.abs(n)<100000) return n.toLocaleString('zh-CN'); return (n/10000).toFixed(n<1e6?1:0).replace(/\.0$/,'')+'万'; }
@@ -546,41 +474,6 @@ const goodsIc = '<svg class="ic"><use href="#i-goods"/></svg>';
 const boltIc = '<svg class="ic"><use href="#i-bolt"/></svg>';
 
 /* ================= quests ================= */
-const QUESTS = [
-  {t:'修路', d:'点下方“道路”，在空地上再铺 3 格路。', g:3, p:()=>S.stats.roads, r:{coins:50,xp:10}},
-  {t:'第一户人家', d:'在“建造 · 住宅”里买一座房子（木板屋最便宜），放在路边，然后点击工地施工。', g:1, p:()=>countBuilt(T=>T.cat==='house'), r:{coins:100,xp:15}},
-  {t:'收房租', d:'房子上冒出金币时，点一下就能收租。', g:1, p:()=>S.stats.rent, r:{coins:60,xp:10}},
-  {t:'开垦农田', d:'在“建造 · 农业”里买一块农田。', g:1, p:()=>countBuilt(T=>T.cat==='farm'), r:{coins:40,xp:10}},
-  {t:'播种', d:'点击空农田，种下生菜或小麦。', g:1, p:()=>S.stats.plant, r:{coins:30,xp:8}},
-  {t:'丰收', d:'作物成熟后点击收获，得到货物。', g:1, p:()=>S.stats.harvest, r:{coins:40,xp:10,energy:3}},
-  {t:'开一家店', d:'建好一家商店（早餐铺最便宜）。商店也要挨着道路。', g:1, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:120,xp:15}},
-  {t:'进货', d:'点击冒出货箱的商店，用货物进货。', g:1, p:()=>S.stats.stock, r:{coins:40,xp:8}},
-  {t:'开张大吉', d:'商店把货卖完后，点击收钱。', g:1, p:()=>S.stats.shop, r:{coins:80,xp:12}},
-  {t:'绿化', d:'放 2 个装饰，比如小树。装饰会让附近 2 格内的住宅和商店多赚钱。', g:2, p:()=>countBuilt(T=>T.cat==='decor'), r:{coins:40,xp:8}},
-  {t:'串门', d:'点“好友”去拜访一位好友（人机也行），帮他们 1 次忙。', g:1, p:()=>S.stats.help, r:{coins:60,xp:10,energy:5}},
-  {t:'公共设施', d:'建一座公共设施（街心公园最便宜）。公共设施会提高人口上限。', g:1, p:()=>countBuilt(T=>T.cat==='public'), r:{coins:100,xp:15}},
-  {t:'小镇初具规模', d:'让人口达到 60。', g:60, p:()=>popStats().pop, r:{coins:200,xp:25}},
-  {t:'开荒', d:'清理 3 处野树或石头（每次 1 体力）。', g:3, p:()=>S.stats.clear, r:{coins:60,xp:12}},
-  {t:'步步高升', d:'升到 4 级。', g:4, p:()=>S.level, r:{coins:300,xp:0,energy:5}},
-  {t:'拓荒', d:'点“扩地”，买下一块相邻的土地。', g:1, p:()=>S.stats.expand, r:{coins:300,xp:30}},
-  {t:'守护小镇', d:'建一座派出所。它覆盖的建筑不会来小偷，收入也更高。', g:1, p:()=>countBuilt(T=>T.svc==='safety'), r:{coins:300,xp:30}},
-  {t:'商业街', d:'拥有 3 家已建好的商店。', g:3, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:300,xp:30}},
-  {t:'救死扶伤', d:'建好诊所后，居民生病时房子上会冒出红十字，点一下送去救治。', g:1, p:()=>S.stats.heal, r:{coins:300,xp:30}},
-  {t:'二星小镇', d:'人口达到 120。', g:120, p:()=>popStats().pop, r:{coins:500,xp:40}},
-  {t:'中坚力量', d:'升到 7 级。', g:7, p:()=>S.level, r:{coins:800,xp:0,energy:8}},
-  {t:'火车进站', d:'买下小镇西边铁路旁的那块地，修复老火车站，完成一趟买货或卖货。', g:1, p:()=>S.stats.train, r:{coins:1000,xp:60}},
-  {t:'三星小镇', d:'人口达到 350。', g:350, p:()=>popStats().pop, r:{coins:1500,xp:80}},
-  {t:'繁华街区', d:'拥有 6 家已建好的商店。', g:6, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:2000,xp:100}},
-  {t:'镇长之路', d:'升到 10 级。', g:10, p:()=>S.level, r:{coins:3000,xp:0,energy:10}},
-  {t:'四星小镇', d:'人口达到 800。', g:800, p:()=>popStats().pop, r:{coins:6000,xp:200}},
-  {t:'五星小镇', d:'人口达到 1600。', g:1600, p:()=>popStats().pop, r:{coins:15000,xp:400}},
-  {t:'扬帆起航', d:'把小镇扩到南边海湾，修复旧码头，派船出海运一次货。', g:1, p:()=>S.stats.ship, r:{coins:5000,xp:300}},
-  {t:'跨江大桥', d:'把小镇扩到江边，修复跨江大桥，打开江对岸的新区。', g:1, p:()=>S.stats.built.bridge||0, r:{coins:15000,xp:400}},
-  {t:'海上油井', d:'修复近海的油井，完成一次采油。', g:1, p:()=>S.stats.oil, r:{coins:20000,xp:500}},
-  {t:'城市地标', d:'建一座钟楼，全镇收入 +5%。', g:1, p:()=>countBuilt(T=>T.cat==='landmark'), r:{coins:8000,xp:300}},
-  {t:'海景生活', d:'建一座海景公寓。', g:1, p:()=>S.stats.built.seaview||0, r:{coins:10000,xp:400}},
-  {t:'欢乐小镇', d:'建一座摩天轮。', g:1, p:()=>S.stats.built.ferris||0, r:{coins:20000,xp:500}},
-];
 
 /* ================= canvas & camera ================= */
 const cv = $('view'); const mainCtx = cv.getContext('2d'); let ctx = mainCtx;
@@ -634,32 +527,34 @@ function topZ(T){
   if (!T.art) return 4;
   const A=T.art; return A.H + (A.roofType==='flat'?4:(A.roofH||12)) + (A.tower?34:0) + (A.flag?14:0);
 }
+// Special drawings, keyed by TYPES[k].draw. Buildings without `draw` are drawn from their `art` parameters by drawBuilding.
+const DRAW = {
+  farm: (o,t)=>drawFarm(o,t),
+  park: (o,t)=>drawPark(o.x,o.y),
+  stadium: (o,t)=>drawStadium(o.x,o.y,t),
+  tree: (o,t)=>drawTree(o.x+0.5,o.y+0.5,1,'#4E9A3E','#6DB858'),
+  sakura: (o,t)=>drawTree(o.x+0.5,o.y+0.5,1.05,'#E992B4','#F7C6D8'),
+  wild: (o,t)=>drawWild(o),
+  rock: (o,t)=>drawRock(o),
+  flowers: (o,t)=>drawFlowers(o.x,o.y),
+  bench: (o,t)=>drawBench(o.x,o.y),
+  lamp: (o,t)=>drawLamp(o.x,o.y,t),
+  fountain: (o,t)=>drawFountain(o.x,o.y,t),
+  statue: (o,t)=>drawStatue(o.x,o.y),
+  gazebo: (o,t)=>drawGazebo(o.x,o.y),
+  station: (o,t)=>drawStation(o,t),
+  harbor: (o,t)=>drawHarbor(o,t),
+  oilrig: (o,t)=>drawOilrig(o,t),
+  bridge: (o,t)=>drawBridge(o,t),
+  clocktower: (o,t)=>drawClocktower(o.x,o.y,t),
+  ferris: (o,t)=>drawFerris(o.x,o.y,t),
+  windmill: (o,t)=>drawWindmill(o.x,o.y,t),
+  pond: (o,t)=>drawPond(o.x,o.y,t),
+};
 function drawObj(o, t){
   const T=TYPES[o.t];
   if (T.steps && (o.b||0) < T.steps) return drawConstruction(o,T);
-  switch (T.draw){
-    case 'farm': return drawFarm(o,t);
-    case 'park': return drawPark(o.x,o.y);
-    case 'stadium': return drawStadium(o.x,o.y,t);
-    case 'tree': return drawTree(o.x+0.5,o.y+0.5,1,'#4E9A3E','#6DB858');
-    case 'sakura': return drawTree(o.x+0.5,o.y+0.5,1.05,'#E992B4','#F7C6D8');
-    case 'wild': return drawWild(o);
-    case 'rock': return drawRock(o);
-    case 'flowers': return drawFlowers(o.x,o.y);
-    case 'bench': return drawBench(o.x,o.y);
-    case 'lamp': return drawLamp(o.x,o.y,t);
-    case 'fountain': return drawFountain(o.x,o.y,t);
-    case 'statue': return drawStatue(o.x,o.y);
-    case 'gazebo': return drawGazebo(o.x,o.y);
-    case 'station': return drawStation(o,t);
-    case 'harbor': return drawHarbor(o,t);
-    case 'oilrig': return drawOilrig(o,t);
-    case 'bridge': return drawBridge(o,t);
-    case 'clocktower': return drawClocktower(o.x,o.y,t);
-    case 'ferris': return drawFerris(o.x,o.y,t);
-    case 'windmill': return drawWindmill(o.x,o.y,t);
-    case 'pond': return drawPond(o.x,o.y,t);
-  }
+  const f=DRAW[T.draw]; if (f) return f(o,t);
   if (T.art) drawBuilding(T, o.x, o.y, t);
 }
 function drawBuilding(T, x, y, t){
@@ -1118,13 +1013,7 @@ function bubbleKind(w,o,t,h){
   if (!w.home){ return (h.left>0 && h.targets.includes(o.id) && !h.done.includes(o.id)) ? 'heart' : null; }
   if (EV.thief && EV.thief.id===o.id) return 'thief';
   if (EV.patient && EV.patient.id===o.id) return 'patient';
-  if (T.cat==='fixed'){
-    if (!o.open) return fixedReady(o) ? 'sale' : null;
-    if (o.t==='station'){ const tr=(o.trains||[]).find(tr=>tr&&t>=tr.at); return tr ? (TRADES[tr.k].sell?'coin':'goods') : null; }
-    if (o.t==='harbor'){ let k=null; for (const sh of o.ships||[]){ const st=shipState(sh,t); if (st==='back') return 'goods'; if (st==='lost') k='wither'; } return k; }
-    if (o.t==='oilrig') return o.job && t>=o.job.at ? 'goods' : null;
-    return null;
-  }
+  if (T.cat==='fixed'){ if (!o.open) return fixedReady(o) ? 'sale' : null; const F=FACILITIES[o.t]; return F.bubble ? F.bubble(o,t) : null; }
   if (T.steps && (o.b||0)<T.steps) return 'hammer';
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
   if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
@@ -1407,31 +1296,107 @@ function buyBlock(bx,by){
   S.coins-=c.coins; S.owned[by*NB+bx]=true; S.exp++; S.stats.expand++; addXP(20+S.exp*10);
   toast('小镇的土地变大了'); closeCard(); touch(); renderModebar();
 }
-// Station: repaired once; one train comes with it, more can be bought. Each train runs one trade at a time.
-// Harbour: repaired once; one ship comes with it, more can be bought. Unload within 2x the trip or the cargo is lost.
-// Oil rig: repaired once; takes one drilling order at a time and can be upgraded for bigger yields.
-const TRAIN_BUY = [{lv:6,coins:0},{lv:9,coins:5000},{lv:12,coins:12000}];
-const SHIP_BUY = [{lv:8,coins:0},{lv:11,coins:8000},{lv:14,coins:18000}];
-const ROUTES = {near:{name:'邻岛',t:1800,cost:150,goods:90}, mid:{name:'港湾城',t:7200,cost:500,goods:360}, far:{name:'大陆',t:28800,cost:1600,goods:1300}};
-const TRADES = {s1:{sell:100,coins:220,t:900}, s2:{sell:400,coins:950,t:1800}, b1:{buy:80,cost:260,t:900}, b2:{buy:300,cost:900,t:1800}, b3:{buy:1000,cost:2800,t:3600}};
-const OIL_JOBS = {j4:{t:14400,goods:500}, j8:{t:28800,goods:900}, j16:{t:57600,goods:1600}};
-const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coins:80000}];   // cost to reach level 2..4
-const oilMul = o => [0,1,1.5,2,2.5][o.lv||1];
+/* ================= fixed facilities ================= */
+// Facilities sit at fixed places on the map. Their TYPES entry (cat:'fixed', in content.js) gives name, size,
+// position and repair cost; their behaviour is registered here, and the rest of the game only talks to this table.
+//   desc          one line for the info card
+//   init()        state stored on a new, not yet repaired facility
+//   land(o)       does the town own the land it is repaired from (default: the tile under its corner)
+//   landText      how the info card names that land (default: 买下这块地)
+//   repaired(o)   runs once when it is repaired; returns the second half of the toast
+//   tap(o,t)      tap on a repaired facility; return true if it did something (e.g. collected a delivery)
+//   bubble(o,t)   bubble over a repaired facility, or null
+//   card(o,t)     extra info-card lines for a repaired facility
+//   sheet(o,t)    {title, html} of its panel; a facility without one shows its info card instead
+//   act           panel buttons: <button data-fx="name" data-v="value"> calls act.name(o, value)
 const MOVE_MS = 25000;   // trains and ships take this long to pull out of / into view
-const FIXED_DESC = {station:'西边铁路旁停用多年的老车站。修好后用火车买货、卖货。', harbor:'南边海湾里的旧码头。修好后派货船出海，运回大批货物。', oilrig:'近海的废弃油井。修好后接采油订单，原油可以当货物用。', bridge:'横跨大江的老桥，年久失修。修好后才能买下江对岸的土地。'};
-// a facility is repaired from land the town owns; the bridge from its western bank
-const fixedLand = o => o.t==='bridge' ? HW.owned(o.x-1,o.y) : HW.owned(o.x,o.y);
+const oilMul = o => [0,1,1.5,2,2.5][o.lv||1];
+const sheetRow = (ava,col,t1,t2,btn) => `<div class="row"><span class="ava" style="background:${col}">${ava}</span><div class="grow"><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${btn||''}</div>`;
+const fxBtn = (cls,fx,v,on,label) => `<button class="btn${cls?' '+cls:''}" data-fx="${fx}"${v!=null?` data-v="${v}"`:''} ${on?'':'disabled'}>${label}</button>`;
+const FACILITIES = {
+  station: {
+    desc: '西边铁路旁停用多年的老车站。修好后用火车买货、卖货。',
+    init: () => ({trains:[]}),
+    repaired: o => { o.trains=[null]; return '站台上停着一列火车，可以买货卖货了'; },
+    tap: (o,t) => { const i=o.trains.findIndex(tr=>tr&&t>=tr.at); if (i<0) return false; finishTrade(o,i); return true; },
+    bubble: (o,t) => { const tr=(o.trains||[]).find(tr=>tr&&t>=tr.at); return tr ? (TRADES[tr.k].sell?'coin':'goods') : null; },
+    card: o => [`火车 ${o.trains.length} 列，在站 ${o.trains.filter(tr=>!tr).length} 列`],
+    sheet: (o,t) => {
+      const rows=o.trains.map((tr,i)=>sheetRow(i+1,'#D65A35',`${i+1} 号火车`, !tr?'在站台待命':t<tr.at?`在路上，${fmtTime((tr.at-t)/1000)} 后回站`:'到站了',
+        tr&&t>=tr.at?fxBtn('sun','train',i,true,TRADES[tr.k].sell?coinIc+'收钱':goodsIc+'卸货'):'')).join('');
+      const B=TRAIN_BUY[o.trains.length], idle=o.trains.includes(null);
+      const buy=B?sheetRow('+','#8C97A1','再买一列火车',`${B.lv} 级 · 多一列车就能同时多跑一趟`,fxBtn('','buy',null,S.level>=B.lv&&S.coins>=B.coins,coinIc+fmtNum(B.coins))):'';
+      const trades=Object.entries(TRADES).map(([k,R])=> R.sell
+        ? sheetRow('卖','#C98E10',`卖出 ${R.sell} 货物`,`${fmtTime(R.t)} 后带回 ${fmtNum(R.coins)} 金币`,fxBtn('sun','trade',k,idle&&S.goods>=R.sell,goodsIc+R.sell))
+        : sheetRow('买','#8B5A2F',`买进 ${R.buy} 货物`,`${fmtTime(R.t)} 后运到`,fxBtn('','trade',k,idle&&S.coins>=R.cost,coinIc+fmtNum(R.cost)))).join('');
+      return {title:'火车站', html:`<p class="note">现有 ${fmtNum(S.goods)} 货物、${fmtNum(S.coins)} 金币。卖货换金币，缺货时买货；每列火车一次跑一趟。</p><div class="list">${rows}${buy}</div><h3>派车</h3>${idle?'':'<p class="note">火车都在路上，回站后再派。</p>'}<div class="list">${trades}</div>`};
+    },
+    act: {trade:(o,v)=>startTrade(o,v), train:(o,v)=>finishTrade(o,+v), buy:o=>buyTrain(o)},
+  },
+  harbor: {
+    desc: '南边海湾里的旧码头。修好后派货船出海，运回大批货物。',
+    init: () => ({ships:[]}),
+    repaired: o => { o.ships=[null]; return '码头里有一艘货船，可以出海运货了'; },
+    tap: (o,t) => { const i=o.ships.findIndex(sh=>sh&&shipState(sh,t)!=='sail'); if (i<0) return false; unloadShip(o,i); return true; },
+    bubble: (o,t) => { let k=null; for (const sh of o.ships||[]){ const st=shipState(sh,t); if (st==='back') return 'goods'; if (st==='lost') k='wither'; } return k; },
+    card: o => [`货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`],
+    sheet: (o,t) => {
+      const rows=o.ships.map((sh,i)=>{ const st=shipState(sh,t), R=sh&&ROUTES[sh.k];
+        return sheetRow(i+1,'#3F7FA8',`${i+1} 号货船`, st==='idle'?'在港待命':st==='sail'?`开往${R.name}，${fmtTime((sh.at-t)/1000)} 后回港`:st==='back'?`从${R.name}回来了，${fmtTime((sh.at+R.t*2000-t)/1000)} 内卸货`:'货物被海浪卷走了',
+          st==='back'?fxBtn('sun','unload',i,true,goodsIc+'卸货'):st==='lost'?fxBtn('','unload',i,true,'清理'):''); }).join('');
+      const B=SHIP_BUY[o.ships.length], idle=o.ships.includes(null);
+      const buy=B?sheetRow('+','#8C97A1','再买一艘货船',`${B.lv} 级 · 多一艘船就能同时多跑一条航线`,fxBtn('','buy',null,S.level>=B.lv&&S.coins>=B.coins,coinIc+fmtNum(B.coins))):'';
+      const routes=Object.entries(ROUTES).map(([k,R])=>sheetRow(R.name[0],'#2F6B8F',`开往${R.name}`,`${fmtTime(R.t)} 回港 · 运回 ${R.goods} 货物`,fxBtn('','ship',k,idle&&S.coins>=R.cost,coinIc+fmtNum(R.cost)))).join('');
+      return {title:'码头', html:`<p class="note">货船运回的货物可以给商店进货。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。现有 ${fmtNum(S.coins)} 金币。</p><div class="list">${rows}${buy}</div><h3>选航线</h3>${idle?'':'<p class="note">船都出海了，回港后再派。</p>'}<div class="list">${routes}</div>`};
+    },
+    act: {ship:(o,v)=>sendShip(o,v), unload:(o,v)=>unloadShip(o,+v), buy:o=>buyShip(o)},
+  },
+  oilrig: {
+    desc: '近海的废弃油井。修好后接采油订单，原油可以当货物用。',
+    init: () => ({lv:1, job:null}),
+    repaired: () => '可以接采油订单了',
+    tap: (o,t) => { if (!o.job || t<o.job.at) return false; collectOil(o); return true; },
+    bubble: (o,t) => o.job && t>=o.job.at ? 'goods' : null,
+    card: (o,t) => [`${o.lv} 级油井 · 出油 ×${oilMul(o)}${o.job?` · ${t<o.job.at?fmtTime((o.job.at-t)/1000)+' 后出油':'<b>可以收油了</b>'}`:''}`],
+    sheet: (o,t) => {
+      const U=OIL_UP[(o.lv||1)+1];
+      const up=U?sheetRow('↑','#8C97A1',`升到 ${o.lv+1} 级`,`${U.lv} 级可升 · 出油 ×${oilMul({lv:o.lv+1})}`,fxBtn('','up',null,S.level>=U.lv&&S.coins>=U.coins,coinIc+fmtNum(U.coins))):sheetRow('★','#C98E10','已经满级','出油 ×'+oilMul(o));
+      const st=o.job?(t<o.job.at?`正在采油，${fmtTime((o.job.at-t)/1000)} 后出油`:'可以收油了'):'空闲';
+      const jobs=Object.entries(OIL_JOBS).map(([k,J])=>sheetRow(fmtTime(J.t).replace('小时','h'),'#55606A',`采油 ${fmtTime(J.t)}`,`出油 ${Math.round(J.goods*oilMul(o))} 货物（原油）`,fxBtn('','oil',k,!o.job,'开始'))).join('');
+      return {title:'海上油井', html:`<p class="note">${o.lv} 级油井，${st}。原油可以直接当货物给商店进货，不花金币，也不会坏。</p><div class="list">${up}</div><h3>采油订单</h3><div class="list">${jobs}</div>`};
+    },
+    act: {oil:(o,v)=>startOil(o,v), up:o=>upgradeOil(o)},
+  },
+  bridge: {
+    desc: '横跨大江的老桥，年久失修。修好后才能买下江对岸的土地。',
+    init: () => ({}),
+    land: o => HW.owned(o.x-1,o.y),
+    landText: '买下桥头这块地',
+    landHint: '先把江这边、桥头那块地买下来',
+    repaired: () => '江对岸的土地可以扩建了',
+    card: () => ['大桥已经通车，江对岸的土地可以扩建了'],
+  },
+};
+const FIXED = Object.keys(FACILITIES);
+const fixedLand = o => { const F=FACILITIES[o.t]; return F.land ? F.land(o) : HW.owned(o.x,o.y); };
 const bridgeOpen = () => S.objs.some(o=>o.t==='bridge'&&o.open);
 function fixedReady(o){ return fixedLand(o) && S.level>=TYPES[o.t].need.lv; }
 function unlockFixed(o){
-  const T=TYPES[o.t], nd=T.need; if (o.open) return;
-  if (!fixedLand(o)){ toast(o.t==='bridge'?'先把江这边、桥头那块地买下来':`先把${T.name}所在的这块地买下来`); return; }
+  const T=TYPES[o.t], F=FACILITIES[o.t], nd=T.need; if (o.open) return;
+  if (!fixedLand(o)){ toast(F.landHint || `先把${T.name}所在的这块地买下来`); return; }
   if (S.level<nd.lv){ toast(`${T.name} ${nd.lv} 级才能修复`); return; }
   if (S.coins<nd.coins){ toast(`金币不够：修复要 ${fmtNum(nd.coins)} 金币`); return; }
   S.coins-=nd.coins; o.open=true; addXP(T.xp||0); S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
-  if (o.t==='station') o.trains=[null]; if (o.t==='harbor') o.ships=[null];
-  puff(o); burst(); toast(`${T.name}修好了！${o.t==='station'?'站台上停着一列火车，可以买货卖货了':o.t==='harbor'?'码头里有一艘货船，可以出海运货了':o.t==='bridge'?'江对岸的土地可以扩建了':'可以接采油订单了'}`);
+  const more=F.repaired ? F.repaired(o) : '';
+  puff(o); burst(); toast(`${T.name}修好了！${more||''}`);
   touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function fixedTap(o){
+  const F=FACILITIES[o.t];
+  if (!o.open) return openCard(o);
+  if (F.tap && F.tap(o,Date.now())) return;
+  if (!F.sheet) return openCard(o);
+  closeCard(); sheetTarget=o.id; openSheet(o.t);
 }
 function shipState(sh,t){ if (!sh) return 'idle'; const R=ROUTES[sh.k], now=t||Date.now(); if (now<sh.at) return 'sail'; return now-sh.at > R.t*2000 ? 'lost' : 'back'; }
 function sendShip(o,k){
@@ -1484,15 +1449,6 @@ function upgradeOil(o){
   if (S.level<U.lv){ toast(`${U.lv} 级才能升级油井`); return; }
   if (S.coins<U.coins){ toast(`金币不够：升级要 ${fmtNum(U.coins)} 金币`); return; }
   S.coins-=U.coins; o.lv=(o.lv||1)+1; toast(`油井升到 ${o.lv} 级，出油量 ×${oilMul(o)}`); puff(o); touch(); if (sheetKind) renderSheet();
-}
-function fixedTap(o){
-  if (!o.open){ openCard(o); return; }
-  const t=Date.now();
-  if (o.t==='station'){ const i=o.trains.findIndex(tr=>tr&&t>=tr.at); if (i>=0) return finishTrade(o,i); }
-  if (o.t==='harbor'){ const i=o.ships.findIndex(sh=>sh&&shipState(sh,t)!=='sail'); if (i>=0) return unloadShip(o,i); }
-  if (o.t==='oilrig' && o.job && t>=o.job.at) return collectOil(o);
-  if (o.t==='bridge') return openCard(o);
-  closeCard(); sheetTarget=o.id; openSheet(o.t);
 }
 function interact(o){
   const T=TYPES[o.t], t=Date.now();
@@ -1802,38 +1758,9 @@ function drawSheet(){
       : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。地标让全镇收入提高，每样只能建一座。</p>`;
     body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], have=T.unique&&S.objs.some(o=>o.t===k), locked=S.level<T.lv||have, poor=S.coins<T.cost;
       return `<button class="item${locked?' locked':''}" data-buy="${k}" ${locked?'aria-disabled="true"':''}>${locked?`<span class="lock">${have?'已建':T.lv+' 级'}</span>`:''}<img alt="" src="${preview(k)}"><span class="nm">${T.name}</span><span class="st">${statLine(k)}</span><span class="cost${poor?' no':''}">${coinIc}${fmtNum(T.cost)}<span style="font-weight:700;color:var(--muted);font-size:11px;margin-left:auto">${T.w}×${T.h}</span></span></button>`; }).join('')}</div>`;
-  } else if (sheetKind==='station' || sheetKind==='harbor' || sheetKind==='oilrig'){
-    const o=HW.byId.get(sheetTarget); if (!o || !o.open){ closeSheet(); return; }
-    const t=Date.now(), row=(ava,col,t1,t2,btn)=>`<div class="row"><span class="ava" style="background:${col}">${ava}</span><div class="grow"><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${btn||''}</div>`;
-    if (sheetKind==='station'){
-      title.textContent='火车站';
-      const rows=o.trains.map((tr,i)=>row(i+1,'#D65A35',`${i+1} 号火车`, !tr?'在站台待命':t<tr.at?`在路上，${fmtTime((tr.at-t)/1000)} 后回站`:'到站了',
-        tr&&t>=tr.at?`<button class="btn sun" data-train="${i}">${TRADES[tr.k].sell?coinIc+'收钱':goodsIc+'卸货'}</button>`:'')).join('');
-      const B=TRAIN_BUY[o.trains.length];
-      const buy=B?row('+','#8C97A1','再买一列火车',`${B.lv} 级 · 多一列车就能同时多跑一趟`,`<button class="btn" data-act="buyTrain" ${S.level<B.lv||S.coins<B.coins?'disabled':''}>${coinIc}${fmtNum(B.coins)}</button>`):'';
-      const idle=o.trains.includes(null);
-      const trades=Object.entries(TRADES).map(([k,R])=> R.sell
-        ? row('卖','#C98E10',`卖出 ${R.sell} 货物`,`${fmtTime(R.t)} 后带回 ${fmtNum(R.coins)} 金币`,`<button class="btn sun" data-trade="${k}" ${!idle||S.goods<R.sell?'disabled':''}>${goodsIc}${R.sell}</button>`)
-        : row('买','#8B5A2F',`买进 ${R.buy} 货物`,`${fmtTime(R.t)} 后运到`,`<button class="btn" data-trade="${k}" ${!idle||S.coins<R.cost?'disabled':''}>${coinIc}${fmtNum(R.cost)}</button>`)).join('');
-      body.innerHTML=`<p class="note">现有 ${fmtNum(S.goods)} 货物、${fmtNum(S.coins)} 金币。卖货换金币，缺货时买货；每列火车一次跑一趟。</p><div class="list">${rows}${buy}</div><h3>派车</h3>${idle?'':'<p class="note">火车都在路上，回站后再派。</p>'}<div class="list">${trades}</div>`;
-    } else if (sheetKind==='harbor'){
-      title.textContent='码头';
-      const rows=o.ships.map((sh,i)=>{ const st=shipState(sh,t), R=sh&&ROUTES[sh.k];
-        return row(i+1,'#3F7FA8',`${i+1} 号货船`, st==='idle'?'在港待命':st==='sail'?`开往${R.name}，${fmtTime((sh.at-t)/1000)} 后回港`:st==='back'?`从${R.name}回来了，${fmtTime((sh.at+R.t*2000-t)/1000)} 内卸货`:'货物被海浪卷走了',
-          st==='back'?`<button class="btn sun" data-unload="${i}">${goodsIc}卸货</button>`:st==='lost'?`<button class="btn" data-unload="${i}">清理</button>`:''); }).join('');
-      const B=SHIP_BUY[o.ships.length];
-      const buy=B?row('+','#8C97A1','再买一艘货船',`${B.lv} 级 · 多一艘船就能同时多跑一条航线`,`<button class="btn" data-act="buyShip" ${S.level<B.lv||S.coins<B.coins?'disabled':''}>${coinIc}${fmtNum(B.coins)}</button>`):'';
-      const idle=o.ships.includes(null);
-      const routes=Object.entries(ROUTES).map(([k,R])=>row(R.name[0],'#2F6B8F',`开往${R.name}`,`${fmtTime(R.t)} 回港 · 运回 ${R.goods} 货物`,`<button class="btn" data-ship="${k}" ${!idle||S.coins<R.cost?'disabled':''}>${coinIc}${fmtNum(R.cost)}</button>`)).join('');
-      body.innerHTML=`<p class="note">货船运回的货物可以给商店进货。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。现有 ${fmtNum(S.coins)} 金币。</p><div class="list">${rows}${buy}</div><h3>选航线</h3>${idle?'':'<p class="note">船都出海了，回港后再派。</p>'}<div class="list">${routes}</div>`;
-    } else {
-      title.textContent='海上油井';
-      const U=OIL_UP[(o.lv||1)+1];
-      const up=U?row('↑','#8C97A1',`升到 ${o.lv+1} 级`,`${U.lv} 级可升 · 出油 ×${oilMul({lv:o.lv+1})}`,`<button class="btn" data-act="oilUp" ${S.level<U.lv||S.coins<U.coins?'disabled':''}>${coinIc}${fmtNum(U.coins)}</button>`):row('★','#C98E10','已经满级','出油 ×'+oilMul(o));
-      const st=o.job?(t<o.job.at?`正在采油，${fmtTime((o.job.at-t)/1000)} 后出油`:'可以收油了'):'空闲';
-      const jobs=Object.entries(OIL_JOBS).map(([k,J])=>row(fmtTime(J.t).replace('小时','h'),'#55606A',`采油 ${fmtTime(J.t)}`,`出油 ${Math.round(J.goods*oilMul(o))} 货物（原油）`,`<button class="btn" data-oil="${k}" ${o.job?'disabled':''}>开始</button>`)).join('');
-      body.innerHTML=`<p class="note">${o.lv} 级油井，${st}。原油可以直接当货物给商店进货，不花金币，也不会坏。</p><div class="list">${up}</div><h3>采油订单</h3><div class="list">${jobs}</div>`;
-    }
+  } else if (FACILITIES[sheetKind]){
+    const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
+    const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
     body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
@@ -1938,17 +1865,14 @@ function renderCard(){
     if (T.svc) lines.push(`覆盖周围 <b>${T.R}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?'，不会来小偷':''}${T.beds?`；每天能救治 ${T.beds} 位病人`:''}`);
     if (T.cat==='special') lines.push('小镇的中心');
   } else if (T.cat==='fixed'){
-    lines.push(FIXED_DESC[o.t]);
+    const F=FACILITIES[o.t]; lines.push(F.desc);
     if (!o.open){
       const nd=T.need, own=fixedLand(o);
-      lines.push(`修复条件：<span class="${own?'':'warn'}">${o.t==='bridge'?'买下桥头这块地':'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
+      lines.push(`修复条件：<span class="${own?'':'warn'}">${F.landText||'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
       acts.push(`<button class="btn sun" data-act="unlockFixed" ${own&&S.level>=nd.lv&&S.coins>=nd.coins?'':'disabled'}>修复${T.name}</button>`);
     } else {
-      if (o.t==='station') lines.push(`火车 ${o.trains.length} 列，在站 ${o.trains.filter(tr=>!tr).length} 列`);
-      if (o.t==='harbor') lines.push(`货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`);
-      if (o.t==='oilrig') lines.push(`${o.lv} 级油井 · 出油 ×${oilMul(o)}${o.job?` · ${t<o.job.at?fmtTime((o.job.at-t)/1000)+' 后出油':'<b>可以收油了</b>'}`:''}`);
-      if (o.t==='bridge') lines.push('大桥已经通车，江对岸的土地可以扩建了');
-      else acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
+      if (F.card) lines.push(...F.card(o,t));
+      if (F.sheet) acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
     }
   } else if (T.cat==='landmark'){
     lines.push(`全镇住宅和商店收入 <b>+${T.town}%</b>`);
@@ -1991,12 +1915,12 @@ function renderQuest(){
   if (!VW.home){ el.hidden=true; return; }
   el.hidden=false; el.classList.toggle('min',questMin);
   if (S.q>=QUESTS.length){ setHTML('quest',`<header data-act="toggleQuest"><span class="tag">任务</span><span class="qt">全部完成，自由建设吧</span></header><div class="qb"><p>小镇已经是五星了。继续扩地、换更大的房子吧。</p></div>`); return; }
-  const q=QUESTS[S.q], p=Math.min(q.g,q.p()), done=p>=q.g;
+  const q=QUESTS[S.q], p=Math.min(q.g,q.p(QG)), done=p>=q.g;
   const rw=[q.r.coins?`${q.r.coins} 金币`:'', q.r.xp?`${q.r.xp} 经验`:'', q.r.energy?`${q.r.energy} 体力`:''].filter(Boolean).join(' · ');
   setHTML('quest',`<header data-act="toggleQuest"><span class="tag">任务 ${S.q+1}</span><span class="qt">${q.t}</span><span aria-hidden="true">${questMin?'▾':'▴'}</span></header><div class="qb"><p>${q.d}</p><div class="prog"><b style="width:${(100*p/q.g).toFixed(0)}%"></b></div><div class="qrow"><span>${fmtNum(p)}/${fmtNum(q.g)} · 奖励 ${rw}</span>${done?'<button class="btn sun" data-act="claimQuest">领取</button>':''}</div></div>`);
 }
 function claimQuest(){
-  const q=QUESTS[S.q]; if (!q || q.p()<q.g) return;
+  const q=QUESTS[S.q]; if (!q || q.p(QG)<q.g) return;
   S.coins+=q.r.coins||0; addEnergy(q.r.energy||0); S.q++; addXP(q.r.xp||0);
   toast(`完成任务「${q.t}」`); touch(); renderQuest();
 }
@@ -2296,12 +2220,7 @@ document.addEventListener('click',e=>{
   if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
   if (d.seed){ const o=HW.byId.get(seedTarget); if (o && !o.c) plant(o,d.seed); closeSheet(); return; }
-  { const f=sheetTarget!=null?HW.byId.get(sheetTarget):null;
-    if (f && d.trade) return startTrade(f,d.trade);
-    if (f && d.train) return finishTrade(f,+d.train);
-    if (f && d.ship) return sendShip(f,d.ship);
-    if (f && d.unload) return unloadShip(f,+d.unload);
-    if (f && d.oil) return startOil(f,d.oil); }
+  if (d.fx){ const f=sheetTarget!=null?HW.byId.get(sheetTarget):null, F=f&&FACILITIES[f.t]; if (F && F.act && F.act[d.fx]) F.act[d.fx](f,d.v); return; }
   if (d.visit) return visit(d.visit);
   if (d.gift){ takeGift(+d.gift); toast('收下了'); renderSheet(); return; }
   if (d.addcode) return NET.addFriend(d.addcode);
@@ -2332,9 +2251,6 @@ document.addEventListener('click',e=>{
     case 'goHome': return goHome();
     case 'unlockFixed': return o && unlockFixed(o);
     case 'fixedSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet(o.t); } return;
-    case 'buyTrain': { const f=HW.byId.get(sheetTarget); return f && buyTrain(f); }
-    case 'buyShip': { const f=HW.byId.get(sheetTarget); return f && buyShip(f); }
-    case 'oilUp': { const f=HW.byId.get(sheetTarget); return f && upgradeOil(f); }
     case 'copyCode': { const c=NET.me&&NET.me.code; if (!c) return; try { navigator.clipboard.writeText(c).then(()=>toast('好友码已复制'),()=>toast(`好友码：${c}`)); } catch(err){ toast(`好友码：${c}`); } return; }
     case 'addFriend': return NET.addFriend(($('fcode')||{}).value);
     case 'saveName': return NET.setName(($('nmMayor')||{}).value, ($('nmTown')||{}).value);
