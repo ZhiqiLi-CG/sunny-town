@@ -258,7 +258,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 (() => {
 'use strict';
 /* ================= constants ================= */
-const TW = 64, TH = 32, N = 36, BLK = 6, NB = N / BLK, REGEN = 60000;
+const TW = 64, TH = 32, N = 48, BLK = 6, NB = N / BLK, REGEN = 60000;
 const SAVE_KEY = 'sunnytown.save.v1';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -271,9 +271,10 @@ function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math
 /* ================= content ================= */
 const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'设施',decor:'装饰',landmark:'地标',inv:'仓库',road:'道路',special:'市政',wild:'荒地'};
 const TYPES = {
-  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:44,fx:[13,6],need:{lv:6,coins:3000},xp:60},
-  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[30,13],need:{lv:8,coins:6000},xp:80},
-  oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[34,27],need:{lv:15,coins:20000},xp:150},
+  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:44,fx:[25,18],need:{lv:6,coins:3000},xp:60},
+  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[42,25],need:{lv:8,coins:6000},xp:80},
+  oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[46,39],need:{lv:15,coins:20000},xp:150},
+  bridge:{name:'跨江大桥',cat:'fixed',w:3,h:1,draw:'bridge',hz:22,fx:[0,0],need:{lv:12,coins:30000},xp:200},
   hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
   road:{name:'道路',cat:'road',w:1,h:1,cost:10,lv:1,flat:true},
   wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
@@ -347,20 +348,58 @@ const MAX_LEVEL = 30, WITHER_MIN = 7200;
 const witherAfter = C => Math.max(C.t*3, C.t+WITHER_MIN);   // seconds after planting
 
 /* ================= fixed terrain ================= */
-// The map is laid out in advance: sea along the east coast behind a beach, and a railway across the north that runs
-// into a tunnel in the north-west mountains. The station, harbour and oil rig sit at fixed places and are repaired, not bought.
-const SEA_X = 33, BEACH_X = 31, RAIL_Y = 9;
-const TERR = new Uint8Array(N*N);          // 0 land, 1 sea, 2 railway, 3 mountain, 4 beach
+// The map is laid out in advance. Snowy mountains run along the two back edges; the two front edges are sea with a
+// winding sandy coast. A river leaves the northern mountains through a gorge and winds down to the south sea; the land
+// across it opens once the old bridge is repaired. A railway runs along the western mountain side and disappears into
+// a tunnel in the north. Station, harbour, oil rig and bridge sit at fixed places and are repaired, not bought.
+const SEA_Z = -8, HOME_X = 30, HOME_Y = 30, MAP_SHIFT = 12, RAIL_X = 22, BRIDGE_Y = 30;
+const coastY = x => 43.6 + 1.7*Math.sin(x*0.21+0.6) + 1.0*Math.sin(x*0.57+2.2);   // south coast: sea where y >= coastY(x)
+const coastX = y => 44.6 + 1.4*Math.sin(y*0.25+1.9) + 0.8*Math.sin(y*0.63+0.4);   // east coast:  sea where x >= coastX(y)
+const riverX = y => 38.4 + 1.8*Math.sin(y*0.19+0.4) + 0.7*Math.sin(y*0.53+1.1);   // river centre line
+const MH = new Float32Array((N+1)*(N+1));   // mountain height at tile corners
+for (let j=0;j<=N;j++) for (let i=0;i<=N;i++){
+  const band = a => 5.2 + 2.0*Math.sin(a*0.31+1.3) + 1.3*Math.sin(a*0.83+0.4);
+  const di=i/band(j), dj=j/band(i), d=Math.min(di,dj);
+  if (d>=1) continue;
+  const e = di<dj ? j : i;
+  const peaks = 0.5 + 0.34*Math.abs(Math.sin(e*0.42+0.7)) + 0.26*Math.abs(Math.sin(e*1.07+2.1)) + 0.08*Math.sin(e*2.9+i*0.7);
+  const corner = 1 + 0.3*Math.max(0, 1-(i+j)/18);
+  const coast = Math.min(1, Math.max(0,(coastX(j)-1-i)/3), Math.max(0,(coastY(i)-1-j)/3));
+  const gorge = Math.min(1, Math.max(0, (Math.abs(i-riverX(j))-1.2)/4));     // the river cuts a valley through the range
+  MH[j*(N+1)+i] = Math.pow(1-d,1.3)*112*peaks*corner*coast*gorge;
+}
+const TERR = new Uint8Array(N*N);          // 0 land, 1 sea, 2 railway, 3 mountain, 4 beach, 5 river
+const isWater = k => k===1 || k===5;
 for (let y=0;y<N;y++) for (let x=0;x<N;x++){
+  const V=(i,j)=>MH[j*(N+1)+i], hm=Math.max(V(x,y),V(x+1,y),V(x,y+1),V(x+1,y+1)), cx=x+0.5, cy=y+0.5;
   let k=0;
-  if (x>=SEA_X) k=1;
-  else if (x + y*1.1 + hash2(x*3+1,y*5+2)*1.8 < 13) k=3;
-  else if (y===RAIL_Y && x<SEA_X-1) k=2;
-  else if (x>=BEACH_X) k=4;
+  if (cy>=coastY(cx) || cx>=coastX(cy)) k=1;
+  else if (Math.abs(cx-riverX(cy))<1.15) k=5;
+  else if (hm>2.5) k=3;
+  else if (cy>=coastY(cx)-2.3 || cx>=coastX(cy)-2.3) k=4;
   TERR[y*N+x]=k;
 }
+// railway: down the western side from the mountains to just short of the south beach
+let RAIL_Y0=0; while (RAIL_Y0<N && TERR[RAIL_Y0*N+RAIL_X]===3) RAIL_Y0++;          // tunnel mouth
+let RAIL_YE=RAIL_Y0; while (RAIL_YE+1<N && TERR[(RAIL_YE+1)*N+RAIL_X]===0) RAIL_YE++;
+for (let y=RAIL_Y0;y<=RAIL_YE;y++) TERR[y*N+RAIL_X]=2;
+// harbour in a small bay on the south coast, oil rig offshore, bridge where the town's main street meets the river
+const HARBOR_POS = (()=>{ const hx=27, hy=Math.floor(Math.min(coastY(27.5),coastY(28.5),coastY(29.5)))-3;
+  for (let y=hy+3;y<N;y++) for (let x=hx-1;x<=hx+4;x++) TERR[y*N+x]=1; return [hx,hy]; })();
+const OIL_POS = (()=>{ const ox=34, oy=Math.min(N-2, Math.ceil(Math.max(coastY(34.5),coastY(35.5)))+1);
+  for (let y=oy;y<oy+2;y++) for (let x=ox;x<ox+2;x++) TERR[y*N+x]=1; return [ox,oy]; })();
+const BRIDGE_POS = (()=>{ let x=HOME_X; while (x<N && TERR[BRIDGE_Y*N+x]!==5) x++; let w=0; while (x+w<N && TERR[BRIDGE_Y*N+x+w]===5) w++; return [x,BRIDGE_Y,w]; })();
+TYPES.station.fx=[RAIL_X-3,25]; TYPES.harbor.fx=HARBOR_POS; TYPES.oilrig.fx=OIL_POS; TYPES.bridge.fx=[BRIDGE_POS[0],BRIDGE_POS[1]]; TYPES.bridge.w=BRIDGE_POS[2];
 const buildable = (x,y) => x>=0 && y>=0 && x<N && y<N && (TERR[y*N+x]===0 || TERR[y*N+x]===4);
-let RAIL_X0 = 0; while (RAIL_X0<N && TERR[RAIL_Y*N+RAIL_X0]!==2) RAIL_X0++;     // tunnel mouth
+// land blocks: how much buildable land each has, and whether it lies across the river
+const BLOCK_LAND = new Int16Array(NB*NB), BLOCK_EAST = new Uint8Array(NB*NB);
+(()=>{ const main=new Uint8Array(N*N), q=[HOME_Y*N+HOME_X]; main[q[0]]=1;
+  while (q.length){ const c=q.pop(), x=c%N, y=(c-x)/N;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx, Y=y+dy; if (X<0||Y<0||X>=N||Y>=N) continue; const k=Y*N+X;
+      if (!main[k] && (TERR[k]===0||TERR[k]===2||TERR[k]===4)){ main[k]=1; q.push(k); } } }
+  const east=new Int16Array(NB*NB);
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (buildable(x,y)){ const b=Math.floor(y/BLK)*NB+Math.floor(x/BLK); BLOCK_LAND[b]++; if (!main[y*N+x]) east[b]++; }
+  for (let b=0;b<NB*NB;b++) BLOCK_EAST[b] = east[b]*2 > BLOCK_LAND[b] ? 1 : 0; })();
 
 /* ================= state ================= */
 let S = null;
@@ -368,18 +407,18 @@ function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
     stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,built:{}},
-    q:0, qv:2, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
-  for (const [bx,by] of [[2,2],[3,2],[2,3],[3,3]]) s.owned[by*NB+bx] = true;
+    q:0, qv:2, mapv:2, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
+  for (const [bx,by] of [[4,4],[5,4],[4,5],[5,5]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
-  for (let x=12; x<24; x++) add('road', x, 18);
-  add('hall', 17, 16);
+  for (let x=24; x<36; x++) add('road', x, 30);
+  add('hall', 29, 28);
   for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], FIXED_INIT[k]());
   const r = mulberry32(20110401), occ = new Set();
   for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
     if (occ.has(y*N+x) || !buildable(x,y)) continue;
-    const inStart = x>=12&&x<24&&y>=12&&y<24;
-    if (inStart && y>=15 && y<=21 && x>=13 && x<=22) continue;
+    const inStart = x>=24&&x<36&&y>=24&&y<36;
+    if (inStart && y>=27 && y<=33 && x>=25 && x<=34) continue;
     if (r() < (inStart?0.07:0.14)) add(r()<0.78?'wild':'rock', x, y, {v:Math.floor(r()*3)});
   }
   return s;
@@ -394,18 +433,21 @@ function migrate(d){
   if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
   out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
+  if (!d.mapv){ for (const o of out.objs){ o.x+=MAP_SHIFT; o.y+=MAP_SHIFT; } out.owned=upgradeOwned(d.owned); out.mapv=2; }
   fitTerrain(out);
   return out;
 }
-const FIXED = ['station','harbor','oilrig'];
-const FIXED_INIT = {station:()=>({open:false,trains:[]}), harbor:()=>({open:false,ships:[]}), oilrig:()=>({open:false,lv:1,job:null})};
+// saves from the 36x36 map: the old map becomes the coastal part of the new one
+function upgradeOwned(old){ const ow=Array(NB*NB).fill(false), ob=Math.round(Math.sqrt((old||[]).length))||6; for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx]) ow[(by+MAP_SHIFT/BLK)*NB+bx+MAP_SHIFT/BLK]=true; return ow; }
+const FIXED = ['station','harbor','oilrig','bridge'];
+const FIXED_INIT = {station:()=>({open:false,trains:[]}), harbor:()=>({open:false,ships:[]}), oilrig:()=>({open:false,lv:1,job:null}), bridge:()=>({open:false})};
 function fitTerrain(s){
   for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, ...FIXED_INIT[k]()});
   const fx=new Set();
   for (const o of s.objs){ const T=TYPES[o.t]; if (T.cat==='fixed') for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) fx.add((o.y+dy)*N+o.x+dx); }
   s.objs=s.objs.filter(o=>{ const T=TYPES[o.t]; if (T.cat==='fixed') return true;
     for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy;
-      if (!buildable(X,Y) || fx.has(Y*N+X)){ if (T.cat==='decor') s.inv[o.t]=(s.inv[o.t]||0)+1; else if (T.cost) s.coins+=T.cost; return false; } }
+      if ((!buildable(X,Y) && !(o.t==='road' && TERR[Y*N+X]===2)) || fx.has(Y*N+X)){ if (T.cat==='decor') s.inv[o.t]=(s.inv[o.t]||0)+1; else if (T.cost) s.coins+=T.cost; return false; } }
     return true; });
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
@@ -476,9 +518,9 @@ function servicesOf(o, objs){ const T=TYPES[o.t], got={};
 function townBonus(){ let b=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.town && isBuilt(d)) b+=D.town; } return b; }
 function incomeBonus(o){ return decorBonus(o) + SVC_BONUS*Object.keys(servicesOf(o)).length + townBonus(); }
 const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
-function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,n)/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
+function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,Math.min(n,24))*(1+0.12*Math.max(0,n-24))/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
 function blockAvail(bx,by){
-  if (bx<0||by<0||bx>=NB||by>=NB||S.owned[by*NB+bx]) return false;
+  if (bx<0||by<0||bx>=NB||by>=NB||S.owned[by*NB+bx]||BLOCK_LAND[by*NB+bx]<6||(BLOCK_EAST[by*NB+bx]&&!bridgeOpen())) return false;
   return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const X=bx+dx,Y=by+dy;return X>=0&&Y>=0&&X<NB&&Y<NB&&S.owned[Y*NB+X];});
 }
 function cropState(o, t){
@@ -526,13 +568,14 @@ const QUESTS = [
   {t:'救死扶伤', d:'建好诊所后，居民生病时房子上会冒出红十字，点一下送去救治。', g:1, p:()=>S.stats.heal, r:{coins:300,xp:30}},
   {t:'二星小镇', d:'人口达到 120。', g:120, p:()=>popStats().pop, r:{coins:500,xp:40}},
   {t:'中坚力量', d:'升到 7 级。', g:7, p:()=>S.level, r:{coins:800,xp:0,energy:8}},
-  {t:'火车进站', d:'买下北边铁路旁的那块地，修复老火车站，完成一趟买货或卖货。', g:1, p:()=>S.stats.train, r:{coins:1000,xp:60}},
+  {t:'火车进站', d:'买下小镇西边铁路旁的那块地，修复老火车站，完成一趟买货或卖货。', g:1, p:()=>S.stats.train, r:{coins:1000,xp:60}},
   {t:'三星小镇', d:'人口达到 350。', g:350, p:()=>popStats().pop, r:{coins:1500,xp:80}},
   {t:'繁华街区', d:'拥有 6 家已建好的商店。', g:6, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:2000,xp:100}},
   {t:'镇长之路', d:'升到 10 级。', g:10, p:()=>S.level, r:{coins:3000,xp:0,energy:10}},
   {t:'四星小镇', d:'人口达到 800。', g:800, p:()=>popStats().pop, r:{coins:6000,xp:200}},
   {t:'五星小镇', d:'人口达到 1600。', g:1600, p:()=>popStats().pop, r:{coins:15000,xp:400}},
-  {t:'扬帆起航', d:'把小镇扩到东边海岸，修复旧码头，派船出海运一次货。', g:1, p:()=>S.stats.ship, r:{coins:5000,xp:300}},
+  {t:'扬帆起航', d:'把小镇扩到南边海湾，修复旧码头，派船出海运一次货。', g:1, p:()=>S.stats.ship, r:{coins:5000,xp:300}},
+  {t:'跨江大桥', d:'把小镇扩到江边，修复跨江大桥，打开江对岸的新区。', g:1, p:()=>S.stats.built.bridge||0, r:{coins:15000,xp:400}},
   {t:'海上油井', d:'修复近海的油井，完成一次采油。', g:1, p:()=>S.stats.oil, r:{coins:20000,xp:500}},
   {t:'城市地标', d:'建一座钟楼，全镇收入 +5%。', g:1, p:()=>countBuilt(T=>T.cat==='landmark'), r:{coins:8000,xp:300}},
   {t:'海景生活', d:'建一座海景公寓。', g:1, p:()=>S.stats.built.seaview||0, r:{coins:10000,xp:400}},
@@ -559,8 +602,9 @@ function centerOn(x,y){ const p=P(x,y); cam.x=p[0]; cam.y=p[1]; clampCam(); }
 const shadeCache = new Map();
 function shade(hex, a){
   const k=hex+a; let v=shadeCache.get(k); if (v) return v;
-  let c=hex.slice(1); if (c.length===3) c=c.split('').map(q=>q+q).join('');
-  let r=parseInt(c.slice(0,2),16), g=parseInt(c.slice(2,4),16), b=parseInt(c.slice(4,6),16);
+  let r,g,b;
+  if (hex[0]==='r'){ [r,g,b]=hex.match(/\d+/g).map(Number); }
+  else { let c=hex.slice(1); if (c.length===3) c=c.split('').map(q=>q+q).join(''); r=parseInt(c.slice(0,2),16); g=parseInt(c.slice(2,4),16); b=parseInt(c.slice(4,6),16); }
   if (a>=0){ r+=(255-r)*a; g+=(255-g)*a; b+=(255-b)*a; } else { r*=1+a; g*=1+a; b*=1+a; }
   v=`rgb(${r|0},${g|0},${b|0})`; shadeCache.set(k,v); return v;
 }
@@ -610,6 +654,7 @@ function drawObj(o, t){
     case 'station': return drawStation(o,t);
     case 'harbor': return drawHarbor(o,t);
     case 'oilrig': return drawOilrig(o,t);
+    case 'bridge': return drawBridge(o,t);
     case 'clocktower': return drawClocktower(o.x,o.y,t);
     case 'ferris': return drawFerris(o.x,o.y,t);
     case 'windmill': return drawWindmill(o.x,o.y,t);
@@ -849,119 +894,144 @@ function drawPond(x,y,t){
   for (const [dx,dy] of [[-14,1],[16,3]]){ disc(c[0]+dx,c[1]+dy,2.4,'#F49AC1'); disc(c[0]+dx,c[1]+dy-1,1.2,'#FFFFFF'); }
   const ph=reduceMotion?0:(t*0.6)%1; ctx.strokeStyle=`rgba(255,255,255,${(0.6*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0]+4,c[1]+2,4+ph*12,2+ph*6,0,0,Math.PI*2); ctx.stroke();
 }
-function drawRailway(){
-  for (let x=RAIL_X0; x<SEA_X-1; x++){ const y=RAIL_Y;
-    poly(topQ(x,y+0.18,x+1,y+0.82,0.5),'#A39B8E');
-    for (const s of [0.17,0.5,0.83]) line(P(x+s,y+0.24,0.7),P(x+s,y+0.76,0.7),'#7A5A3C',2.2);
-    line(P(x,y+0.37,1.3),P(x+1,y+0.37,1.3),'#5E6469',1.3); line(P(x,y+0.63,1.3),P(x+1,y+0.63,1.3),'#5E6469',1.3);
+function drawRailway(){   // north-south line at x = RAIL_X
+  const x=RAIL_X;
+  for (let y=RAIL_Y0; y<=RAIL_YE; y++){ const cross=isRoad(HW,x,y);
+    if (!cross){ poly(topQ(x+0.18,y,x+0.82,y+1,0.5),'#A39B8E'); for (const s of [0.17,0.5,0.83]) line(P(x+0.24,y+s,0.7),P(x+0.76,y+s,0.7),'#7A5A3C',2.2); }
+    line(P(x+0.37,y,1.3),P(x+0.37,y+1,1.3),'#5E6469',1.3); line(P(x+0.63,y,1.3),P(x+0.63,y+1,1.3),'#5E6469',1.3);
+    if (cross){   // level crossing: striped barrier posts on both sides of the road
+      for (const [px,py] of [[x-0.02,y+0.92],[x+1.02,y+0.08]]){ const b=P(px,py,0); line(b,[b[0],b[1]-14],'#FFFFFF',2.4); for (let k=0;k<3;k++) line([b[0],b[1]-3-k*4],[b[0],b[1]-5-k*4],'#E25555',2.4); disc(b[0],b[1]-15,2.2,'#E25555'); }
+    }
   }
-  box(SEA_X-1.25,RAIL_Y+0.25,SEA_X-1.05,RAIL_Y+0.75,0,7,'#D65A35');
+  box(x+0.25,RAIL_YE+0.75,x+0.75,RAIL_YE+0.95,0,7,'#D65A35');
+}
+function mtnRGB(h,k,snow){   // grass at the foot, rock higher up, snow on the peaks
+  const g=[128,168,96], r=[124,132,120], d=[96,104,104], w=[244,247,250];
+  const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
+  const c = snow ? mix(d,w,0.75+0.25*Math.min(1,(h-70)/20)) : h<16 ? mix(g,r,(h-5)/11) : mix(r,d,(h-16)/50);
+  return c.map(v=>Math.max(0,Math.min(255,Math.round(v*k))));
 }
 function drawMountains(wl,wr,wt,wb){
-  const list=[];
-  for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (TERR[y*N+x]===3){ const [cx,cy]=P(x+0.5,y+0.5); if (cx<wl||cx>wr||cy<wt-80||cy>wb) continue; list.push([x,y]); }
-  list.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
-  for (const [x,y] of list){
-    const h=Math.max(12, Math.min(64, 16+(13-(x+y*1.1))*3.4+hash2(x,y)*10));
-    pyramidRoof(x-0.2,y-0.2,x+1.2,y+1.2,0,h,h>40?'#7E8A72':'#7F9A62');
-    if (h>38){ const k=0.28*(1-30/h)+0.06; pyramidRoof(x+0.5-k*1.4,y+0.5-k*1.4,x+0.5+k*1.4,y+0.5+k*1.4,h-12*(1-k),h,'#F2F4F6'); }
-    else if (hash2(y,x)>0.55) drawTree(x+0.75,y+0.85,0.55,'#3F7F3A','#5A9E4A');
+  const V=(i,j)=>MH[j*(N+1)+i], L=[0.36,0.58,0.73];
+  const trees=[];
+  for (let s2=0; s2<=2*N-2; s2++) for (let x=Math.max(0,s2-N+1); x<=Math.min(N-1,s2); x++){
+    const y=s2-x; if (TERR[y*N+x]!==3) continue;
+    const [cx,cy]=P(x+0.5,y+0.5); if (cx<wl-40||cx>wr+40||cy<wt-300||cy>wb+40) continue;
+    const h00=V(x,y), h10=V(x+1,y), h11=V(x+1,y+1), h01=V(x,y+1), hc=(h00+h10+h11+h01)/4;
+    const gx=((h10+h11)-(h00+h01))/64, gy=((h01+h11)-(h00+h10))/64, nl=Math.hypot(gx,gy,1);
+    const lam=Math.max(0,(-gx*L[0]-gy*L[1]+L[2])/nl), n=hash2(x*7+1,y*13+5);
+    const col=mtnRGB(hc, 0.5+0.62*lam+(n-0.5)*0.05, hc+n*10>78), f=`rgb(${col[0]},${col[1]},${col[2]})`;
+    poly([P(x,y,h00),P(x+1,y,h10),P(x+1,y+1,h11),P(x,y+1,h01)],f,f,0.8);
+    if (hc>3 && hc<34 && hash2(x*5+3,y*7+1)>0.42) trees.push([x+0.3+hash2(y,x)*0.4, y+0.3+hash2(x,y+3)*0.4, hc]);
   }
-  // tunnel mouth where the railway enters the mountain
-  const X=RAIL_X0, y0=RAIL_Y;
-  poly(faceX(y0-0.05,y0+1.05,X-0.02,0,20),'#8F8A80'); poly(faceX(y0+0.18,y0+0.82,X-0.01,0,14),'#2B2A28');
-  line(P(X-0.01,y0-0.05,20),P(X-0.01,y0+1.05,20),'#6E6A62',2);
+  for (const [tx,ty,h] of trees){ const [sx,sy]=P(tx,ty,h); line([sx,sy],[sx,sy-6],'#5A3E2B',1.6);
+    for (let i=0;i<3;i++){ const w=6-i*1.6, yy=sy-4-i*5; poly([[sx-w,yy],[sx+w,yy],[sx,yy-8]], i%2?'#3E7A3F':'#2F6B3A'); } }
+  // tunnel mouth where the railway leaves the mountains (facing south)
+  const X=RAIL_X, Y=RAIL_Y0;
+  poly(faceY(X-0.08,X+1.08,Y-0.02,0,21),'#8F8A80'); poly(faceY(X+0.16,X+0.84,Y-0.01,0,14),'#2B2A28');
+  line(P(X-0.08,Y-0.01,21),P(X+1.08,Y-0.01,21),'#6E6A62',2.4);
 }
-function drawTrainAt(tr){   // locomotive + two wagons on the railway, front at tr.x0 (cars inside the tunnel are hidden)
-  const y=RAIL_Y+0.5; let cx=tr.x0;
+function drawTrainAt(tr){   // locomotive + two wagons heading north along the railway; cars inside the tunnel are hidden
+  const x=RAIL_X+0.5; let cy=tr.y0;
   for (const [col,len,loco] of [['#D65A35',0.95,true],['#3F7FA8',0.8,false],['#3F7FA8',0.8,false]]){
-    if (cx>=RAIL_X0-0.05){
-      box(cx,y-0.2,cx+len,y+0.2,1.6,11,col); poly(faceY(cx+0.1,cx+len-0.1,y+0.204,7,10),'#E3F2F8');
-      box(cx+0.04,y-0.22,cx+len-0.04,y+0.22,11,12.5,shade(col,-0.25));
-      if (loco) box(cx+0.12,y-0.08,cx+0.28,y+0.08,12.5,19,'#55606A');
-      else if (tr.cargo){ box(cx+0.12,y-0.15,cx+len-0.12,y+0.15,12.5,17,'#C98C55'); line(P(cx+0.12,y+0.151,15),P(cx+len-0.12,y+0.151,15),'#8B5A2F',1); }
+    if (cy>=RAIL_Y0-0.05){
+      box(x-0.2,cy,x+0.2,cy+len,1.6,11,col); poly(faceX(cy+0.1,cy+len-0.1,x+0.204,7,10),'#E3F2F8');
+      box(x-0.22,cy+0.04,x+0.22,cy+len-0.04,11,12.5,shade(col,-0.25));
+      if (loco) box(x-0.08,cy+0.12,x+0.08,cy+0.28,12.5,19,'#55606A');
+      else if (tr.cargo){ box(x-0.15,cy+0.12,x+0.15,cy+len-0.12,12.5,17,'#C98C55'); line(P(x+0.151,cy+0.12,15),P(x+0.151,cy+len-0.12,15),'#8B5A2F',1); }
     }
-    cx+=len+0.08;
+    cy+=len+0.08;
   }
 }
 const TRAIN_LEN=2.71;
 function pushTrains(items,o,now){
-  const trs=o.trains||[], PX=o.x+0.2, OUT=RAIL_X0-TRAIN_LEN-0.6, d=PX-OUT;
-  const add=(x0,cargo)=>{ const a=P(x0,RAIL_Y+0.2), b=P(x0+TRAIN_LEN,RAIL_Y+0.8);
-    items.push({train:{x0,cargo}, x:x0,y:RAIL_Y+0.2,w:TRAIN_LEN,h:0.6, l:Math.min(a[0],b[0])-16, r:Math.max(a[0],b[0])+16, t:Math.min(a[1],b[1])-26, b:Math.max(a[1],b[1])+8}); };
-  if (trs.some(tr=>!tr||now>=tr.at)) add(PX, trs.some(tr=>tr&&now>=tr.at&&TRADES[tr.k].buy));
+  const trs=o.trains||[], PY=o.y+0.15, OUT=RAIL_Y0-TRAIN_LEN-0.6, d=PY-OUT;
+  const add=(y0,cargo)=>{ const a=P(RAIL_X+0.2,y0+TRAIN_LEN), b=P(RAIL_X+0.8,y0);
+    items.push({train:{y0,cargo}, x:RAIL_X+0.2,y:y0,w:0.6,h:TRAIN_LEN, l:Math.min(a[0],b[0])-16, r:Math.max(a[0],b[0])+16, t:Math.min(a[1],b[1])-26, b:Math.max(a[1],b[1])+8}); };
+  if (trs.some(tr=>!tr||now>=tr.at)) add(PY, trs.some(tr=>tr&&now>=tr.at&&TRADES[tr.k].buy));
   for (const tr of trs){ if (!tr || now>=tr.at) continue;
-    if (now<tr.t0+MOVE_MS) add(PX-(now-tr.t0)/MOVE_MS*d, !!TRADES[tr.k].sell);
+    if (now<tr.t0+MOVE_MS) add(PY-(now-tr.t0)/MOVE_MS*d, !!TRADES[tr.k].sell);
     else if (now>=tr.at-MOVE_MS) add(OUT+(1-(tr.at-now)/MOVE_MS)*d, !!TRADES[tr.k].buy);
   }
 }
-function drawShipAt(sh){
-  const x=sh.x0, y=sh.y0, L=2.2, W=0.85;
+function drawShipAt(sh){   // hull along y, bow pointing out to sea (south)
+  const x=sh.x0, y=sh.y0, W=0.85, L=2.2, z=SEA_Z;
   if (sh.alpha<1) ctx.globalAlpha=sh.alpha;
-  box(x,y,x+L,y+W,-26,-18,'#3F7FA8'); box(x,y,x+L,y+W,-20,-18.6,'#FFFFFF'); poly(topQ(x+0.08,y+0.08,x+L-0.08,y+W-0.08,-17.9),'#C9B48E');
-  box(x+L-0.62,y+0.15,x+L-0.12,y+W-0.15,-17.9,-9,'#FFFFFF'); poly(faceY(x+L-0.55,x+L-0.19,y+W-0.149,-14,-11),'#A9DCEF');
-  box(x+L-0.45,y+0.32,x+L-0.27,y+0.53,-9,-2,'#D65A35');
-  if (sh.cargo){ box(x+0.2,y+0.18,x+0.65,y+0.48,-17.9,-12.5,'#C98C55'); box(x+0.72,y+0.38,x+1.17,y+0.68,-17.9,-12.5,'#B07A45'); box(x+0.42,y+0.25,x+0.92,y+0.6,-12.5,-7.5,'#D9A066'); }
+  box(x,y,x+W,y+L,z,z+8,'#3F7FA8'); box(x,y,x+W,y+L,z+6,z+7.4,'#FFFFFF'); poly(topQ(x+0.08,y+0.08,x+W-0.08,y+L-0.08,z+8.1),'#C9B48E');
+  box(x+0.15,y+0.12,x+W-0.15,y+0.62,z+8.1,z+17,'#FFFFFF'); poly(faceX(y+0.19,y+0.55,x+W-0.149,z+11,z+14),'#A9DCEF');
+  box(x+0.32,y+0.27,x+0.53,y+0.45,z+17,z+24,'#D65A35');
+  if (sh.cargo){ box(x+0.18,y+0.9,x+0.48,y+1.35,z+8.1,z+13.5,'#C98C55'); box(x+0.38,y+1.45,x+0.68,y+1.9,z+8.1,z+13.5,'#B07A45'); box(x+0.25,y+1.1,x+0.6,y+1.6,z+13.5,z+18.5,'#D9A066'); }
   ctx.globalAlpha=1;
 }
 function pushShips(items,o,now){
-  const berths=[o.y-0.1, o.y+2.05, o.y+3.15];
+  const c=o.y+3, berths=[o.x-0.1, o.x+2.05, o.x+3.15];
   (o.ships||[]).forEach((sh,i)=>{
-    let x0=SEA_X+0.35, cargo=false, alpha=1;
+    let y0=c+0.35, cargo=false, alpha=1;
     if (sh){ const st=shipState(sh,now);
       if (st==='sail'){ let p;
         if (now<sh.t0+MOVE_MS) p=(now-sh.t0)/MOVE_MS; else if (now>=sh.at-MOVE_MS){ p=(sh.at-now)/MOVE_MS; cargo=true; } else return;
-        x0+=p*14; alpha=Math.max(0,1-p*0.9); }
+        y0+=p*14; alpha=Math.max(0,1-p*0.9); }
       else cargo = st==='back';
     }
-    const y0=berths[i]??(o.y+3.15+i), a=P(x0,y0+0.85), b=P(x0+2.2,y0);
-    items.push({ship:{x0,y0,cargo,alpha}, x:x0,y:y0,w:2.2,h:0.85, l:Math.min(a[0],b[0])-10, r:Math.max(a[0],b[0])+10, t:Math.min(a[1],b[1])-20, b:Math.max(a[1],b[1])+32});
+    const x0=berths[i]??(o.x+3.15+i*1.1), a=P(x0,y0+2.2), b=P(x0+0.85,y0);
+    items.push({ship:{x0,y0,cargo,alpha}, x:x0,y:y0,w:0.85,h:2.2, l:Math.min(a[0],b[0])-10, r:Math.max(a[0],b[0])+10, t:Math.min(a[1],b[1])-24, b:Math.max(a[1],b[1])+16});
   });
 }
-function drawStation(o,t){
+function drawStation(o,t){   // building on the west, platform along the railway on the east
   const x=o.x, y=o.y, open=!!o.open, wall=open?'#E7C9A0':'#CBBFAE', roof=open?'#2F6B5A':'#7D8580';
   box(x+0.04,y+0.04,x+2.96,y+2.96,0,2,'#CFC8BA');
-  box(x+0.1,y+1.95,x+2.9,y+2.97,2,5,'#E3DDD1'); line(P(x+0.1,y+2.97,5.02),P(x+2.9,y+2.97,5.02),'#F4D27A',1.6);
-  box(x+0.3,y+0.2,x+2.7,y+1.55,2,28,wall);
-  for (let i=0;i<4;i++){ const a=x+0.45+i*0.58; poly(faceY(a,a+0.3,y+1.554,10,22),open?'#A9DCEF':'#8A7A66'); if (!open){ line(P(a,y+1.556,10),P(a+0.3,y+1.556,22),'#6E5A44',1.4); } }
-  poly(faceY(x+1.35,x+1.65,y+1.556,2,20),open?'#7A4E31':'#5E4A3A');
-  poly(faceX(y+0.35,y+1.4,x+2.704,10,22),shade(open?'#A9DCEF':'#8A7A66',-0.2));
-  const e=0.1, ym=y+0.88;
-  poly([P(x+0.3-e,y+0.2-e,28),P(x+2.7+e,y+0.2-e,28),P(x+2.7+e,ym,40),P(x+0.3-e,ym,40)],shade(roof,0.2));
-  poly([P(x+2.7,y+0.2,28),P(x+2.7,y+1.55,28),P(x+2.7,ym,40)],shade(wall,-0.22));
-  poly([P(x+0.3-e,y+1.55+e,28),P(x+2.7+e,y+1.55+e,28),P(x+2.7+e,ym,40),P(x+0.3-e,ym,40)],roof);
-  for (const a of [x+0.4,x+1.5,x+2.6]) line(P(a,y+2.55,5),P(a,y+2.55,21),'#55606A',1.4);
-  poly([P(x+0.2,y+1.55,21),P(x+2.8,y+1.55,21),P(x+2.8,y+2.8,19),P(x+0.2,y+2.8,19)],open?'#8E3B2F':'#8A7F76');
-  const c=P(x+1.5,y+1.57,33); disc(c[0],c[1],5,open?'#FFFFFF':'#D9D4CC'); ctx.strokeStyle='#38485A'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(c[0],c[1],5,0,Math.PI*2); ctx.stroke();
-  if (!open){ const s=P(x+2.3,y+2.6,5); ctx.fillStyle='#A0703F'; ctx.fillRect(s[0]-1,s[1]-16,2,16); ctx.fillStyle='#F4E9D8'; ctx.fillRect(s[0]-9,s[1]-24,18,10); ctx.fillStyle='#D65A35'; ctx.fillRect(s[0]-6,s[1]-20,12,2); }
+  box(x+1.95,y+0.1,x+2.97,y+2.9,2,5,'#E3DDD1'); line(P(x+2.97,y+0.1,5.02),P(x+2.97,y+2.9,5.02),'#F4D27A',1.6);
+  box(x+0.2,y+0.3,x+1.55,y+2.7,2,28,wall);
+  for (let i=0;i<4;i++){ const a=y+0.45+i*0.58; poly(faceX(a,a+0.3,x+1.554,10,22),shade(open?'#A9DCEF':'#8A7A66',-0.15)); if (!open) line(P(x+1.556,a,10),P(x+1.556,a+0.3,22),'#6E5A44',1.4); }
+  poly(faceX(y+1.35,y+1.65,x+1.556,2,20),open?'#7A4E31':'#5E4A3A');
+  poly(faceY(x+0.35,x+1.4,y+2.704,10,22),open?'#A9DCEF':'#8A7A66');
+  const e=0.1, xm=x+0.88;
+  poly([P(x+0.2-e,y+0.3-e,28),P(x+0.2-e,y+2.7+e,28),P(xm,y+2.7+e,40),P(xm,y+0.3-e,40)],shade(roof,0.2));
+  poly([P(x+0.2,y+2.7,28),P(x+1.55,y+2.7,28),P(xm,y+2.7,40)],wall);
+  poly([P(x+1.55+e,y+0.3-e,28),P(x+1.55+e,y+2.7+e,28),P(xm,y+2.7+e,40),P(xm,y+0.3-e,40)],roof);
+  for (const a of [y+0.4,y+1.5,y+2.6]) line(P(x+2.55,a,5),P(x+2.55,a,21),'#55606A',1.4);
+  poly([P(x+1.55,y+0.2,21),P(x+1.55,y+2.8,21),P(x+2.8,y+2.8,19),P(x+2.8,y+0.2,19)],open?'#8E3B2F':'#8A7F76');
+  const c=P(x+1.57,y+1.5,33); disc(c[0],c[1],5,open?'#FFFFFF':'#D9D4CC'); ctx.strokeStyle='#38485A'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(c[0],c[1],5,0,Math.PI*2); ctx.stroke();
+  if (!open){ const s=P(x+2.6,y+2.3,5); ctx.fillStyle='#A0703F'; ctx.fillRect(s[0]-1,s[1]-16,2,16); ctx.fillStyle='#F4E9D8'; ctx.fillRect(s[0]-9,s[1]-24,18,10); ctx.fillStyle='#D65A35'; ctx.fillRect(s[0]-6,s[1]-20,12,2); }
 }
-function drawHarbor(o,t){
-  const x=o.x, y=o.y, open=!!o.open;
+function drawHarbor(o,t){   // warehouse on land, pier running south into the bay
+  const x=o.x, y=o.y, open=!!o.open, c=y+3;
   box(x+0.04,y+0.04,x+2.96,y+2.96,0,2,open?'#C9C1B1':'#BDB6A8');
-  box(x+0.2,y+0.25,x+1.45,y+2.75,2,24,open?'#D9A066':'#B8A58F');
-  box(x+0.1,y+0.15,x+1.55,y+2.85,24,27,open?'#3F7FA8':'#7D8580');
-  poly(faceX(y+0.6,y+2.4,x+1.454,2,18),open?'#8C5E35':'#6E6256');
-  box(x+1.75,y+0.35,x+2.25,y+0.85,2,8,'#C98C55'); box(x+1.75,y+2.15,x+2.25,y+2.65,2,8,'#A8703F'); box(x+1.8,y+0.4,x+2.2,y+0.8,8,13,'#D9A066');
-  // pier over the sea
-  const py0=y+1.05, py1=y+1.75;
-  for (const u of [0.35,1.25,2.15]) for (const v of [py0+0.02,py1-0.1]) box(SEA_X+u,v,SEA_X+u+0.09,v+0.09,-26,-2,'#6E4E33');
-  if (open) box(x+2.6,py0,SEA_X+2.7,py1,-3,0,'#B98B5E');
-  else { box(x+2.6,py0,SEA_X+0.9,py1,-3,0,'#9C8466'); box(SEA_X+1.5,py0,SEA_X+2.7,py1,-3,0,'#9C8466'); }
-  for (let i=0;i<10;i++){ const a=x+2.7+i*0.3; if (!open && a>SEA_X+0.9 && a<SEA_X+1.5) continue; line(P(a,py0,0.01),P(a,py1,0.01),'#9C7350',1); }
-  const m=[x+2.55,y+2.5], top=P(m[0],m[1],46); line(P(m[0],m[1],2),top,open?'#E0B22F':'#9A8F7C',2.6);
-  const arm=P(x+3.6,y+2.5,44); line(top,arm,open?'#E0B22F':'#9A8F7C',2.2); line(arm,P(x+3.6,y+2.5,22),'#55606A',1);
+  box(x+0.25,y+0.2,x+2.75,y+1.45,2,24,open?'#D9A066':'#B8A58F');
+  box(x+0.15,y+0.1,x+2.85,y+1.55,24,27,open?'#3F7FA8':'#7D8580');
+  poly(faceY(x+0.6,x+2.4,y+1.454,2,18),open?'#8C5E35':'#6E6256');
+  box(x+0.35,y+1.75,x+0.85,y+2.25,2,8,'#C98C55'); box(x+2.15,y+1.75,x+2.65,y+2.25,2,8,'#A8703F'); box(x+0.4,y+1.8,x+0.8,y+2.2,8,13,'#D9A066');
+  if (!o.pv){
+    const px0=x+1.05, px1=x+1.75;
+    for (const u of [0.35,1.25,2.15]) for (const v of [px0+0.02,px1-0.1]) box(v,c+u,v+0.09,c+u+0.09,SEA_Z,-2,'#6E4E33');
+    if (open) box(px0,y+2.6,px1,c+2.7,-3,0,'#B98B5E');
+    else { box(px0,y+2.6,px1,c+0.9,-3,0,'#9C8466'); box(px0,c+1.5,px1,c+2.7,-3,0,'#9C8466'); }
+    for (let i=0;i<10;i++){ const a=y+2.7+i*0.3; if (!open && a>c+0.9 && a<c+1.5) continue; line(P(px0,a,0.01),P(px1,a,0.01),'#9C7350',1); }
+  }
+  const m=[x+2.5,y+2.55], top=P(m[0],m[1],46); line(P(m[0],m[1],2),top,open?'#E0B22F':'#9A8F7C',2.6);
+  const arm=P(x+2.5,y+3.6,44); line(top,arm,open?'#E0B22F':'#9A8F7C',2.2); line(arm,P(x+2.5,y+3.6,22),'#55606A',1);
 }
 function drawOilrig(o,t){
   const x=o.x, y=o.y, open=!!o.open, steel=open?'#C9CED3':'#9C8E80', R=open?'#D65A35':'#8A6A55';
-  for (const [a,b] of [[x+0.25,y+0.25],[x+1.65,y+0.25],[x+0.25,y+1.65],[x+1.65,y+1.65]]) box(a,b,a+0.12,b+0.12,-26,4,'#6B7178');
+  for (const [a,b] of [[x+0.25,y+0.25],[x+1.65,y+0.25],[x+0.25,y+1.65],[x+1.65,y+1.65]]) box(a,b,a+0.12,b+0.12,SEA_Z,4,'#6B7178');
   box(x+0.1,y+0.1,x+1.9,y+1.9,4,9,steel); poly(topQ(x+0.15,y+0.15,x+1.85,y+1.85,9.05),shade(steel,-0.08));
   box(x+1.2,y+0.25,x+1.8,y+0.85,9,18,R);
   const base=[[x+0.35,y+0.35],[x+1.05,y+0.35],[x+1.05,y+1.05],[x+0.35,y+1.05]], ap=P(x+0.7,y+0.7,70);
   for (const [a,b] of base) line(P(a,b,9),ap,open?'#E0B22F':'#8C7B66',1.6);
-  for (const z of [24,40,56]){ const k=1-(z-9)/61; const c=[x+0.7,y+0.7]; const q=base.map(([a,b])=>P(c[0]+(a-c[0])*k,c[1]+(b-c[1])*k,z)); poly(q,'rgba(0,0,0,0)',open?'#E0B22F':'#8C7B66',1); }
+  for (const z of [24,40,56]){ const k=1-(z-9)/61, q=base.map(([a,b])=>P(x+0.7+(a-x-0.7)*k,y+0.7+(b-y-0.7)*k,z)); poly(q,'rgba(0,0,0,0)',open?'#E0B22F':'#8C7B66',1); }
   const fb=P(x+1.9,y+1.6,14), ft=P(x+2.6,y+1.6,30); line(fb,ft,'#6B7178',1.6);
   if (open && o.job && Date.now()<o.job.at && !reduceMotion){ const f=Math.sin(t*12)*2; ell(ft[0],ft[1]-6,4+f*0.3,8+f,'#F4B21F'); ell(ft[0],ft[1]-4,2.2,4.5,'#FFF3B0'); }
   poly(topQ(x+0.2,y+1.2,x+0.8,y+1.8,9.1),open?'#4C9E44':'#7D8580');
+}
+function drawBridge(o,t){   // old arch bridge over the river; broken in the middle until repaired
+  const x=o.x, y=o.y, w=TYPES.bridge.w, open=!!o.open, stone=open?'#D9D1C2':'#B9AE9C';
+  for (const px of [x-0.25, x+w/2-0.2, x+w-0.15]) box(px,y+0.2,px+0.4,y+0.8,SEA_Z,2,shade(stone,-0.12));
+  const seg=(a,b)=>{ box(a,y+0.15,b,y+0.85,2,5,stone); poly(topQ(a,y+0.22,b,y+0.78,5.05),open?'#7A8389':'#8C8478');
+    for (const yy of [y+0.17,y+0.83]){ line(P(a,yy,5),P(b,yy,5),'#8C8478',1); line(P(a,yy,9),P(b,yy,9),open?'#B4483A':'#8A7F76',1.6); for (let px=a; px<=b+0.01; px+=0.4) line(P(px,yy,5),P(px,yy,9),open?'#B4483A':'#8A7F76',1.2); } };
+  if (open) seg(x-0.4,x+w+0.4); else { seg(x-0.4,x+w*0.42); seg(x+w*0.62,x+w+0.4); }
+  // arches between the piers
+  ctx.strokeStyle=shade(stone,-0.3); ctx.lineWidth=1.4;
+  for (const [a,b] of [[x-0.05,x+w/2-0.2],[x+w/2+0.2,x+w-0.15]]){ const m=(a+b)/2; ctx.beginPath(); const p0=P(a,y+0.85,2), pm=P(m,y+0.85,-4), p1=P(b,y+0.85,2); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(pm[0],pm[1],p1[0],p1[1]); ctx.stroke(); }
 }
 function drawPark(x,y){
   box(x+0.05,y+0.05,x+1.95,y+1.95,0,2,'#7FC25A');
@@ -1052,7 +1122,8 @@ function bubbleKind(w,o,t,h){
     if (!o.open) return fixedReady(o) ? 'sale' : null;
     if (o.t==='station'){ const tr=(o.trains||[]).find(tr=>tr&&t>=tr.at); return tr ? (TRADES[tr.k].sell?'coin':'goods') : null; }
     if (o.t==='harbor'){ let k=null; for (const sh of o.ships||[]){ const st=shipState(sh,t); if (st==='back') return 'goods'; if (st==='lost') k='wither'; } return k; }
-    return o.job && t>=o.job.at ? 'goods' : null;
+    if (o.t==='oilrig') return o.job && t>=o.job.at ? 'goods' : null;
+    return null;
   }
   if (T.steps && (o.b||0)<T.steps) return 'hammer';
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
@@ -1077,31 +1148,36 @@ function render(t){
   const wl=cam.x-W/2/z-80, wr=cam.x+W/2/z+80, wt=cam.y-H/2/z-140, wb=cam.y+H/2/z+80;
   const w=VW, nowMs=Date.now();
   // sea
-  poly([P(-70,-70,-26),P(N+70,-70,-26),P(N+70,N+70,-26),P(-70,N+70,-26)],'#86C9E3');
+  poly([P(-70,-70,SEA_Z),P(N+70,-70,SEA_Z),P(N+70,N+70,SEA_Z),P(-70,N+70,SEA_Z)],'#86C9E3');
   for (let i=0;i<14;i++){ const a=hash2(i,3), b=hash2(7,i), ph=reduceMotion?0:Math.sin(t*0.8+i)*0.4;
-    const wx=-14+a*(N+28), wy=N+2+b*14; if (i%2) line(P(wx+ph,wy,-26),P(wx+ph+1.4,wy,-26),'rgba(255,255,255,.55)',1.4); else line(P(wy,wx+ph,-26),P(wy,wx+ph+1.4,-26),'rgba(255,255,255,.55)',1.4); }
+    const wx=-14+a*(N+28), wy=N+2+b*14; if (i%2) line(P(wx+ph,wy,SEA_Z),P(wx+ph+1.4,wy,SEA_Z),'rgba(255,255,255,.55)',1.4); else line(P(wy,wx+ph,SEA_Z),P(wy,wx+ph+1.4,SEA_Z),'rgba(255,255,255,.55)',1.4); }
   // island sides
-  const E=SEA_X;   // the island ends at the beach; east of it is open sea
-  poly([P(0,N,0),P(E,N,0),P(E,N,-30),P(0,N,-30)],G.soilL); poly([P(E,N,0),P(E,0,0),P(E,0,-30),P(E,N,-30)],'#D9C08A');
-  poly([P(0,N,0),P(E,N,0),P(E,N,-5),P(0,N,-5)],G.lip); poly([P(E,N,0),P(E,0,0),P(E,0,-5),P(E,N,-5)],'#E9D39A');
-  line(P(0,N,-17),P(E,N,-17),shade(G.soilL,-0.12),1.5); line(P(E,N,-17),P(E,0,-17),shade('#D9C08A',-0.12),1.5);
-  line(P(0,N,-26),P(E,N,-26),'rgba(255,255,255,.7)',2); line(P(E,N,-26),P(E,0,-26),'rgba(255,255,255,.8)',2.5);
   // tiles
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
     const cx=(x-y)*TW/2, cy=(x+y+1)*TH/2;
     if (cx<wl||cx>wr||cy<wt||cy>wb) continue;
-    const tk=TERR[y*N+x]; if (tk===1) continue;
-    const own=w.owned(x,y), alt=(x+y)&1;
+    const tk=TERR[y*N+x], alt=(x+y)&1;
+    if (isWater(tk)){   // shallow water along shores and on the river; open sea is the plane underneath
+      const shore=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{ const X=x+dx, Y=y+dy; return X>=0&&Y>=0&&X<N&&Y<N&&!isWater(TERR[Y*N+X]); });
+      if (tk===5 || shore){ const c=tk===5?(alt?'#8FCFE6':'#8ACBE3'):(alt?'#9CD8EC':'#97D4EA'); poly(topQ(x,y,x+1,y+1,SEA_Z),c,c,0.6); }
+      if (tk===5 && !reduceMotion){ const ph=((t*0.35+hash2(x,y))%1); line(P(x+0.3,y+0.2+ph*0.6,SEA_Z),P(x+0.3,y+0.35+ph*0.6,SEA_Z),'rgba(255,255,255,.55)',1.2); }
+      continue;
+    }
+    const own=w.owned(x,y);
     const col = tk===4 ? (own?(alt?'#EED9A4':'#E9D39A'):(alt?'#E6DCBD':'#E1D6B4')) : tk===3 ? (alt?'#A7B78A':'#A0B183') : own?(alt?G.grassA:G.grassB):(alt?G.lockA:G.lockB);
     poly(topQ(x,y,x+1,y+1,0),col,col,0.6);
+    // low bank where land meets water in front of it, with a line of foam
+    const bank=tk===4?'#D9C08A':'#A88B60';
+    if (x+1<N && isWater(TERR[y*N+x+1])){ poly(faceX(y,y+1,x+1,SEA_Z,0),shade(bank,-0.18)); line(P(x+1,y,SEA_Z),P(x+1,y+1,SEA_Z),'rgba(255,255,255,.85)',2); }
+    if (y+1<N && isWater(TERR[(y+1)*N+x])){ poly(faceY(x,x+1,y+1,SEA_Z,0),bank); line(P(x,y+1,SEA_Z),P(x+1,y+1,SEA_Z),'rgba(255,255,255,.85)',2); }
     const hv=hash2(x,y);
     if (tk===0 && hv<0.12){ const [sx,sy]=P(x+0.3+hv*3,y+0.6,0); line([sx,sy],[sx-1,sy-4],shade(col,-0.14),1); line([sx+2,sy],[sx+3,sy-4],shade(col,-0.14),1); }
   }
   // owned outline
   ctx.lineCap='round';
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
-    if (!w.owned(x,y) || TERR[y*N+x]===1) continue;
-    const o=(X,Y)=>inMap(X,Y)&&w.owned(X,Y)&&TERR[Y*N+X]!==1;
+    if (!w.owned(x,y) || isWater(TERR[y*N+x])) continue;
+    const o=(X,Y)=>inMap(X,Y)&&w.owned(X,Y)&&!isWater(TERR[Y*N+X]);
     if (!o(x,y-1)) line(P(x,y),P(x+1,y),'rgba(255,255,255,.75)',2);
     if (!o(x+1,y)) line(P(x+1,y),P(x+1,y+1),'rgba(255,255,255,.75)',2);
     if (!o(x,y+1)) line(P(x,y+1),P(x+1,y+1),'rgba(255,255,255,.75)',2);
@@ -1311,7 +1387,7 @@ function addObj(t,x,y,ex){ const T=TYPES[t]; const o={id:S.nid++,t,x,y,b:0,...ex
 function paintRoad(tl){
   if (!inMap(tl.x,tl.y)) return;
   if (!HW.owned(tl.x,tl.y)){ toast('这块地还不属于小镇'); return; }
-  if (!buildable(tl.x,tl.y)) return;
+  if (!buildable(tl.x,tl.y) && TERR[tl.y*N+tl.x]!==2) return;
   if (objAt(HW,tl.x,tl.y)) return;
   if (S.coins<TYPES.road.cost){ toast('金币不够铺路'); return; }
   S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
@@ -1342,16 +1418,19 @@ const OIL_JOBS = {j4:{t:14400,goods:500}, j8:{t:28800,goods:900}, j16:{t:57600,g
 const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coins:80000}];   // cost to reach level 2..4
 const oilMul = o => [0,1,1.5,2,2.5][o.lv||1];
 const MOVE_MS = 25000;   // trains and ships take this long to pull out of / into view
-const FIXED_DESC = {station:'铁路边停用多年的老车站。修好后用火车买货、卖货。', harbor:'东海岸的旧码头。修好后派货船出海，运回大批货物。', oilrig:'近海的废弃油井。修好后接采油订单，原油可以当货物用。'};
-function fixedReady(o){ return HW.owned(o.x,o.y) && S.level>=TYPES[o.t].need.lv; }
+const FIXED_DESC = {station:'西边铁路旁停用多年的老车站。修好后用火车买货、卖货。', harbor:'南边海湾里的旧码头。修好后派货船出海，运回大批货物。', oilrig:'近海的废弃油井。修好后接采油订单，原油可以当货物用。', bridge:'横跨大江的老桥，年久失修。修好后才能买下江对岸的土地。'};
+// a facility is repaired from land the town owns; the bridge from its western bank
+const fixedLand = o => o.t==='bridge' ? HW.owned(o.x-1,o.y) : HW.owned(o.x,o.y);
+const bridgeOpen = () => S.objs.some(o=>o.t==='bridge'&&o.open);
+function fixedReady(o){ return fixedLand(o) && S.level>=TYPES[o.t].need.lv; }
 function unlockFixed(o){
   const T=TYPES[o.t], nd=T.need; if (o.open) return;
-  if (!HW.owned(o.x,o.y)){ toast(`先把${T.name}所在的这块地买下来`); return; }
+  if (!fixedLand(o)){ toast(o.t==='bridge'?'先把江这边、桥头那块地买下来':`先把${T.name}所在的这块地买下来`); return; }
   if (S.level<nd.lv){ toast(`${T.name} ${nd.lv} 级才能修复`); return; }
   if (S.coins<nd.coins){ toast(`金币不够：修复要 ${fmtNum(nd.coins)} 金币`); return; }
   S.coins-=nd.coins; o.open=true; addXP(T.xp||0); S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
   if (o.t==='station') o.trains=[null]; if (o.t==='harbor') o.ships=[null];
-  puff(o); burst(); toast(`${T.name}修好了！${o.t==='station'?'站台上停着一列火车，可以买货卖货了':o.t==='harbor'?'码头里有一艘货船，可以出海运货了':'可以接采油订单了'}`);
+  puff(o); burst(); toast(`${T.name}修好了！${o.t==='station'?'站台上停着一列火车，可以买货卖货了':o.t==='harbor'?'码头里有一艘货船，可以出海运货了':o.t==='bridge'?'江对岸的土地可以扩建了':'可以接采油订单了'}`);
   touch(); refreshCard(); if (sheetKind) renderSheet();
 }
 function shipState(sh,t){ if (!sh) return 'idle'; const R=ROUTES[sh.k], now=t||Date.now(); if (now<sh.at) return 'sail'; return now-sh.at > R.t*2000 ? 'lost' : 'back'; }
@@ -1412,6 +1491,7 @@ function fixedTap(o){
   if (o.t==='station'){ const i=o.trains.findIndex(tr=>tr&&t>=tr.at); if (i>=0) return finishTrade(o,i); }
   if (o.t==='harbor'){ const i=o.ships.findIndex(sh=>sh&&shipState(sh,t)!=='sail'); if (i>=0) return unloadShip(o,i); }
   if (o.t==='oilrig' && o.job && t>=o.job.at) return collectOil(o);
+  if (o.t==='bridge') return openCard(o);
   closeCard(); sheetTarget=o.id; openSheet(o.t);
 }
 function interact(o){
@@ -1466,14 +1546,14 @@ function healPatient(o){
 /* ================= neighbors & gifts ================= */
 function genTown(nb){
   const r=mulberry32(nb.seed), objs=[], g=new Int32Array(N*N); let id=1;
-  const lo=11, hi=25, inside=(x,y)=>x>=lo&&y>=lo&&x<hi&&y<hi;
+  const lo=23, hi=37, inside=(x,y)=>x>=lo&&y>=lo&&x<hi&&y<hi;
   const free=(x,y,w,h)=>{ for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){ if(!inside(x+dx,y+dy)||g[(y+dy)*N+x+dx]) return false; } return true; };
   const put=(t,x,y,ex)=>{ const T=TYPES[t]; if(!free(x,y,T.w,T.h)) return null; const o={id:id++,t,x,y,b:T.steps||0,...ex}; objs.push(o); for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) g[(y+dy)*N+x+dx]=o.id; return o; };
   const road=(x,y)=>inside(x,y)&&g[y*N+x]&&objs[g[y*N+x]-1].t==='road';
   const adj=(x,y,w,h)=>{ for(let d=0;d<w;d++) if(road(x+d,y-1)||road(x+d,y+h)) return true; for(let d=0;d<h;d++) if(road(x-1,y+d)||road(x+w,y+d)) return true; return false; };
-  for (let x=lo;x<hi;x++){ put('road',x,15); put('road',x,21); }
-  for (let y=lo;y<hi;y++){ if (y!==15&&y!==21) put('road',18,y); }
-  put('hall',16,13);
+  for (let x=lo;x<hi;x++){ put('road',x,27); put('road',x,33); }
+  for (let y=lo;y<hi;y++){ if (y!==27&&y!==33) put('road',30,y); }
+  put('hall',28,25);
   const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv);
   for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
   const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
@@ -1602,7 +1682,7 @@ function expandTap(tl){
   if (!inMap(tl.x,tl.y)) return;
   const bx=Math.floor(tl.x/BLK), by=Math.floor(tl.y/BLK);
   if (S.owned[by*NB+bx]) return;
-  if (!blockAvail(bx,by)){ toast('只能买和小镇相连的土地'); return; }
+  if (!blockAvail(bx,by)){ toast(BLOCK_EAST[by*NB+bx]&&!bridgeOpen()?'江对岸的地要先修复跨江大桥':'只能买和小镇相连的土地'); return; }
   openExpandCard(bx,by);
 }
 
@@ -1666,7 +1746,7 @@ window.addEventListener('keydown',e=>{
 });
 $('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
 $('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
-$('zhome').onclick=()=>centerOn(18,18);
+$('zhome').onclick=()=>centerOn(HOME_X,HOME_Y);
 
 /* ================= UI: sheets ================= */
 let sheetKind=null, shopTab='house';
@@ -1781,7 +1861,7 @@ function drawSheet(){
       <li>人口够了就能扩地；人口决定小镇星级。每天去好友家帮忙、收礼物。</li>
       <li>派出所、消防站、诊所和医院、学校和图书馆覆盖周围一片区域，覆盖到的住宅和商店收入更高。</li>
       <li>在线时偶尔会来小偷（派出所覆盖的地方不会来），30 秒内点它抓住；有诊所或医院后，点红十字救治生病的居民。</li>
-      <li>地图是固定的：北边有铁路和老火车站，西北是山，东边是海和旧码头，近海有一口油井。买下那块地、等级够了就能修复，修好后可以买火车、买货船、接采油订单。</li>
+      <li>地图是固定的：背面两边是连绵的雪山，正面两边是沙滩和大海；一条大江从北边山谷流进南海，江上有座老桥；铁路沿西边山脚从隧道里穿出来，旁边是老火车站；南边海湾有旧码头，近海有一口油井。买下那块地、等级够了就能修复，修好后可以买火车、买货船、接采油订单。</li>
       <li>离开游戏时作物和商店照样计时，回来就能收。</li></ul>
       ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
@@ -1860,14 +1940,15 @@ function renderCard(){
   } else if (T.cat==='fixed'){
     lines.push(FIXED_DESC[o.t]);
     if (!o.open){
-      const nd=T.need, own=HW.owned(o.x,o.y);
-      lines.push(`修复条件：<span class="${own?'':'warn'}">买下这块地</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
+      const nd=T.need, own=fixedLand(o);
+      lines.push(`修复条件：<span class="${own?'':'warn'}">${o.t==='bridge'?'买下桥头这块地':'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
       acts.push(`<button class="btn sun" data-act="unlockFixed" ${own&&S.level>=nd.lv&&S.coins>=nd.coins?'':'disabled'}>修复${T.name}</button>`);
     } else {
       if (o.t==='station') lines.push(`火车 ${o.trains.length} 列，在站 ${o.trains.filter(tr=>!tr).length} 列`);
       if (o.t==='harbor') lines.push(`货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`);
       if (o.t==='oilrig') lines.push(`${o.lv} 级油井 · 出油 ×${oilMul(o)}${o.job?` · ${t<o.job.at?fmtTime((o.job.at-t)/1000)+' 后出油':'<b>可以收油了</b>'}`:''}`);
-      acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
+      if (o.t==='bridge') lines.push('大桥已经通车，江对岸的土地可以扩建了');
+      else acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
     }
   } else if (T.cat==='landmark'){
     lines.push(`全镇住宅和商店收入 <b>+${T.town}%</b>`);
@@ -1932,10 +2013,10 @@ function visit(id){
   showTown(nbWorld(id));
 }
 function showTown(w){
-  closeSheet(); setMode('select'); VW=w; centerOn(18,18); cam.z=Math.max(cam.z,0.8);
+  closeSheet(); setMode('select'); VW=w; centerOn(HOME_X,HOME_Y); cam.z=Math.max(cam.z,0.8);
   renderVisit(); renderQuest(); renderModebar();
 }
-function goHome(){ VW=HW; centerOn(18,18); renderVisit(); renderQuest(); renderModebar(); }
+function goHome(){ VW=HW; centerOn(HOME_X,HOME_Y); renderVisit(); renderQuest(); renderModebar(); }
 function showModal(html){ const m=$('modal'); m.innerHTML=`<div class="box">${html}</div>`; m.hidden=false; }
 function closeModal(){ $('modal').hidden=true; }
 
@@ -2083,8 +2164,8 @@ const NET = {
     try {
       const t=await this.rpc('st_town',{p_id:uid});
       if (!t || !t.save){ toast('这位镇长的小镇还没上传'); return; }
-      const owned=Array.isArray(t.save.owned)?t.save.owned.map(Boolean):[];
-      const w=makeWorld(cleanObjs(t.save.objs),(x,y)=>inMap(x,y)&&!!owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)],false);
+      const shift=t.save.mapv?0:MAP_SHIFT, owned=(t.save.mapv?(t.save.owned||[]):upgradeOwned(t.save.owned)).map(Boolean);
+      const w=makeWorld(cleanObjs(t.save.objs).map(o=>({...o,x:o.x+shift,y:o.y+shift})),(x,y)=>inMap(x,y)&&!!owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)],false);
       w.nb=this.friendNb(t); nbWorlds[w.nb.id]=w;
       const f=this.friends.find(x=>x.id===uid), h=nbHelp(w.nb.id);
       h.left = f ? Math.min(h.left, Math.max(0,5-(f.helps||0))) : 0;
@@ -2307,7 +2388,7 @@ function renderCardLive(){ // re-render only when the countdown text would chang
 function bootWorld(){
   HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
   cars=[]; carWorld=null; mode='select'; placing=null; ghost=null; closeCard();
-  centerOn(18,18); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD();
+  centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD();
 }
 function start(){
   S = migrate(load());
