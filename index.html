@@ -190,6 +190,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .gpick .btn{justify-content:center}
 .visit:not([hidden]) ~ .toasts{top:calc(var(--hud-h) + 84px)}
 .h3n{font-family:var(--f-body);font-weight:900;font-size:15px;color:var(--muted);margin-left:6px}
+.ln .off{color:var(--muted);opacity:.7}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -268,8 +269,11 @@ function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
 /* ================= content ================= */
-const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',decor:'装饰',inv:'仓库',road:'道路',special:'地标',wild:'荒地'};
+const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'设施',decor:'装饰',landmark:'地标',inv:'仓库',road:'道路',special:'市政',wild:'荒地'};
 const TYPES = {
+  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:44,fx:[13,6],need:{lv:6,coins:3000},xp:60},
+  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[30,13],need:{lv:8,coins:6000},xp:80},
+  oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[34,27],need:{lv:15,coins:20000},xp:150},
   hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
   road:{name:'道路',cat:'road',w:1,h:1,cost:10,lv:1,flat:true},
   wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
@@ -277,35 +281,47 @@ const TYPES = {
   // 住宅
   cabin:{name:'木板屋',cat:'house',w:2,h:2,cost:100,lv:1,steps:2,pop:6,rent:25,time:300,xp:6,art:{wall:'#E8C28C',roof:'#C2553A',H:18,roofType:'gable',roofH:15,wood:true}},
   brick:{name:'砖瓦房',cat:'house',w:2,h:2,cost:350,lv:2,steps:3,pop:12,rent:70,time:900,xp:12,art:{wall:'#D98B68',roof:'#6B4E3D',H:22,roofType:'pyramid',roofH:16,chimney:true}},
+  row:{name:'联排小楼',cat:'house',w:2,h:2,cost:600,lv:3,steps:3,pop:16,rent:100,time:1200,xp:16,art:{wall:'#EAD7B8',roof:'#8E3B2F',H:26,floors:2,roofType:'gable',roofH:14}},
   cottage:{name:'小洋楼',cat:'house',w:2,h:2,cost:1000,lv:4,steps:4,pop:22,rent:200,time:1800,xp:25,art:{wall:'#F4EEDF',roof:'#3F7FA8',H:36,floors:2,roofType:'gable',roofH:15}},
   apartment:{name:'公寓楼',cat:'house',w:2,h:2,cost:2800,lv:6,steps:5,pop:40,rent:470,time:3600,xp:45,art:{wall:'#E8D3B2',roof:'#8C7B6A',H:58,floors:4,roofType:'flat'}},
   villa:{name:'花园别墅',cat:'house',w:3,h:3,cost:7000,lv:8,steps:6,pop:60,rent:1350,time:7200,xp:80,art:{wall:'#FFFDF8',roof:'#2F6B5A',H:36,floors:2,roofType:'pyramid',roofH:22,garden:true,m:0.55}},
   tower:{name:'高层住宅',cat:'house',w:3,h:3,cost:16000,lv:11,steps:7,pop:130,rent:3600,time:14400,xp:150,art:{wall:'#CBD7E0',roof:'#56636E',H:112,floors:8,roofType:'flat',m:0.42,glass:true}},
+  seaview:{name:'海景公寓',cat:'house',w:3,h:3,cost:26000,lv:14,steps:8,pop:200,rent:5400,time:21600,xp:220,art:{wall:'#E3F0F6',roof:'#3F7FA8',H:96,floors:7,roofType:'flat',m:0.4,glass:true,balcony:true}},
   // 商业
   breakfast:{name:'早餐铺',cat:'shop',w:2,h:2,cost:200,lv:1,steps:2,goods:10,income:55,time:600,xp:8,art:{wall:'#FCE8C4',roof:'#E0703E',H:20,roofType:'gable',roofH:12,awning:'#E0703E'}},
   grocery:{name:'杂货店',cat:'shop',w:2,h:2,cost:600,lv:2,steps:3,goods:25,income:155,time:1800,xp:14,art:{wall:'#DCEBCF',roof:'#7FA36A',H:22,roofType:'flat',awning:'#4C9E44',sign:'#2F6B3A'}},
+  tea:{name:'奶茶店',cat:'shop',w:2,h:2,cost:1000,lv:3,steps:3,goods:30,income:200,time:2700,xp:18,art:{wall:'#FFF0DE',roof:'#E58FA8',H:20,roofType:'flat',awning:'#E58FA8',sign:'#C9577A'}},
   bakery:{name:'面包房',cat:'shop',w:2,h:2,cost:1500,lv:3,steps:3,goods:40,income:290,time:3600,xp:24,art:{wall:'#F6D6AE',roof:'#9C5B3B',H:22,roofType:'pyramid',roofH:14,awning:'#C9473A',chimney:true}},
   florist:{name:'花店',cat:'shop',w:2,h:2,cost:3000,lv:5,steps:4,goods:60,income:505,time:7200,xp:36,art:{wall:'#FBE2E9',roof:'#C9839C',H:24,roofType:'flat',awning:'#E06C9F',sign:'#A94A72',pots:true}},
+  bookstore:{name:'书店',cat:'shop',w:2,h:2,cost:4000,lv:6,steps:4,goods:70,income:640,time:9000,xp:40,art:{wall:'#E6DCC8',roof:'#4F6E58',H:24,roofType:'gable',roofH:12,awning:'#4F6E58',chimney:true}},
   inn:{name:'小旅馆',cat:'shop',w:3,h:3,cost:6000,lv:7,steps:5,goods:100,income:990,time:14400,xp:60,art:{wall:'#EFDFC2',roof:'#4D6E9C',H:48,floors:3,roofType:'gable',roofH:18,awning:'#4D6E9C',m:0.35}},
+  cafe:{name:'咖啡馆',cat:'shop',w:2,h:2,cost:9000,lv:9,steps:5,goods:120,income:1300,time:16200,xp:70,art:{wall:'#C8A07A',roof:'#4A3426',H:22,roofType:'flat',awning:'#3B2B22',sign:'#3B2B22',pots:true}},
   cinema:{name:'电影院',cat:'shop',w:3,h:3,cost:14000,lv:10,steps:6,goods:160,income:2070,time:21600,xp:110,art:{wall:'#3F4B6C',roof:'#2D3550',H:42,roofType:'flat',awning:'#E8B52F',sign:'#E8B52F',m:0.3,marquee:true}},
   mall:{name:'百货大楼',cat:'shop',w:3,h:3,cost:32000,lv:13,steps:7,goods:300,income:4320,time:28800,xp:200,art:{wall:'#E4E9EE',roof:'#9AA6B0',H:64,floors:4,roofType:'flat',awning:'#D65A35',sign:'#D65A35',m:0.25,glass:true}},
+  arcade:{name:'游乐中心',cat:'shop',w:3,h:3,cost:40000,lv:15,steps:8,goods:400,income:6400,time:36000,xp:260,art:{wall:'#6C55C9',roof:'#3F2F8A',H:40,roofType:'flat',awning:'#F4B21F',sign:'#F4B21F',m:0.3,marquee:true}},
   // 农业
   farm:{name:'农田',cat:'farm',w:2,h:2,cost:50,lv:1,draw:'farm',hz:16,xp:2},
   // 公共
   park:{name:'街心公园',cat:'public',w:2,h:2,cost:300,lv:1,steps:2,cap:40,xp:10,draw:'park',hz:30},
-  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true}},
-  school:{name:'小学',cat:'public',w:3,h:3,cost:2500,lv:4,steps:4,cap:150,xp:40,art:{wall:'#F2C879',roof:'#B4483A',H:32,floors:2,roofType:'gable',roofH:16,flag:true,m:0.3}},
-  fire:{name:'消防站',cat:'public',w:2,h:2,cost:3500,lv:6,steps:4,cap:160,xp:50,art:{wall:'#D64A3A',roof:'#9E2F25',H:28,roofType:'flat',garage:true}},
-  library:{name:'图书馆',cat:'public',w:2,h:2,cost:6000,lv:8,steps:5,cap:220,xp:70,art:{wall:'#ECE4D2',roof:'#5D6F80',H:30,roofType:'pyramid',roofH:14,columns:true}},
-  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3}},
+  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,svc:'health',R:4,beds:3,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true}},
+  police:{name:'派出所',cat:'public',w:2,h:2,cost:1500,lv:4,steps:3,cap:60,xp:25,svc:'safety',R:5,art:{wall:'#EEF2F6',roof:'#2F4F7F',H:26,roofType:'flat',door:'#2F4F7F',siren:true}},
+  school:{name:'小学',cat:'public',w:3,h:3,cost:2500,lv:4,steps:4,cap:150,xp:40,svc:'edu',R:5,art:{wall:'#F2C879',roof:'#B4483A',H:32,floors:2,roofType:'gable',roofH:16,flag:true,m:0.3}},
+  fire:{name:'消防站',cat:'public',w:2,h:2,cost:3500,lv:6,steps:4,cap:160,xp:50,svc:'fire',R:6,art:{wall:'#D64A3A',roof:'#9E2F25',H:28,roofType:'flat',garage:true}},
+  library:{name:'图书馆',cat:'public',w:2,h:2,cost:6000,lv:8,steps:5,cap:220,xp:70,svc:'edu',R:6,art:{wall:'#ECE4D2',roof:'#5D6F80',H:30,roofType:'pyramid',roofH:14,columns:true}},
+  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,svc:'health',R:7,beds:8,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3}},
   stadium:{name:'体育馆',cat:'public',w:3,h:3,cost:25000,lv:12,steps:7,cap:700,xp:180,draw:'stadium',hz:34},
+  // 地标：全镇加成，每样只能建一座
+  clocktower:{name:'钟楼',cat:'landmark',w:2,h:2,cost:20000,lv:10,steps:6,xp:100,town:5,unique:true,draw:'clocktower',hz:112},
+  ferris:{name:'摩天轮',cat:'landmark',w:3,h:3,cost:60000,lv:16,steps:8,xp:200,town:8,unique:true,draw:'ferris',hz:122},
   // 装饰
   tree:{name:'小树',cat:'decor',w:1,h:1,cost:20,lv:1,bonus:1,xp:1,draw:'tree',hz:34},
   flowers:{name:'花坛',cat:'decor',w:1,h:1,cost:60,lv:1,bonus:2,xp:2,draw:'flowers',hz:12},
   bench:{name:'长椅',cat:'decor',w:1,h:1,cost:80,lv:2,bonus:2,xp:2,draw:'bench',hz:14},
   lamp:{name:'路灯',cat:'decor',w:1,h:1,cost:120,lv:3,bonus:2,xp:3,draw:'lamp',hz:36},
+  windmill:{name:'小风车',cat:'decor',w:1,h:1,cost:300,lv:4,bonus:3,xp:4,draw:'windmill',hz:44},
   fountain:{name:'喷泉',cat:'decor',w:2,h:2,cost:900,lv:4,bonus:5,xp:10,draw:'fountain',hz:30},
   sakura:{name:'樱花树',cat:'decor',w:1,h:1,cost:400,lv:5,bonus:3,xp:5,draw:'sakura',hz:36},
+  pond:{name:'荷花池',cat:'decor',w:2,h:2,cost:1200,lv:6,bonus:6,xp:10,draw:'pond',hz:8},
   statue:{name:'铜像',cat:'decor',w:1,h:1,cost:1500,lv:7,bonus:4,xp:12,draw:'statue',hz:40},
   gazebo:{name:'凉亭',cat:'decor',w:2,h:2,cost:2500,lv:9,bonus:7,xp:20,draw:'gazebo',hz:40},
 };
@@ -330,21 +346,38 @@ const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
 const witherAfter = C => Math.max(C.t*3, C.t+WITHER_MIN);   // seconds after planting
 
+/* ================= fixed terrain ================= */
+// The map is laid out in advance: sea along the east coast behind a beach, and a railway across the north that runs
+// into a tunnel in the north-west mountains. The station, harbour and oil rig sit at fixed places and are repaired, not bought.
+const SEA_X = 33, BEACH_X = 31, RAIL_Y = 9;
+const TERR = new Uint8Array(N*N);          // 0 land, 1 sea, 2 railway, 3 mountain, 4 beach
+for (let y=0;y<N;y++) for (let x=0;x<N;x++){
+  let k=0;
+  if (x>=SEA_X) k=1;
+  else if (x + y*1.1 + hash2(x*3+1,y*5+2)*1.8 < 13) k=3;
+  else if (y===RAIL_Y && x<SEA_X-1) k=2;
+  else if (x>=BEACH_X) k=4;
+  TERR[y*N+x]=k;
+}
+const buildable = (x,y) => x>=0 && y>=0 && x<N && y<N && (TERR[y*N+x]===0 || TERR[y*N+x]===4);
+let RAIL_X0 = 0; while (RAIL_X0<N && TERR[RAIL_Y*N+RAIL_X0]!==2) RAIL_X0++;     // tunnel mouth
+
 /* ================= state ================= */
 let S = null;
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,built:{}},
-    q:0, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, welcomed:false};
+    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,built:{}},
+    q:0, qv:2, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
   for (const [bx,by] of [[2,2],[3,2],[2,3],[3,3]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=12; x<24; x++) add('road', x, 18);
   add('hall', 17, 16);
+  for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], FIXED_INIT[k]());
   const r = mulberry32(20110401), occ = new Set();
   for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
-    if (occ.has(y*N+x)) continue;
+    if (occ.has(y*N+x) || !buildable(x,y)) continue;
     const inStart = x>=12&&x<24&&y>=12&&y<24;
     if (inStart && y>=15 && y<=21 && x>=13 && x<=22) continue;
     if (r() < (inStart?0.07:0.14)) add(r()<0.78?'wild':'rock', x, y, {v:Math.floor(r()*3)});
@@ -358,8 +391,22 @@ function migrate(d){
   out.stats = Object.assign(newState().stats, d.stats||{});
   out.stats.built = Object.assign({}, (d.stats&&d.stats.built)||{});
   out.objs = d.objs.filter(o => TYPES[o.t]);
+  if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
+  out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
+  fitTerrain(out);
   return out;
+}
+const FIXED = ['station','harbor','oilrig'];
+const FIXED_INIT = {station:()=>({open:false,trains:[]}), harbor:()=>({open:false,ships:[]}), oilrig:()=>({open:false,lv:1,job:null})};
+function fitTerrain(s){
+  for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, ...FIXED_INIT[k]()});
+  const fx=new Set();
+  for (const o of s.objs){ const T=TYPES[o.t]; if (T.cat==='fixed') for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) fx.add((o.y+dy)*N+o.x+dx); }
+  s.objs=s.objs.filter(o=>{ const T=TYPES[o.t]; if (T.cat==='fixed') return true;
+    for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy;
+      if (!buildable(X,Y) || fx.has(Y*N+X)){ if (T.cat==='decor') s.inv[o.t]=(s.inv[o.t]||0)+1; else if (T.cost) s.coins+=T.cost; return false; } }
+    return true; });
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
 function load(){ try{ const t = localStorage.getItem(SAVE_KEY); return t?JSON.parse(t):null; }catch(e){ return null; } }
@@ -393,7 +440,7 @@ function canPlace(w,tk,x,y,ignoreId){
   const T=TYPES[tk];
   for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){
     const X=x+dx, Y=y+dy;
-    if (!inMap(X,Y) || !w.owned(X,Y)) return false;
+    if (!inMap(X,Y) || !w.owned(X,Y) || !buildable(X,Y)) return false;
     const id=w.grid[Y*N+X]; if (id && id!==ignoreId) return false;
   }
   return true;
@@ -420,6 +467,14 @@ function decorBonus(o){
   }
   return Math.min(DECOR_CAP, b);
 }
+// Services: a public building covers R tiles around its footprint; each kind of service covering a house or shop adds SVC_BONUS %.
+const SVC = {safety:'治安', fire:'消防', health:'医疗', edu:'教育'}, SVC_BONUS = 5;
+function gap(a,TA,b,TB){ return Math.max(0, b.x-(a.x+TA.w-1), a.x-(b.x+TB.w-1), b.y-(a.y+TA.h-1), a.y-(b.y+TB.h-1)); }
+function servicesOf(o, objs){ const T=TYPES[o.t], got={};
+  for (const d of objs||S.objs){ const D=TYPES[d.t]; if (!D.svc || got[D.svc] || !isBuilt(d)) continue; if (gap(o,T,d,D)<=D.R) got[D.svc]=true; }
+  return got; }
+function townBonus(){ let b=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.town && isBuilt(d)) b+=D.town; } return b; }
+function incomeBonus(o){ return decorBonus(o) + SVC_BONUS*Object.keys(servicesOf(o)).length + townBonus(); }
 const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
 function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,n)/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
 function blockAvail(bx,by){
@@ -466,14 +521,22 @@ const QUESTS = [
   {t:'开荒', d:'清理 3 处野树或石头（每次 1 体力）。', g:3, p:()=>S.stats.clear, r:{coins:60,xp:12}},
   {t:'步步高升', d:'升到 4 级。', g:4, p:()=>S.level, r:{coins:300,xp:0,energy:5}},
   {t:'拓荒', d:'点“扩地”，买下一块相邻的土地。', g:1, p:()=>S.stats.expand, r:{coins:300,xp:30}},
+  {t:'守护小镇', d:'建一座派出所。它覆盖的建筑不会来小偷，收入也更高。', g:1, p:()=>countBuilt(T=>T.svc==='safety'), r:{coins:300,xp:30}},
   {t:'商业街', d:'拥有 3 家已建好的商店。', g:3, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:300,xp:30}},
+  {t:'救死扶伤', d:'建好诊所后，居民生病时房子上会冒出红十字，点一下送去救治。', g:1, p:()=>S.stats.heal, r:{coins:300,xp:30}},
   {t:'二星小镇', d:'人口达到 120。', g:120, p:()=>popStats().pop, r:{coins:500,xp:40}},
   {t:'中坚力量', d:'升到 7 级。', g:7, p:()=>S.level, r:{coins:800,xp:0,energy:8}},
+  {t:'火车进站', d:'买下北边铁路旁的那块地，修复老火车站，完成一趟买货或卖货。', g:1, p:()=>S.stats.train, r:{coins:1000,xp:60}},
   {t:'三星小镇', d:'人口达到 350。', g:350, p:()=>popStats().pop, r:{coins:1500,xp:80}},
   {t:'繁华街区', d:'拥有 6 家已建好的商店。', g:6, p:()=>countBuilt(T=>T.cat==='shop'), r:{coins:2000,xp:100}},
   {t:'镇长之路', d:'升到 10 级。', g:10, p:()=>S.level, r:{coins:3000,xp:0,energy:10}},
   {t:'四星小镇', d:'人口达到 800。', g:800, p:()=>popStats().pop, r:{coins:6000,xp:200}},
   {t:'五星小镇', d:'人口达到 1600。', g:1600, p:()=>popStats().pop, r:{coins:15000,xp:400}},
+  {t:'扬帆起航', d:'把小镇扩到东边海岸，修复旧码头，派船出海运一次货。', g:1, p:()=>S.stats.ship, r:{coins:5000,xp:300}},
+  {t:'海上油井', d:'修复近海的油井，完成一次采油。', g:1, p:()=>S.stats.oil, r:{coins:20000,xp:500}},
+  {t:'城市地标', d:'建一座钟楼，全镇收入 +5%。', g:1, p:()=>countBuilt(T=>T.cat==='landmark'), r:{coins:8000,xp:300}},
+  {t:'海景生活', d:'建一座海景公寓。', g:1, p:()=>S.stats.built.seaview||0, r:{coins:10000,xp:400}},
+  {t:'欢乐小镇', d:'建一座摩天轮。', g:1, p:()=>S.stats.built.ferris||0, r:{coins:20000,xp:500}},
 ];
 
 /* ================= canvas & camera ================= */
@@ -544,6 +607,13 @@ function drawObj(o, t){
     case 'fountain': return drawFountain(o.x,o.y,t);
     case 'statue': return drawStatue(o.x,o.y);
     case 'gazebo': return drawGazebo(o.x,o.y);
+    case 'station': return drawStation(o,t);
+    case 'harbor': return drawHarbor(o,t);
+    case 'oilrig': return drawOilrig(o,t);
+    case 'clocktower': return drawClocktower(o.x,o.y,t);
+    case 'ferris': return drawFerris(o.x,o.y,t);
+    case 'windmill': return drawWindmill(o.x,o.y,t);
+    case 'pond': return drawPond(o.x,o.y,t);
   }
   if (T.art) drawBuilding(T, o.x, o.y, t);
 }
@@ -630,6 +700,8 @@ function drawBuilding(T, x, y, t){
     poly([P(a-0.05,d+0.05,top),P(b+0.05,d+0.05,top),ap],R); poly([P(b+0.05,d+0.05,top),P(b+0.05,c-0.05,top),ap],shade(R,-0.2));
     line(ap,[ap[0],ap[1]-8],'#38485A',1.2); poly([[ap[0],ap[1]-8],[ap[0]+7,ap[1]-6],[ap[0],ap[1]-4]],'#E0703E');
   }
+  if (A.siren){ const on=reduceMotion||Math.floor(t*3)%2===0; box(xm-0.22,ym-0.08,xm-0.06,ym+0.08,H+4,H+8,on?'#3F7FE0':'#2A4E8F'); box(xm+0.06,ym-0.08,xm+0.22,ym+0.08,H+4,H+8,on?'#8F2A2A':'#E25555'); poly(faceY(x0+0.25,x1-0.25,y1+0.006,H-9,H-3),'#2F4F7F'); }
+  if (A.balcony){ for (let f=1; f<floors; f++){ const z=3+f*fh; box(x0+0.1,y1,x1-0.1,y1+0.12,z,z+1.5,'#FFFFFF'); } }
   if (A.flag){
     const base=P(x0+0.25,y0+0.25,H+(A.roofH||0)*0.2), top=[base[0],base[1]-28];
     line(base,top,'#55606A',1.4);
@@ -725,6 +797,172 @@ function drawGazebo(x,y){
   const c00=P(x+0.2-e,y+0.2-e,z), c10=P(x+1.8+e,y+0.2-e,z), c11=P(x+1.8+e,y+1.8+e,z), c01=P(x+0.2-e,y+1.8+e,z);
   poly([c00,c10,ap],shade(R,0.25)); poly([c00,c01,ap],shade(R,0.1)); poly([c01,c11,ap],R); poly([c11,c10,ap],shade(R,-0.2));
 }
+function pyramidRoof(x0,y0,x1,y1,z,apz,R){
+  const ap=P((x0+x1)/2,(y0+y1)/2,apz), c00=P(x0,y0,z), c10=P(x1,y0,z), c11=P(x1,y1,z), c01=P(x0,y1,z);
+  poly([c00,c10,ap],shade(R,0.25)); poly([c00,c01,ap],shade(R,0.1)); poly([c01,c11,ap],R); poly([c11,c10,ap],shade(R,-0.2));
+}
+function drawClocktower(x,y,t){
+  groundShadow(x+0.2,y+0.2,x+1.8,y+1.8);
+  box(x+0.12,y+0.12,x+1.88,y+1.88,0,4,'#CFC6B4');
+  box(x+0.3,y+0.3,x+1.7,y+1.7,4,26,'#E3CFA9');
+  for (const i of [0,1,2]){ const a=x+0.45+i*0.42; poly(faceY(a,a+0.2,y+1.704,10,20),'#8FC6E0'); poly(faceX(y+0.45+i*0.42,y+0.65+i*0.42,x+1.704,10,20),shade('#8FC6E0',-0.2)); }
+  box(x+0.55,y+0.55,x+1.45,y+1.45,26,90,'#EADBC0');
+  for (let z=34; z<88; z+=14){ line(P(x+0.55,y+1.45,z),P(x+1.45,y+1.45,z),shade('#EADBC0',-0.12),1); line(P(x+1.45,y+1.45,z),P(x+1.45,y+0.55,z),shade('#EADBC0',-0.25),1); }
+  const now=new Date(Date.now()), mn=now.getMinutes()/60*Math.PI*2, hr=(now.getHours()%12+now.getMinutes()/60)/12*Math.PI*2;
+  for (const f of [P(x+1,y+1.455,76),P(x+1.455,y+1,76)]){
+    disc(f[0],f[1],8.5,'#FFFFFF'); ctx.strokeStyle='#38485A'; ctx.lineWidth=1.3; ctx.beginPath(); ctx.arc(f[0],f[1],8.5,0,Math.PI*2); ctx.stroke();
+    line(f,[f[0]+Math.sin(mn)*6.5,f[1]-Math.cos(mn)*6.5],'#38485A',1.2); line(f,[f[0]+Math.sin(hr)*4.2,f[1]-Math.cos(hr)*4.2],'#38485A',1.8);
+  }
+  pyramidRoof(x+0.48,y+0.48,x+1.52,y+1.52,90,114,'#8E3B2F');
+  const tp=P(x+1,y+1,114); line(tp,[tp[0],tp[1]-9],'#55606A',1.3); disc(tp[0],tp[1]-10,2,'#F4B21F');
+}
+function drawFerris(x,y,t){
+  groundShadow(x+0.3,y+0.3,x+2.7,y+2.7);
+  box(x+0.15,y+0.15,x+2.85,y+2.85,0,4,'#D8D1C2');
+  box(x+2.1,y+2.1,x+2.7,y+2.7,4,16,'#F4B21F'); poly(topQ(x+2.05,y+2.05,x+2.75,y+2.75,16),'#E06C9F');
+  const c=P(x+1.5,y+1.5,68), R=46, a0=reduceMotion?0:t*0.22;
+  for (const b of [P(x+1.0,y+1.5,4),P(x+1.5,y+1.0,4)]) line(b,c,'#7A8590',3.2);
+  ctx.strokeStyle='#D65A35'; ctx.lineWidth=3.2; ctx.beginPath(); ctx.arc(c[0],c[1],R,0,Math.PI*2); ctx.stroke();
+  ctx.strokeStyle='rgba(214,90,53,.55)'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.arc(c[0],c[1],R*0.62,0,Math.PI*2); ctx.stroke();
+  const cols=['#3F7FA8','#F4B21F','#4C9E44','#E06C9F','#7A5BD6','#E0703E'];
+  for (let i=0;i<12;i++){ const a=a0+i/12*Math.PI*2, px=c[0]+Math.cos(a)*R, py=c[1]+Math.sin(a)*R;
+    line(c,[px,py],'rgba(122,133,144,.8)',1.1);
+    ctx.fillStyle=cols[i%cols.length]; ctx.fillRect(px-4.5,py+1,9,8); ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fillRect(px-3,py+2.5,6,3); line([px,py],[px,py+1],'#55606A',1); }
+  disc(c[0],c[1],5,'#55606A'); disc(c[0],c[1],2.4,'#F4B21F');
+  for (const b of [P(x+2.0,y+1.5,4),P(x+1.5,y+2.0,4)]) line(b,c,'#8C97A1',3.2);
+}
+function drawWindmill(x,y,t){
+  const b=P(x+0.5,y+0.5,0); ell(b[0]+3,b[1]+1,8,3.5,'rgba(40,70,30,.18)');
+  poly([P(x+0.3,y+0.7,0),P(x+0.7,y+0.7,0),P(x+0.6,y+0.6,30),P(x+0.4,y+0.6,30)],'#F3EEE4');
+  poly([P(x+0.7,y+0.7,0),P(x+0.7,y+0.3,0),P(x+0.6,y+0.4,30),P(x+0.6,y+0.6,30)],'#D8D0C2');
+  const h=P(x+0.5,y+0.62,32); pyramidRoof(x+0.36,y+0.36,x+0.64,y+0.64,30,40,'#B4483A');
+  const a0=reduceMotion?0.4:t*1.6;
+  for (let i=0;i<4;i++){ const a=a0+i*Math.PI/2, ex=h[0]+Math.cos(a)*15, ey=h[1]+Math.sin(a)*15, nx=-Math.sin(a)*3, ny=Math.cos(a)*3;
+    line(h,[ex,ey],'#8A5B36',1.4); poly([[h[0]+Math.cos(a)*4+nx,h[1]+Math.sin(a)*4+ny],[ex+nx,ey+ny],[ex,ey],[h[0]+Math.cos(a)*4,h[1]+Math.sin(a)*4]],'rgba(255,255,255,.92)'); }
+  disc(h[0],h[1],2,'#55606A');
+}
+function drawPond(x,y,t){
+  const c=P(x+1,y+1,0);
+  ell(c[0],c[1]+1,42,21,'#A69C8A'); ell(c[0],c[1],39,19.5,'#C2B8A5'); ell(c[0],c[1],34,17,'#5FAED6');
+  ell(c[0]-8,c[1]-3,12,4,'rgba(255,255,255,.35)');
+  for (const [dx,dy,r] of [[-14,4,5],[10,-5,4.5],[16,6,4],[-4,-8,3.5]]){ ell(c[0]+dx,c[1]+dy,r,r*0.5,'#5FA84A'); }
+  for (const [dx,dy] of [[-14,1],[16,3]]){ disc(c[0]+dx,c[1]+dy,2.4,'#F49AC1'); disc(c[0]+dx,c[1]+dy-1,1.2,'#FFFFFF'); }
+  const ph=reduceMotion?0:(t*0.6)%1; ctx.strokeStyle=`rgba(255,255,255,${(0.6*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0]+4,c[1]+2,4+ph*12,2+ph*6,0,0,Math.PI*2); ctx.stroke();
+}
+function drawRailway(){
+  for (let x=RAIL_X0; x<SEA_X-1; x++){ const y=RAIL_Y;
+    poly(topQ(x,y+0.18,x+1,y+0.82,0.5),'#A39B8E');
+    for (const s of [0.17,0.5,0.83]) line(P(x+s,y+0.24,0.7),P(x+s,y+0.76,0.7),'#7A5A3C',2.2);
+    line(P(x,y+0.37,1.3),P(x+1,y+0.37,1.3),'#5E6469',1.3); line(P(x,y+0.63,1.3),P(x+1,y+0.63,1.3),'#5E6469',1.3);
+  }
+  box(SEA_X-1.25,RAIL_Y+0.25,SEA_X-1.05,RAIL_Y+0.75,0,7,'#D65A35');
+}
+function drawMountains(wl,wr,wt,wb){
+  const list=[];
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++) if (TERR[y*N+x]===3){ const [cx,cy]=P(x+0.5,y+0.5); if (cx<wl||cx>wr||cy<wt-80||cy>wb) continue; list.push([x,y]); }
+  list.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
+  for (const [x,y] of list){
+    const h=Math.max(12, Math.min(64, 16+(13-(x+y*1.1))*3.4+hash2(x,y)*10));
+    pyramidRoof(x-0.2,y-0.2,x+1.2,y+1.2,0,h,h>40?'#7E8A72':'#7F9A62');
+    if (h>38){ const k=0.28*(1-30/h)+0.06; pyramidRoof(x+0.5-k*1.4,y+0.5-k*1.4,x+0.5+k*1.4,y+0.5+k*1.4,h-12*(1-k),h,'#F2F4F6'); }
+    else if (hash2(y,x)>0.55) drawTree(x+0.75,y+0.85,0.55,'#3F7F3A','#5A9E4A');
+  }
+  // tunnel mouth where the railway enters the mountain
+  const X=RAIL_X0, y0=RAIL_Y;
+  poly(faceX(y0-0.05,y0+1.05,X-0.02,0,20),'#8F8A80'); poly(faceX(y0+0.18,y0+0.82,X-0.01,0,14),'#2B2A28');
+  line(P(X-0.01,y0-0.05,20),P(X-0.01,y0+1.05,20),'#6E6A62',2);
+}
+function drawTrainAt(tr){   // locomotive + two wagons on the railway, front at tr.x0 (cars inside the tunnel are hidden)
+  const y=RAIL_Y+0.5; let cx=tr.x0;
+  for (const [col,len,loco] of [['#D65A35',0.95,true],['#3F7FA8',0.8,false],['#3F7FA8',0.8,false]]){
+    if (cx>=RAIL_X0-0.05){
+      box(cx,y-0.2,cx+len,y+0.2,1.6,11,col); poly(faceY(cx+0.1,cx+len-0.1,y+0.204,7,10),'#E3F2F8');
+      box(cx+0.04,y-0.22,cx+len-0.04,y+0.22,11,12.5,shade(col,-0.25));
+      if (loco) box(cx+0.12,y-0.08,cx+0.28,y+0.08,12.5,19,'#55606A');
+      else if (tr.cargo){ box(cx+0.12,y-0.15,cx+len-0.12,y+0.15,12.5,17,'#C98C55'); line(P(cx+0.12,y+0.151,15),P(cx+len-0.12,y+0.151,15),'#8B5A2F',1); }
+    }
+    cx+=len+0.08;
+  }
+}
+const TRAIN_LEN=2.71;
+function pushTrains(items,o,now){
+  const trs=o.trains||[], PX=o.x+0.2, OUT=RAIL_X0-TRAIN_LEN-0.6, d=PX-OUT;
+  const add=(x0,cargo)=>{ const a=P(x0,RAIL_Y+0.2), b=P(x0+TRAIN_LEN,RAIL_Y+0.8);
+    items.push({train:{x0,cargo}, x:x0,y:RAIL_Y+0.2,w:TRAIN_LEN,h:0.6, l:Math.min(a[0],b[0])-16, r:Math.max(a[0],b[0])+16, t:Math.min(a[1],b[1])-26, b:Math.max(a[1],b[1])+8}); };
+  if (trs.some(tr=>!tr||now>=tr.at)) add(PX, trs.some(tr=>tr&&now>=tr.at&&TRADES[tr.k].buy));
+  for (const tr of trs){ if (!tr || now>=tr.at) continue;
+    if (now<tr.t0+MOVE_MS) add(PX-(now-tr.t0)/MOVE_MS*d, !!TRADES[tr.k].sell);
+    else if (now>=tr.at-MOVE_MS) add(OUT+(1-(tr.at-now)/MOVE_MS)*d, !!TRADES[tr.k].buy);
+  }
+}
+function drawShipAt(sh){
+  const x=sh.x0, y=sh.y0, L=2.2, W=0.85;
+  if (sh.alpha<1) ctx.globalAlpha=sh.alpha;
+  box(x,y,x+L,y+W,-26,-18,'#3F7FA8'); box(x,y,x+L,y+W,-20,-18.6,'#FFFFFF'); poly(topQ(x+0.08,y+0.08,x+L-0.08,y+W-0.08,-17.9),'#C9B48E');
+  box(x+L-0.62,y+0.15,x+L-0.12,y+W-0.15,-17.9,-9,'#FFFFFF'); poly(faceY(x+L-0.55,x+L-0.19,y+W-0.149,-14,-11),'#A9DCEF');
+  box(x+L-0.45,y+0.32,x+L-0.27,y+0.53,-9,-2,'#D65A35');
+  if (sh.cargo){ box(x+0.2,y+0.18,x+0.65,y+0.48,-17.9,-12.5,'#C98C55'); box(x+0.72,y+0.38,x+1.17,y+0.68,-17.9,-12.5,'#B07A45'); box(x+0.42,y+0.25,x+0.92,y+0.6,-12.5,-7.5,'#D9A066'); }
+  ctx.globalAlpha=1;
+}
+function pushShips(items,o,now){
+  const berths=[o.y-0.1, o.y+2.05, o.y+3.15];
+  (o.ships||[]).forEach((sh,i)=>{
+    let x0=SEA_X+0.35, cargo=false, alpha=1;
+    if (sh){ const st=shipState(sh,now);
+      if (st==='sail'){ let p;
+        if (now<sh.t0+MOVE_MS) p=(now-sh.t0)/MOVE_MS; else if (now>=sh.at-MOVE_MS){ p=(sh.at-now)/MOVE_MS; cargo=true; } else return;
+        x0+=p*14; alpha=Math.max(0,1-p*0.9); }
+      else cargo = st==='back';
+    }
+    const y0=berths[i]??(o.y+3.15+i), a=P(x0,y0+0.85), b=P(x0+2.2,y0);
+    items.push({ship:{x0,y0,cargo,alpha}, x:x0,y:y0,w:2.2,h:0.85, l:Math.min(a[0],b[0])-10, r:Math.max(a[0],b[0])+10, t:Math.min(a[1],b[1])-20, b:Math.max(a[1],b[1])+32});
+  });
+}
+function drawStation(o,t){
+  const x=o.x, y=o.y, open=!!o.open, wall=open?'#E7C9A0':'#CBBFAE', roof=open?'#2F6B5A':'#7D8580';
+  box(x+0.04,y+0.04,x+2.96,y+2.96,0,2,'#CFC8BA');
+  box(x+0.1,y+1.95,x+2.9,y+2.97,2,5,'#E3DDD1'); line(P(x+0.1,y+2.97,5.02),P(x+2.9,y+2.97,5.02),'#F4D27A',1.6);
+  box(x+0.3,y+0.2,x+2.7,y+1.55,2,28,wall);
+  for (let i=0;i<4;i++){ const a=x+0.45+i*0.58; poly(faceY(a,a+0.3,y+1.554,10,22),open?'#A9DCEF':'#8A7A66'); if (!open){ line(P(a,y+1.556,10),P(a+0.3,y+1.556,22),'#6E5A44',1.4); } }
+  poly(faceY(x+1.35,x+1.65,y+1.556,2,20),open?'#7A4E31':'#5E4A3A');
+  poly(faceX(y+0.35,y+1.4,x+2.704,10,22),shade(open?'#A9DCEF':'#8A7A66',-0.2));
+  const e=0.1, ym=y+0.88;
+  poly([P(x+0.3-e,y+0.2-e,28),P(x+2.7+e,y+0.2-e,28),P(x+2.7+e,ym,40),P(x+0.3-e,ym,40)],shade(roof,0.2));
+  poly([P(x+2.7,y+0.2,28),P(x+2.7,y+1.55,28),P(x+2.7,ym,40)],shade(wall,-0.22));
+  poly([P(x+0.3-e,y+1.55+e,28),P(x+2.7+e,y+1.55+e,28),P(x+2.7+e,ym,40),P(x+0.3-e,ym,40)],roof);
+  for (const a of [x+0.4,x+1.5,x+2.6]) line(P(a,y+2.55,5),P(a,y+2.55,21),'#55606A',1.4);
+  poly([P(x+0.2,y+1.55,21),P(x+2.8,y+1.55,21),P(x+2.8,y+2.8,19),P(x+0.2,y+2.8,19)],open?'#8E3B2F':'#8A7F76');
+  const c=P(x+1.5,y+1.57,33); disc(c[0],c[1],5,open?'#FFFFFF':'#D9D4CC'); ctx.strokeStyle='#38485A'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(c[0],c[1],5,0,Math.PI*2); ctx.stroke();
+  if (!open){ const s=P(x+2.3,y+2.6,5); ctx.fillStyle='#A0703F'; ctx.fillRect(s[0]-1,s[1]-16,2,16); ctx.fillStyle='#F4E9D8'; ctx.fillRect(s[0]-9,s[1]-24,18,10); ctx.fillStyle='#D65A35'; ctx.fillRect(s[0]-6,s[1]-20,12,2); }
+}
+function drawHarbor(o,t){
+  const x=o.x, y=o.y, open=!!o.open;
+  box(x+0.04,y+0.04,x+2.96,y+2.96,0,2,open?'#C9C1B1':'#BDB6A8');
+  box(x+0.2,y+0.25,x+1.45,y+2.75,2,24,open?'#D9A066':'#B8A58F');
+  box(x+0.1,y+0.15,x+1.55,y+2.85,24,27,open?'#3F7FA8':'#7D8580');
+  poly(faceX(y+0.6,y+2.4,x+1.454,2,18),open?'#8C5E35':'#6E6256');
+  box(x+1.75,y+0.35,x+2.25,y+0.85,2,8,'#C98C55'); box(x+1.75,y+2.15,x+2.25,y+2.65,2,8,'#A8703F'); box(x+1.8,y+0.4,x+2.2,y+0.8,8,13,'#D9A066');
+  // pier over the sea
+  const py0=y+1.05, py1=y+1.75;
+  for (const u of [0.35,1.25,2.15]) for (const v of [py0+0.02,py1-0.1]) box(SEA_X+u,v,SEA_X+u+0.09,v+0.09,-26,-2,'#6E4E33');
+  if (open) box(x+2.6,py0,SEA_X+2.7,py1,-3,0,'#B98B5E');
+  else { box(x+2.6,py0,SEA_X+0.9,py1,-3,0,'#9C8466'); box(SEA_X+1.5,py0,SEA_X+2.7,py1,-3,0,'#9C8466'); }
+  for (let i=0;i<10;i++){ const a=x+2.7+i*0.3; if (!open && a>SEA_X+0.9 && a<SEA_X+1.5) continue; line(P(a,py0,0.01),P(a,py1,0.01),'#9C7350',1); }
+  const m=[x+2.55,y+2.5], top=P(m[0],m[1],46); line(P(m[0],m[1],2),top,open?'#E0B22F':'#9A8F7C',2.6);
+  const arm=P(x+3.6,y+2.5,44); line(top,arm,open?'#E0B22F':'#9A8F7C',2.2); line(arm,P(x+3.6,y+2.5,22),'#55606A',1);
+}
+function drawOilrig(o,t){
+  const x=o.x, y=o.y, open=!!o.open, steel=open?'#C9CED3':'#9C8E80', R=open?'#D65A35':'#8A6A55';
+  for (const [a,b] of [[x+0.25,y+0.25],[x+1.65,y+0.25],[x+0.25,y+1.65],[x+1.65,y+1.65]]) box(a,b,a+0.12,b+0.12,-26,4,'#6B7178');
+  box(x+0.1,y+0.1,x+1.9,y+1.9,4,9,steel); poly(topQ(x+0.15,y+0.15,x+1.85,y+1.85,9.05),shade(steel,-0.08));
+  box(x+1.2,y+0.25,x+1.8,y+0.85,9,18,R);
+  const base=[[x+0.35,y+0.35],[x+1.05,y+0.35],[x+1.05,y+1.05],[x+0.35,y+1.05]], ap=P(x+0.7,y+0.7,70);
+  for (const [a,b] of base) line(P(a,b,9),ap,open?'#E0B22F':'#8C7B66',1.6);
+  for (const z of [24,40,56]){ const k=1-(z-9)/61; const c=[x+0.7,y+0.7]; const q=base.map(([a,b])=>P(c[0]+(a-c[0])*k,c[1]+(b-c[1])*k,z)); poly(q,'rgba(0,0,0,0)',open?'#E0B22F':'#8C7B66',1); }
+  const fb=P(x+1.9,y+1.6,14), ft=P(x+2.6,y+1.6,30); line(fb,ft,'#6B7178',1.6);
+  if (open && o.job && Date.now()<o.job.at && !reduceMotion){ const f=Math.sin(t*12)*2; ell(ft[0],ft[1]-6,4+f*0.3,8+f,'#F4B21F'); ell(ft[0],ft[1]-4,2.2,4.5,'#FFF3B0'); }
+  poly(topQ(x+0.2,y+1.2,x+0.8,y+1.8,9.1),open?'#4C9E44':'#7D8580');
+}
 function drawPark(x,y){
   box(x+0.05,y+0.05,x+1.95,y+1.95,0,2,'#7FC25A');
   poly(topQ(x+0.85,y+0.05,x+1.15,y+1.95,2.05),'#EADFC4'); poly(topQ(x+0.05,y+0.85,x+1.95,y+1.15,2.05),'#EADFC4');
@@ -798,6 +1036,9 @@ function drawBubble(sx,sy,kind,s){
     case 'wither': ctx.fillStyle='#9A6A43'; ctx.font='900 16px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!',0,1); break;
     case 'noroad': disc(0,0,8,'#D65A35'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-5,-1.5,10,3); break;
     case 'heart': ctx.fillStyle='#E8513E'; ctx.beginPath(); ctx.moveTo(0,7); ctx.bezierCurveTo(-11,-1,-6,-10,0,-4); ctx.bezierCurveTo(6,-10,11,-1,0,7); ctx.fill(); break;
+    case 'goods': ctx.fillStyle='#C98C55'; ctx.fillRect(-7,-5,14,11); ctx.fillStyle='#A8703F'; ctx.fillRect(-7,-5,14,3); ctx.fillStyle='#E9D3A8'; ctx.fillRect(-1.5,-5,3,11); break;
+    case 'thief': ctx.fillStyle='#E8513E'; ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill(); disc(0,0,7,'#3B3F45'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-6,-2.5,12,4); disc(-2.6,-0.5,1.3,'#3B3F45'); disc(2.6,-0.5,1.3,'#3B3F45'); break;
+    case 'patient': ctx.fillStyle='#E25555'; ctx.fillRect(-2.5,-7,5,14); ctx.fillRect(-7,-2.5,14,5); break;
     case 'sale': ctx.fillStyle='#4C9E44'; ctx.font='900 18px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',0,1); break;
   }
   ctx.restore();
@@ -805,6 +1046,14 @@ function drawBubble(sx,sy,kind,s){
 function bubbleKind(w,o,t,h){
   const T=TYPES[o.t];
   if (!w.home){ return (h.left>0 && h.targets.includes(o.id) && !h.done.includes(o.id)) ? 'heart' : null; }
+  if (EV.thief && EV.thief.id===o.id) return 'thief';
+  if (EV.patient && EV.patient.id===o.id) return 'patient';
+  if (T.cat==='fixed'){
+    if (!o.open) return fixedReady(o) ? 'sale' : null;
+    if (o.t==='station'){ const tr=(o.trains||[]).find(tr=>tr&&t>=tr.at); return tr ? (TRADES[tr.k].sell?'coin':'goods') : null; }
+    if (o.t==='harbor'){ let k=null; for (const sh of o.ships||[]){ const st=shipState(sh,t); if (st==='back') return 'goods'; if (st==='lost') k='wither'; } return k; }
+    return o.job && t>=o.job.at ? 'goods' : null;
+  }
   if (T.steps && (o.b||0)<T.steps) return 'hammer';
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
   if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
@@ -827,24 +1076,32 @@ function render(t){
   ctx.setTransform(dpr*z,0,0,dpr*z,dpr*(W/2-cam.x*z),dpr*(H/2-cam.y*z));
   const wl=cam.x-W/2/z-80, wr=cam.x+W/2/z+80, wt=cam.y-H/2/z-140, wb=cam.y+H/2/z+80;
   const w=VW, nowMs=Date.now();
+  // sea
+  poly([P(-70,-70,-26),P(N+70,-70,-26),P(N+70,N+70,-26),P(-70,N+70,-26)],'#86C9E3');
+  for (let i=0;i<14;i++){ const a=hash2(i,3), b=hash2(7,i), ph=reduceMotion?0:Math.sin(t*0.8+i)*0.4;
+    const wx=-14+a*(N+28), wy=N+2+b*14; if (i%2) line(P(wx+ph,wy,-26),P(wx+ph+1.4,wy,-26),'rgba(255,255,255,.55)',1.4); else line(P(wy,wx+ph,-26),P(wy,wx+ph+1.4,-26),'rgba(255,255,255,.55)',1.4); }
   // island sides
-  poly([P(0,N,0),P(N,N,0),P(N,N,-30),P(0,N,-30)],G.soilL); poly([P(N,N,0),P(N,0,0),P(N,0,-30),P(N,N,-30)],G.soilR);
-  poly([P(0,N,0),P(N,N,0),P(N,N,-5),P(0,N,-5)],G.lip); poly([P(N,N,0),P(N,0,0),P(N,0,-5),P(N,N,-5)],shade(G.lip,-0.15));
-  line(P(0,N,-17),P(N,N,-17),shade(G.soilL,-0.12),1.5); line(P(N,N,-17),P(N,0,-17),shade(G.soilR,-0.12),1.5);
+  const E=SEA_X;   // the island ends at the beach; east of it is open sea
+  poly([P(0,N,0),P(E,N,0),P(E,N,-30),P(0,N,-30)],G.soilL); poly([P(E,N,0),P(E,0,0),P(E,0,-30),P(E,N,-30)],'#D9C08A');
+  poly([P(0,N,0),P(E,N,0),P(E,N,-5),P(0,N,-5)],G.lip); poly([P(E,N,0),P(E,0,0),P(E,0,-5),P(E,N,-5)],'#E9D39A');
+  line(P(0,N,-17),P(E,N,-17),shade(G.soilL,-0.12),1.5); line(P(E,N,-17),P(E,0,-17),shade('#D9C08A',-0.12),1.5);
+  line(P(0,N,-26),P(E,N,-26),'rgba(255,255,255,.7)',2); line(P(E,N,-26),P(E,0,-26),'rgba(255,255,255,.8)',2.5);
   // tiles
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
     const cx=(x-y)*TW/2, cy=(x+y+1)*TH/2;
     if (cx<wl||cx>wr||cy<wt||cy>wb) continue;
-    const own=w.owned(x,y), alt=(x+y)&1, col=own?(alt?G.grassA:G.grassB):(alt?G.lockA:G.lockB);
+    const tk=TERR[y*N+x]; if (tk===1) continue;
+    const own=w.owned(x,y), alt=(x+y)&1;
+    const col = tk===4 ? (own?(alt?'#EED9A4':'#E9D39A'):(alt?'#E6DCBD':'#E1D6B4')) : tk===3 ? (alt?'#A7B78A':'#A0B183') : own?(alt?G.grassA:G.grassB):(alt?G.lockA:G.lockB);
     poly(topQ(x,y,x+1,y+1,0),col,col,0.6);
     const hv=hash2(x,y);
-    if (hv<0.12){ const [sx,sy]=P(x+0.3+hv*3,y+0.6,0); line([sx,sy],[sx-1,sy-4],shade(col,-0.14),1); line([sx+2,sy],[sx+3,sy-4],shade(col,-0.14),1); }
+    if (tk===0 && hv<0.12){ const [sx,sy]=P(x+0.3+hv*3,y+0.6,0); line([sx,sy],[sx-1,sy-4],shade(col,-0.14),1); line([sx+2,sy],[sx+3,sy-4],shade(col,-0.14),1); }
   }
   // owned outline
   ctx.lineCap='round';
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
-    if (!w.owned(x,y)) continue;
-    const o=(X,Y)=>inMap(X,Y)&&w.owned(X,Y);
+    if (!w.owned(x,y) || TERR[y*N+x]===1) continue;
+    const o=(X,Y)=>inMap(X,Y)&&w.owned(X,Y)&&TERR[Y*N+X]!==1;
     if (!o(x,y-1)) line(P(x,y),P(x+1,y),'rgba(255,255,255,.75)',2);
     if (!o(x+1,y)) line(P(x+1,y),P(x+1,y+1),'rgba(255,255,255,.75)',2);
     if (!o(x,y+1)) line(P(x,y+1),P(x+1,y+1),'rgba(255,255,255,.75)',2);
@@ -864,13 +1121,17 @@ function render(t){
   }
   // roads
   for (const o of w.roads){ const [cx,cy]=P(o.x+0.5,o.y+0.5); if (cx<wl||cx>wr||cy<wt||cy>wb) continue; drawRoad(w,o); }
+  drawRailway(); drawMountains(wl,wr,wt,wb);
   // ghost footprint
   if (ghost){
     const T=TYPES[ghost.t];
     if (T.bonus){ poly(topQ(ghost.x-DECOR_RADIUS,ghost.y-DECOR_RADIUS,ghost.x+T.w+DECOR_RADIUS,ghost.y+T.h+DECOR_RADIUS,0),'rgba(255,214,80,.18)','rgba(201,142,16,.7)',1.5); }
+    if (T.R) poly(topQ(ghost.x-T.R,ghost.y-T.R,ghost.x+T.w+T.R,ghost.y+T.h+T.R,0),'rgba(63,127,168,.14)','rgba(63,127,168,.75)',1.5);
     const col = !ghost.ok ? 'rgba(214,90,53,.5)' : ghost.warn ? 'rgba(244,178,31,.55)' : 'rgba(76,158,68,.5)';
     poly(topQ(ghost.x,ghost.y,ghost.x+T.w,ghost.y+T.h,0),col,'rgba(255,255,255,.9)',1.5);
   }
+  // coverage of the selected service building
+  if (w.home && cardId!=null){ const so=HW.byId.get(cardId), ST=so&&TYPES[so.t]; if (ST && ST.R) poly(topQ(so.x-ST.R,so.y-ST.R,so.x+ST.w+ST.R,so.y+ST.h+ST.R,0),'rgba(63,127,168,.14)','rgba(63,127,168,.75)',1.5); }
   // sortable items
   const items=[];
   for (const o of w.objs){
@@ -883,9 +1144,12 @@ function render(t){
     const fx=c.x+(c.nx-c.x)*c.t+0.5, fy=c.y+(c.ny-c.y)*c.t+0.5, p=P(fx,fy);
     items.push({car:c, x:fx-0.25,y:fy-0.25,w:0.5,h:0.5,l:p[0]-14,r:p[0]+14,t:p[1]-16,b:p[1]+8});
   }
+  if (w.home) for (const o of w.objs){ if (o.t==='station' && o.open) pushTrains(items,o,nowMs); else if (o.t==='harbor' && o.open) pushShips(items,o,nowMs); }
   drawList = depthSort(items);
   for (const it of drawList){
     if (it.car) drawCar(it.car);
+    else if (it.train) drawTrainAt(it.train);
+    else if (it.ship) drawShipAt(it.ship);
     else drawObj(it.o, t);
   }
   // ghost object
@@ -897,7 +1161,7 @@ function render(t){
     const k=bubbleKind(w,it.o,nowMs,help); if (!k) continue;
     const T=TYPES[it.o.t], p=P(it.o.x+T.w/2,it.o.y+T.h/2,topZ(T)+16);
     const bob=reduceMotion?0:Math.sin(t*3+it.o.id)*2.2;
-    drawBubble(p[0],p[1]+bob,k,bs);
+    drawBubble(p[0],p[1]+bob,k,k==='thief'&&!reduceMotion?bs*(1.15+Math.sin(t*10)*0.12):bs);
   }
   if (w.home && mode==='expand'){
     for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){ const p=P(bx*BLK+BLK/2,by*BLK+BLK/2,26); drawBubble(p[0],p[1],'sale',bs*1.2); }
@@ -1006,7 +1270,7 @@ function onBuilt(o){
 function collectRent(o){
   const T=TYPES[o.t];
   if (!connected(HW,o)){ toast(`${T.name}还没连上道路，居民进不了门`); openCard(o); return; }
-  const amt=Math.round(T.rent*(1+decorBonus(o)/100));
+  const amt=Math.round(T.rent*(1+incomeBonus(o)/100));
   S.coins+=amt; o.r=Date.now()+T.time*1000; S.stats.rent++; addXP(Math.max(1,Math.round(T.xp/5)));
   float(o,`+${amt}`,COL.coin); touch(); refreshCard();
 }
@@ -1018,7 +1282,7 @@ function stockShop(o){
   float(o,`-${T.goods} 货物`,COL.goods); touch(); refreshCard();
 }
 function collectShop(o){
-  const T=TYPES[o.t], amt=Math.round(T.income*(1+decorBonus(o)/100));
+  const T=TYPES[o.t], amt=Math.round(T.income*(1+incomeBonus(o)/100));
   S.coins+=amt; o.s=0; o.e=0; S.stats.shop++; addXP(Math.max(2,Math.round(T.xp/4)));
   float(o,`+${amt}`,COL.coin); touch(); refreshCard();
 }
@@ -1047,6 +1311,7 @@ function addObj(t,x,y,ex){ const T=TYPES[t]; const o={id:S.nid++,t,x,y,b:0,...ex
 function paintRoad(tl){
   if (!inMap(tl.x,tl.y)) return;
   if (!HW.owned(tl.x,tl.y)){ toast('这块地还不属于小镇'); return; }
+  if (!buildable(tl.x,tl.y)) return;
   if (objAt(HW,tl.x,tl.y)) return;
   if (S.coins<TYPES.road.cost){ toast('金币不够铺路'); return; }
   S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
@@ -1066,14 +1331,136 @@ function buyBlock(bx,by){
   S.coins-=c.coins; S.owned[by*NB+bx]=true; S.exp++; S.stats.expand++; addXP(20+S.exp*10);
   toast('小镇的土地变大了'); closeCard(); touch(); renderModebar();
 }
+// Station: repaired once; one train comes with it, more can be bought. Each train runs one trade at a time.
+// Harbour: repaired once; one ship comes with it, more can be bought. Unload within 2x the trip or the cargo is lost.
+// Oil rig: repaired once; takes one drilling order at a time and can be upgraded for bigger yields.
+const TRAIN_BUY = [{lv:6,coins:0},{lv:9,coins:5000},{lv:12,coins:12000}];
+const SHIP_BUY = [{lv:8,coins:0},{lv:11,coins:8000},{lv:14,coins:18000}];
+const ROUTES = {near:{name:'邻岛',t:1800,cost:150,goods:90}, mid:{name:'港湾城',t:7200,cost:500,goods:360}, far:{name:'大陆',t:28800,cost:1600,goods:1300}};
+const TRADES = {s1:{sell:100,coins:220,t:900}, s2:{sell:400,coins:950,t:1800}, b1:{buy:80,cost:260,t:900}, b2:{buy:300,cost:900,t:1800}, b3:{buy:1000,cost:2800,t:3600}};
+const OIL_JOBS = {j4:{t:14400,goods:500}, j8:{t:28800,goods:900}, j16:{t:57600,goods:1600}};
+const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coins:80000}];   // cost to reach level 2..4
+const oilMul = o => [0,1,1.5,2,2.5][o.lv||1];
+const MOVE_MS = 25000;   // trains and ships take this long to pull out of / into view
+const FIXED_DESC = {station:'铁路边停用多年的老车站。修好后用火车买货、卖货。', harbor:'东海岸的旧码头。修好后派货船出海，运回大批货物。', oilrig:'近海的废弃油井。修好后接采油订单，原油可以当货物用。'};
+function fixedReady(o){ return HW.owned(o.x,o.y) && S.level>=TYPES[o.t].need.lv; }
+function unlockFixed(o){
+  const T=TYPES[o.t], nd=T.need; if (o.open) return;
+  if (!HW.owned(o.x,o.y)){ toast(`先把${T.name}所在的这块地买下来`); return; }
+  if (S.level<nd.lv){ toast(`${T.name} ${nd.lv} 级才能修复`); return; }
+  if (S.coins<nd.coins){ toast(`金币不够：修复要 ${fmtNum(nd.coins)} 金币`); return; }
+  S.coins-=nd.coins; o.open=true; addXP(T.xp||0); S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
+  if (o.t==='station') o.trains=[null]; if (o.t==='harbor') o.ships=[null];
+  puff(o); burst(); toast(`${T.name}修好了！${o.t==='station'?'站台上停着一列火车，可以买货卖货了':o.t==='harbor'?'码头里有一艘货船，可以出海运货了':'可以接采油订单了'}`);
+  touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function shipState(sh,t){ if (!sh) return 'idle'; const R=ROUTES[sh.k], now=t||Date.now(); if (now<sh.at) return 'sail'; return now-sh.at > R.t*2000 ? 'lost' : 'back'; }
+function sendShip(o,k){
+  const R=ROUTES[k], i=o.ships.indexOf(null); if (!R) return;
+  if (i<0){ toast('船都出海了，等它们回港'); return; }
+  if (S.coins<R.cost){ toast(`金币不够：这条航线要 ${fmtNum(R.cost)} 金币`); return; }
+  const now=Date.now(); S.coins-=R.cost; o.ships[i]={k, at:now+R.t*1000, t0:now}; S.stats.ship++; addXP(3);
+  float(o,`-${fmtNum(R.cost)}`,COL.bad); toast(`${i+1} 号货船开往${R.name}，${fmtTime(R.t)} 后回港`); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function unloadShip(o,i){
+  const sh=o.ships[i], st=shipState(sh), R=sh&&ROUTES[sh.k]; if (!R || st==='sail' || st==='idle') return;
+  if (st==='back'){ S.goods+=R.goods; addXP(Math.round(R.goods/30)); float(o,`+${R.goods} 货物`,COL.goods); toast(`${i+1} 号货船从${R.name}运回 ${R.goods} 货物`); }
+  else toast(`${i+1} 号货船回港太久没卸货，货物被海浪卷走了。记得在 2 倍航程内卸货`);
+  o.ships[i]=null; puff(o); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function buyShip(o){
+  const B=SHIP_BUY[o.ships.length]; if (!B) return;
+  if (S.level<B.lv){ toast(`${B.lv} 级才能买第 ${o.ships.length+1} 艘船`); return; }
+  if (S.coins<B.coins){ toast(`金币不够：新船要 ${fmtNum(B.coins)} 金币`); return; }
+  S.coins-=B.coins; o.ships.push(null); toast(`买了第 ${o.ships.length} 艘货船`); touch(); if (sheetKind) renderSheet();
+}
+function startTrade(o,k){
+  const R=TRADES[k], i=o.trains.indexOf(null); if (!R) return;
+  if (i<0){ toast('火车都在路上，等它们回站'); return; }
+  if (R.sell){ if (S.goods<R.sell){ toast(`货物不够：要卖 ${R.sell}，现有 ${Math.floor(S.goods)}`); return; } S.goods-=R.sell; float(o,`-${R.sell} 货物`,COL.goods); }
+  else { if (S.coins<R.cost){ toast(`金币不够：要 ${fmtNum(R.cost)} 金币`); return; } S.coins-=R.cost; float(o,`-${fmtNum(R.cost)}`,COL.bad); }
+  const now=Date.now(); o.trains[i]={k, at:now+R.t*1000, t0:now}; toast(`${i+1} 号火车出发了，${fmtTime(R.t)} 后回站`); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function finishTrade(o,i){
+  const tr=o.trains[i]; if (!tr || Date.now()<tr.at) return; const R=TRADES[tr.k];
+  if (R.sell){ S.coins+=R.coins; float(o,`+${fmtNum(R.coins)}`,COL.coin); } else { S.goods+=R.buy; float(o,`+${R.buy} 货物`,COL.goods); }
+  S.stats.train++; addXP(4); o.trains[i]=null; puff(o); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function buyTrain(o){
+  const B=TRAIN_BUY[o.trains.length]; if (!B) return;
+  if (S.level<B.lv){ toast(`${B.lv} 级才能买第 ${o.trains.length+1} 列火车`); return; }
+  if (S.coins<B.coins){ toast(`金币不够：新火车要 ${fmtNum(B.coins)} 金币`); return; }
+  S.coins-=B.coins; o.trains.push(null); toast(`买了第 ${o.trains.length} 列火车`); touch(); if (sheetKind) renderSheet();
+}
+function startOil(o,k){
+  const J=OIL_JOBS[k]; if (!J || o.job) return;
+  o.job={k, at:Date.now()+J.t*1000}; toast(`开始采油，${fmtTime(J.t)} 后出油`); touch(); refreshCard(); closeSheet();
+}
+function collectOil(o){
+  if (!o.job || Date.now()<o.job.at) return; const g=Math.round(OIL_JOBS[o.job.k].goods*oilMul(o));
+  S.goods+=g; S.stats.oil++; addXP(Math.round(g/40)); float(o,`+${g} 货物`,COL.goods); o.job=null; puff(o); touch(); refreshCard();
+}
+function upgradeOil(o){
+  const U=OIL_UP[(o.lv||1)+1]; if (!U) return;
+  if (S.level<U.lv){ toast(`${U.lv} 级才能升级油井`); return; }
+  if (S.coins<U.coins){ toast(`金币不够：升级要 ${fmtNum(U.coins)} 金币`); return; }
+  S.coins-=U.coins; o.lv=(o.lv||1)+1; toast(`油井升到 ${o.lv} 级，出油量 ×${oilMul(o)}`); puff(o); touch(); if (sheetKind) renderSheet();
+}
+function fixedTap(o){
+  if (!o.open){ openCard(o); return; }
+  const t=Date.now();
+  if (o.t==='station'){ const i=o.trains.findIndex(tr=>tr&&t>=tr.at); if (i>=0) return finishTrade(o,i); }
+  if (o.t==='harbor'){ const i=o.ships.findIndex(sh=>sh&&shipState(sh,t)!=='sail'); if (i>=0) return unloadShip(o,i); }
+  if (o.t==='oilrig' && o.job && t>=o.job.at) return collectOil(o);
+  closeCard(); sheetTarget=o.id; openSheet(o.t);
+}
 function interact(o){
   const T=TYPES[o.t], t=Date.now();
+  if (EV.thief && EV.thief.id===o.id) return catchThief(o);
+  if (EV.patient && EV.patient.id===o.id) return healPatient(o);
+  if (T.cat==='fixed') return fixedTap(o);
   if (T.cat==='wild') return clearWild(o);
   if (T.steps && (o.b||0)<T.steps) return buildStep(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
   if (T.cat==='shop'){ if (!o.s) return stockShop(o); if (t>=o.e) return collectShop(o); }
   if (T.cat==='farm'){ const s=cropState(o,t); if (s==='empty') return openSeeds(o); if (s==='ripe') return harvest(o); if (s==='wither') return plow(o); }
   openCard(o);
+}
+
+/* ================= events while playing ================= */
+// A thief appears on a house or shop that no police station covers; tap it within 30 s or it steals a little.
+// With a clinic or hospital, sick residents appear on houses; tap to treat them (limited beds per day).
+const EV = {thief:null, patient:null, next:0};
+function medCap(){ let n=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.beds && isBuilt(d)) n+=D.beds; } return n; }
+function medLeft(){ const d=dayKey(); if (S.med.day!==d) S.med={day:d,n:0}; return medCap()-S.med.n; }
+function tickEvents(){
+  const t=Date.now();
+  if (EV.thief && t>EV.thief.until){
+    const o=HW.byId.get(EV.thief.id); EV.thief=null;
+    if (o){ const amt=Math.min(Math.floor(S.coins), 20+S.level*15); S.coins-=amt; float(o,`-${amt}`,COL.bad); toast(`小偷从${TYPES[o.t].name}偷走了 ${amt} 金币。派出所周围的建筑不会被偷`); touch(); }
+  }
+  if (EV.patient && t>EV.patient.until) EV.patient=null;
+  if (!EV.next){ EV.next=t+90000; return; }
+  if (t<EV.next || document.hidden || !VW || !VW.home) return;
+  EV.next=t+(240+Math.random()*360)*1000;
+  const live=S.objs.filter(o=>(TYPES[o.t].cat==='house'||TYPES[o.t].cat==='shop') && isBuilt(o));
+  if (S.level>=5 && !EV.thief && Math.random()<0.5){
+    const open=live.filter(o=>!servicesOf(o).safety);
+    if (open.length){ const o=open[Math.floor(Math.random()*open.length)]; EV.thief={id:o.id, until:t+30000}; toast(`${TYPES[o.t].name}来了个小偷！30 秒内点它抓住`); return; }
+  }
+  if (!EV.patient && medLeft()>0){
+    const homes=live.filter(o=>TYPES[o.t].cat==='house');
+    if (homes.length){ const o=homes[Math.floor(Math.random()*homes.length)]; EV.patient={id:o.id, until:t+180000}; toast(`${TYPES[o.t].name}有居民生病了，点红十字送去救治`); }
+  }
+}
+function catchThief(o){
+  EV.thief=null; const amt=40+S.level*12; S.coins+=amt; addXP(6); S.stats.thief++;
+  float(o,`抓住小偷 +${amt}`,COL.coin); puff(o); toast('抓住了小偷！建派出所能让附近的建筑更安全'); touch();
+}
+function healPatient(o){
+  EV.patient=null; if (medLeft()<=0) return; S.med.n++;
+  const amt=25+S.level*8; S.coins+=amt; addXP(5); S.stats.heal++;
+  float(o,`救治 +${amt}`,COL.coin); toast(`居民康复了，今天还能救治 ${Math.max(0,medLeft())} 人`); touch();
 }
 
 /* ================= neighbors & gifts ================= */
@@ -1093,7 +1480,7 @@ function genTown(nb){
   for (let i=0;i<300&&farms<3+Math.floor(nb.lv/3);i++){ const x=lo+Math.floor(r()*(hi-lo-1)), y=lo+Math.floor(r()*(hi-lo-1)); if (put('farm',x,y,{c:crops[Math.floor(r()*crops.length)],fs:r()<0.6?3:2})) farms++; }
   const dec=['tree','tree','flowers','bench','lamp','sakura','statue','fountain'].filter(k=>TYPES[k].lv<=nb.lv);
   for (let i=0;i<500;i++){ const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (r()<0.55) put(dec[Math.floor(r()*dec.length)],x,y); }
-  for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && buildable(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
   const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
 }
 function nbWorld(id){ if (!nbWorlds[id]) nbWorlds[id]=genTown(NEIGHBORS.find(n=>n.id===id)); return nbWorlds[id]; }
@@ -1184,6 +1571,7 @@ function confirmPlace(){
   if (!placing || !ghost) return;
   const T=TYPES[placing.t];
   if (!ghost.ok){ toast('这里放不下：要放在自己的空地上'); return; }
+  if (T.unique && !placing.moveId && S.objs.some(o=>o.t===placing.t)){ toast(`${T.name}全镇只能建一座`); setMode('select'); return; }
   if (placing.moveId){
     const o=HW.byId.get(placing.moveId); if (o){ o.x=ghost.x; o.y=ghost.y; rebuild(HW); puff(o); touch(); }
     setMode('move'); return;
@@ -1206,7 +1594,7 @@ function confirmPlace(){
 }
 function startMove(o){
   const T=TYPES[o.t];
-  if (['road','wild'].includes(T.cat)){ toast('道路和荒地不能移动'); return; }
+  if (['road','wild','fixed'].includes(T.cat)){ toast(T.cat==='fixed'?`${T.name}的位置是固定的`:'道路和荒地不能移动'); return; }
   setMode('place',{t:o.t,moveId:o.id});
   setGhost({x:o.x+Math.floor((T.w-1)/2), y:o.y+Math.floor((T.h-1)/2)});
 }
@@ -1290,7 +1678,7 @@ function preview(tk){
   const z=topZ(T)+8, ew=(T.w+T.h)*TW/2, eh=(T.w+T.h)*TH/2+z;
   const s=Math.min(236/ew,166/eh,2.6), xc=(T.w-T.h)*TW/4, yc=((T.w+T.h)*TH/2-z)/2;
   ctx.setTransform(s,0,0,s,132-xc*s,94-yc*s);
-  const o={id:7,t:tk,x:0,y:0,b:T.steps||0,v:0};
+  const o={id:7,t:tk,x:0,y:0,b:T.steps||0,v:0,pv:1};
   if (tk==='farm'){ o.c='wheat'; o.fs=3; }
   drawObj(o,1);
   ctx=keep; previews[tk]=c.toDataURL(); return previews[tk];
@@ -1299,8 +1687,8 @@ function openSheet(kind){
   sheetKind=kind; $('sheet').hidden=false; closeCard(); renderSheet();
   for (const b of document.querySelectorAll('[data-dock]')) b.classList.toggle('on', b.dataset.dock===({shop:'build'}[kind]||kind));
 }
-function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
-let seedTarget=null;
+function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; sheetTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
+let seedTarget=null, sheetTarget=null;
 function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
 // Re-rendering a sheet (e.g. when friends arrive from the server) must not wipe what the player is typing.
 function renderSheet(){
@@ -1325,15 +1713,47 @@ function drawSheet(){
         : `<div class="empty">仓库是空的。邻居送的装饰、收起来的装饰都会放在这里。</div>`;
       return;
     }
-    const ks=Object.keys(TYPES).filter(k=>TYPES[k].cat===shopTab && TYPES[k].cost);
+    const ks=Object.keys(TYPES).filter(k=>(TYPES[k].cat===shopTab || (shopTab==='decor' && TYPES[k].cat==='landmark')) && TYPES[k].cost);
     const ps=popStats();
     const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
       : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
-      : shopTab==='public' ? `<p class="note">公共设施提高人口上限，没有它们，房子就盖不了几座。</p>`
-      : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。</p>`;
-    body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], locked=S.level<T.lv, poor=S.coins<T.cost;
-      return `<button class="item${locked?' locked':''}" data-buy="${k}" ${locked?'aria-disabled="true"':''}>${locked?`<span class="lock">${T.lv} 级</span>`:''}<img alt="" src="${preview(k)}"><span class="nm">${T.name}</span><span class="st">${statLine(k)}</span><span class="cost${poor?' no':''}">${coinIc}${fmtNum(T.cost)}<span style="font-weight:700;color:var(--muted);font-size:11px;margin-left:auto">${T.w}×${T.h}</span></span></button>`; }).join('')}</div>`;
+      : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治生病的居民。</p>`
+      : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。地标让全镇收入提高，每样只能建一座。</p>`;
+    body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], have=T.unique&&S.objs.some(o=>o.t===k), locked=S.level<T.lv||have, poor=S.coins<T.cost;
+      return `<button class="item${locked?' locked':''}" data-buy="${k}" ${locked?'aria-disabled="true"':''}>${locked?`<span class="lock">${have?'已建':T.lv+' 级'}</span>`:''}<img alt="" src="${preview(k)}"><span class="nm">${T.name}</span><span class="st">${statLine(k)}</span><span class="cost${poor?' no':''}">${coinIc}${fmtNum(T.cost)}<span style="font-weight:700;color:var(--muted);font-size:11px;margin-left:auto">${T.w}×${T.h}</span></span></button>`; }).join('')}</div>`;
+  } else if (sheetKind==='station' || sheetKind==='harbor' || sheetKind==='oilrig'){
+    const o=HW.byId.get(sheetTarget); if (!o || !o.open){ closeSheet(); return; }
+    const t=Date.now(), row=(ava,col,t1,t2,btn)=>`<div class="row"><span class="ava" style="background:${col}">${ava}</span><div class="grow"><div class="t1">${t1}</div><div class="t2">${t2}</div></div>${btn||''}</div>`;
+    if (sheetKind==='station'){
+      title.textContent='火车站';
+      const rows=o.trains.map((tr,i)=>row(i+1,'#D65A35',`${i+1} 号火车`, !tr?'在站台待命':t<tr.at?`在路上，${fmtTime((tr.at-t)/1000)} 后回站`:'到站了',
+        tr&&t>=tr.at?`<button class="btn sun" data-train="${i}">${TRADES[tr.k].sell?coinIc+'收钱':goodsIc+'卸货'}</button>`:'')).join('');
+      const B=TRAIN_BUY[o.trains.length];
+      const buy=B?row('+','#8C97A1','再买一列火车',`${B.lv} 级 · 多一列车就能同时多跑一趟`,`<button class="btn" data-act="buyTrain" ${S.level<B.lv||S.coins<B.coins?'disabled':''}>${coinIc}${fmtNum(B.coins)}</button>`):'';
+      const idle=o.trains.includes(null);
+      const trades=Object.entries(TRADES).map(([k,R])=> R.sell
+        ? row('卖','#C98E10',`卖出 ${R.sell} 货物`,`${fmtTime(R.t)} 后带回 ${fmtNum(R.coins)} 金币`,`<button class="btn sun" data-trade="${k}" ${!idle||S.goods<R.sell?'disabled':''}>${goodsIc}${R.sell}</button>`)
+        : row('买','#8B5A2F',`买进 ${R.buy} 货物`,`${fmtTime(R.t)} 后运到`,`<button class="btn" data-trade="${k}" ${!idle||S.coins<R.cost?'disabled':''}>${coinIc}${fmtNum(R.cost)}</button>`)).join('');
+      body.innerHTML=`<p class="note">现有 ${fmtNum(S.goods)} 货物、${fmtNum(S.coins)} 金币。卖货换金币，缺货时买货；每列火车一次跑一趟。</p><div class="list">${rows}${buy}</div><h3>派车</h3>${idle?'':'<p class="note">火车都在路上，回站后再派。</p>'}<div class="list">${trades}</div>`;
+    } else if (sheetKind==='harbor'){
+      title.textContent='码头';
+      const rows=o.ships.map((sh,i)=>{ const st=shipState(sh,t), R=sh&&ROUTES[sh.k];
+        return row(i+1,'#3F7FA8',`${i+1} 号货船`, st==='idle'?'在港待命':st==='sail'?`开往${R.name}，${fmtTime((sh.at-t)/1000)} 后回港`:st==='back'?`从${R.name}回来了，${fmtTime((sh.at+R.t*2000-t)/1000)} 内卸货`:'货物被海浪卷走了',
+          st==='back'?`<button class="btn sun" data-unload="${i}">${goodsIc}卸货</button>`:st==='lost'?`<button class="btn" data-unload="${i}">清理</button>`:''); }).join('');
+      const B=SHIP_BUY[o.ships.length];
+      const buy=B?row('+','#8C97A1','再买一艘货船',`${B.lv} 级 · 多一艘船就能同时多跑一条航线`,`<button class="btn" data-act="buyShip" ${S.level<B.lv||S.coins<B.coins?'disabled':''}>${coinIc}${fmtNum(B.coins)}</button>`):'';
+      const idle=o.ships.includes(null);
+      const routes=Object.entries(ROUTES).map(([k,R])=>row(R.name[0],'#2F6B8F',`开往${R.name}`,`${fmtTime(R.t)} 回港 · 运回 ${R.goods} 货物`,`<button class="btn" data-ship="${k}" ${!idle||S.coins<R.cost?'disabled':''}>${coinIc}${fmtNum(R.cost)}</button>`)).join('');
+      body.innerHTML=`<p class="note">货船运回的货物可以给商店进货。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。现有 ${fmtNum(S.coins)} 金币。</p><div class="list">${rows}${buy}</div><h3>选航线</h3>${idle?'':'<p class="note">船都出海了，回港后再派。</p>'}<div class="list">${routes}</div>`;
+    } else {
+      title.textContent='海上油井';
+      const U=OIL_UP[(o.lv||1)+1];
+      const up=U?row('↑','#8C97A1',`升到 ${o.lv+1} 级`,`${U.lv} 级可升 · 出油 ×${oilMul({lv:o.lv+1})}`,`<button class="btn" data-act="oilUp" ${S.level<U.lv||S.coins<U.coins?'disabled':''}>${coinIc}${fmtNum(U.coins)}</button>`):row('★','#C98E10','已经满级','出油 ×'+oilMul(o));
+      const st=o.job?(t<o.job.at?`正在采油，${fmtTime((o.job.at-t)/1000)} 后出油`:'可以收油了'):'空闲';
+      const jobs=Object.entries(OIL_JOBS).map(([k,J])=>row(fmtTime(J.t).replace('小时','h'),'#55606A',`采油 ${fmtTime(J.t)}`,`出油 ${Math.round(J.goods*oilMul(o))} 货物（原油）`,`<button class="btn" data-oil="${k}" ${o.job?'disabled':''}>开始</button>`)).join('');
+      body.innerHTML=`<p class="note">${o.lv} 级油井，${st}。原油可以直接当货物给商店进货，不花金币，也不会坏。</p><div class="list">${up}</div><h3>采油订单</h3><div class="list">${jobs}</div>`;
+    }
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
     body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
@@ -1358,7 +1778,10 @@ function drawSheet(){
       <li>住宅提供人口、定时收房租；商店用货物进货，卖完收钱；农田种作物收获货物。</li>
       <li>住宅和商店必须挨着道路。公共设施提高人口上限，装饰提高附近收入。</li>
       <li>新建筑先是工地，每点一次施工消耗 1 体力。体力每分钟恢复 1 点，升级时回满。</li>
-      <li>人口够了就能扩地；人口决定小镇星级。每天去邻居家帮忙、收礼物。</li>
+      <li>人口够了就能扩地；人口决定小镇星级。每天去好友家帮忙、收礼物。</li>
+      <li>派出所、消防站、诊所和医院、学校和图书馆覆盖周围一片区域，覆盖到的住宅和商店收入更高。</li>
+      <li>在线时偶尔会来小偷（派出所覆盖的地方不会来），30 秒内点它抓住；有诊所或医院后，点红十字救治生病的居民。</li>
+      <li>地图是固定的：北边有铁路和老火车站，西北是山，东边是海和旧码头，近海有一口油井。买下那块地、等级够了就能修复，修好后可以买火车、买货船、接采油订单。</li>
       <li>离开游戏时作物和商店照样计时，回来就能收。</li></ul>
       ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
@@ -1371,8 +1794,10 @@ function statLine(k){
   const T=TYPES[k];
   if (T.cat==='house') return `人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
   if (T.cat==='shop') return `进货 ${T.goods} 货物 · 卖得 ${T.income}/${fmtTime(T.time)}`;
-  if (T.cat==='public') return `人口上限 +${T.cap}`;
+  if (T.cat==='public') return `人口上限 +${T.cap}${T.svc?` · ${SVC[T.svc]} ${T.R} 格`:''}`;
   if (T.cat==='decor') return `附近收入 +${T.bonus}%`;
+  if (T.cat==='landmark') return `全镇收入 +${T.town}% · 限建 1 座`;
+ 
   if (T.cat==='farm') return '种植作物，收获货物';
   return '';
 }
@@ -1381,6 +1806,11 @@ function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new Text
 
 /* ================= UI: info card ================= */
 let cardId=null, cardDemo=false, cardExpand=null;
+function bonusLine(o){
+  const dec=decorBonus(o), sv=servicesOf(o), tb=townBonus();
+  const svc=Object.keys(SVC).map(k=>`<span class="${sv[k]?'':'off'}">${SVC[k]}${sv[k]?'✓':'✗'}</span>`).join(' ');
+  return `服务 ${svc} · 加成：装饰 +${dec}% · 服务 +${SVC_BONUS*Object.keys(sv).length}%${tb?` · 地标 +${tb}%`:''}`;
+}
 function openCard(o,demo){ cardId=o.id; cardDemo=!!demo; cardExpand=null; renderCard(); }
 function openExpandCard(bx,by){ cardId=null; cardExpand={bx,by}; renderCard(); }
 function closeCard(){ cardId=null; cardExpand=null; $('card').hidden=true; }
@@ -1402,14 +1832,16 @@ function renderCard(){
     lines.push(`施工进度 <b>${o.b||0}/${T.steps}</b>，每次施工消耗 1 体力`);
     acts.push(`<button class="btn" data-act="build">${boltIc}施工</button>`);
   } else if (T.cat==='house'){
-    const con=connected(HW,o), bon=decorBonus(o);
-    lines.push(`人口 <b>${T.pop}</b> · 房租 <b>${Math.round(T.rent*(1+bon/100))}</b> 金币 / ${fmtTime(T.time)}${bon?` · 装饰 +${bon}%`:''}`);
+    const con=connected(HW,o), bon=incomeBonus(o);
+    lines.push(`人口 <b>${T.pop}</b> · 房租 <b>${Math.round(T.rent*(1+bon/100))}</b> 金币 / ${fmtTime(T.time)}`);
+    lines.push(bonusLine(o));
     if (!con) lines.push(`<span class="warn">没有连上道路，收不了租</span>`);
     else lines.push(t>=o.r?`<b>可以收租了</b>`:`${fmtTime((o.r-t)/1000)} 后可以收租`);
     if (t>=o.r && con) acts.push(`<button class="btn sun" data-act="collect">${coinIc}收租</button>`);
   } else if (T.cat==='shop'){
-    const con=connected(HW,o), bon=decorBonus(o);
-    lines.push(`进货 <b>${T.goods}</b> 货物 → 卖得 <b>${Math.round(T.income*(1+bon/100))}</b> 金币${bon?` · 装饰 +${bon}%`:''}`);
+    const con=connected(HW,o), bon=incomeBonus(o);
+    lines.push(`进货 <b>${T.goods}</b> 货物 → 卖得 <b>${Math.round(T.income*(1+bon/100))}</b> 金币`);
+    lines.push(bonusLine(o));
     if (!con) lines.push(`<span class="warn">没有连上道路，开不了张</span>`);
     else if (!o.s){ lines.push(`等待进货（现有 ${fmtNum(S.goods)} 货物）· 现在卖完要 ${fmtTime(T.time/shopSpeed())}`); acts.push(`<button class="btn" data-act="stock" ${S.goods>=T.goods?'':'disabled'}>${goodsIc}进货</button>`); }
     else if (t>=o.e){ lines.push('<b>货卖完了，可以收钱</b>'); acts.push(`<button class="btn sun" data-act="collectShop">${coinIc}收钱</button>`); }
@@ -1423,16 +1855,31 @@ function renderCard(){
       if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
   } else if (T.cat==='public' || T.cat==='special'){
     lines.push(`人口上限 <b>+${T.cap}</b>`);
+    if (T.svc) lines.push(`覆盖周围 <b>${T.R}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?'，不会来小偷':''}${T.beds?`；每天能救治 ${T.beds} 位病人`:''}`);
     if (T.cat==='special') lines.push('小镇的中心');
+  } else if (T.cat==='fixed'){
+    lines.push(FIXED_DESC[o.t]);
+    if (!o.open){
+      const nd=T.need, own=HW.owned(o.x,o.y);
+      lines.push(`修复条件：<span class="${own?'':'warn'}">买下这块地</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
+      acts.push(`<button class="btn sun" data-act="unlockFixed" ${own&&S.level>=nd.lv&&S.coins>=nd.coins?'':'disabled'}>修复${T.name}</button>`);
+    } else {
+      if (o.t==='station') lines.push(`火车 ${o.trains.length} 列，在站 ${o.trains.filter(tr=>!tr).length} 列`);
+      if (o.t==='harbor') lines.push(`货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`);
+      if (o.t==='oilrig') lines.push(`${o.lv} 级油井 · 出油 ×${oilMul(o)}${o.job?` · ${t<o.job.at?fmtTime((o.job.at-t)/1000)+' 后出油':'<b>可以收油了</b>'}`:''}`);
+      acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
+    }
+  } else if (T.cat==='landmark'){
+    lines.push(`全镇住宅和商店收入 <b>+${T.town}%</b>`);
   } else if (T.cat==='decor'){
     lines.push(`周围 ${DECOR_RADIUS} 格内的住宅和商店收入 <b>+${T.bonus}%</b>`);
   } else if (T.cat==='wild'){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
   } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
-  if (T.cat!=='wild' && T.cat!=='road' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
+  if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
-  if (o.t!=='hall' && T.cat!=='wild'){
+  if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed'){
     const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
     acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
   }
@@ -1525,6 +1972,7 @@ function cleanObjs(arr){
     const c={id, t:o.t, x, y, b:Number(o.b)||0};
     for (const k of ['r','e','p','v','fs']) if (typeof o[k]==='number' && isFinite(o[k])) c[k]=o[k];
     if (o.s) c.s=1;
+    if (o.open) c.open=true;
     if (typeof o.c==='string' && Object.prototype.hasOwnProperty.call(CROPS,o.c)) c.c=o.c;
     out.push(c);
     if (out.length>=4000) break;
@@ -1764,9 +2212,15 @@ document.addEventListener('click',e=>{
     if (k==='expand') return setMode('expand');
   }
   if (d.tab){ shopTab=d.tab; renderSheet(); return; }
-  if (d.buy){ const T=TYPES[d.buy]; if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
+  if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<T.cost){ toast(`金币不够：${T.name}要 ${fmtNum(T.cost)} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
   if (d.seed){ const o=HW.byId.get(seedTarget); if (o && !o.c) plant(o,d.seed); closeSheet(); return; }
+  { const f=sheetTarget!=null?HW.byId.get(sheetTarget):null;
+    if (f && d.trade) return startTrade(f,d.trade);
+    if (f && d.train) return finishTrade(f,+d.train);
+    if (f && d.ship) return sendShip(f,d.ship);
+    if (f && d.unload) return unloadShip(f,+d.unload);
+    if (f && d.oil) return startOil(f,d.oil); }
   if (d.visit) return visit(d.visit);
   if (d.gift){ takeGift(+d.gift); toast('收下了'); renderSheet(); return; }
   if (d.addcode) return NET.addFriend(d.addcode);
@@ -1795,6 +2249,11 @@ document.addEventListener('click',e=>{
     case 'toggleQuest': questMin=!questMin; hudCache.quest=null; return renderQuest();
     case 'claimQuest': e.stopPropagation(); return claimQuest();
     case 'goHome': return goHome();
+    case 'unlockFixed': return o && unlockFixed(o);
+    case 'fixedSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet(o.t); } return;
+    case 'buyTrain': { const f=HW.byId.get(sheetTarget); return f && buyTrain(f); }
+    case 'buyShip': { const f=HW.byId.get(sheetTarget); return f && buyShip(f); }
+    case 'oilUp': { const f=HW.byId.get(sheetTarget); return f && upgradeOil(f); }
     case 'copyCode': { const c=NET.me&&NET.me.code; if (!c) return; try { navigator.clipboard.writeText(c).then(()=>toast('好友码已复制'),()=>toast(`好友码：${c}`)); } catch(err){ toast(`好友码：${c}`); } return; }
     case 'addFriend': return NET.addFriend(($('fcode')||{}).value);
     case 'saveName': return NET.setName(($('nmMayor')||{}).value, ($('nmTown')||{}).value);
@@ -1832,6 +2291,7 @@ function frame(ts){
   uiT+=dt; saveT+=dt; dayT+=dt;
   if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
   if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); }
+  if (uiT===0) tickEvents();
   if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
   requestAnimationFrame(frame);
 }
