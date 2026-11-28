@@ -42,7 +42,7 @@ ok(/^[A-Z2-9]{6}$/.test(aCode), 'friend code shown ' + aCode);
 ok((await A.pg.textContent('#sheetBody')).includes(aCode), 'code visible in sheet');
 
 // A builds something helpable and syncs it to the cloud
-await ev(A.pg, () => { const S = __d.S; for (const [t, x, y] of [['cabin', 25, 31], ['cabin', 27, 31], ['breakfast', 31, 31], ['farm', 25, 25], ['farm', 28, 25], ['brick', 33, 31]]) S.objs.push({ id: S.nid++, t, x, y, b: __d.TYPES[t].steps || 0, r: Date.now() }); S.level = 4; S.q = 6; S.ts = Date.now(); __d.bootWorld(); });
+await ev(A.pg, () => { const S = __d.S; for (const [t, x, y] of [['cabin', 43, 49], ['cabin', 45, 49], ['breakfast', 49, 49], ['farm', 43, 43], ['farm', 46, 43], ['brick', 51, 49]]) S.objs.push({ id: S.nid++, t, x, y, b: __d.TYPES[t].steps || 0, r: Date.now() }); S.level = 4; S.q = 6; S.ts = Date.now(); __d.bootWorld(); });
 await ev(A.pg, () => __d.NET.push(true));
 
 // B adds A by code through the UI

@@ -20,14 +20,14 @@ await ev(() => { __g.closeModal(); const S = __g.S; S.coins = 2000000; S.goods =
 const place = (t, x, y) => ev(([t, x, y]) => { const T = __g.TYPES[t]; __g.setMode('place', { t }); __g.setGhost({ x: x + Math.floor((T.w - 1) / 2), y: y + Math.floor((T.h - 1) / 2) });
   const okG = __g.ghost && __g.ghost.ok; const n = __g.S.objs.length; __g.confirmPlace(); const o = __g.S.objs.length > n ? __g.S.objs[__g.S.objs.length - 1] : null;
   if (o) while (!(T.steps ? o.b >= T.steps : true)) __g.buildStep(o); __g.setMode('select'); return { ok: okG, id: o && o.id }; }, [t, x, y]);
-const roads = () => ev(() => { for (let x = 20; x < 42; x++) for (const y of [22, 26, 34]) if (!__g.HW.grid[y * 48 + x]) __g.addObj('road', x, y); });
+const roads = () => ev(() => { for (let x = 38; x < 60; x++) for (const y of [40, 44, 52]) if (!__g.HW.grid[y * 66 + x]) __g.addObj('road', x, y); });
 await roads();
 // ---- services
-const pol = await place('police', 24, 27); ok(pol.ok && pol.id, 'police placed');
-const hNear = await place('cottage', 27, 27), hFar = await place('cottage', 33, 31);
+const pol = await place('police', 42, 45); ok(pol.ok && pol.id, 'police placed');
+const hNear = await place('cottage', 45, 45), hFar = await place('cottage', 51, 49);
 let r = await ev(([a, b]) => { const A = __g.HW.byId.get(a), B = __g.HW.byId.get(b); return { a: __g.servicesOf(A), b: __g.servicesOf(B), ba: __g.incomeBonus(A), bb: __g.incomeBonus(B) }; }, [hNear.id, hFar.id]);
 ok(r.a.safety && !r.b.safety && r.ba - r.bb === 5, 'police covers the near house only: ' + JSON.stringify(r));
-const fire = await place('fire', 28, 23), clinic = await place('clinic', 31, 27), school = await place('school', 32, 23);
+const fire = await place('fire', 46, 41), clinic = await place('clinic', 49, 45), school = await place('school', 50, 41);
 r = await ev(id => { const o = __g.HW.byId.get(id); return { s: __g.servicesOf(o), b: __g.incomeBonus(o), d: __g.decorBonus(o) }; }, hNear.id);
 ok(Object.keys(r.s).length === 4 && r.b === r.d + 20, 'four services → +20%: ' + JSON.stringify(r));
 const rent = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S; o.r = 0; const c = S.coins; __g.interact(o); return S.coins - c; }, hNear.id);
@@ -35,11 +35,11 @@ ok(rent === Math.round(__g_rent(200, r.b)), 'rent includes the service bonus: ' 
 function __g_rent(base, b) { return base * (1 + b / 100); }
 // ---- fixed terrain
 let c0, g0;
-r = await ev(() => { const find = k => { for (let y = 0; y < 48; y++) for (let x = 0; x < 48; x++) if (__g.TERR[y * 48 + x] === k && !__g.HW.grid[y * 48 + x]) return [x, y]; }; const at = (k) => { const [x, y] = find(k); return __g.canPlace(__g.HW, 'tree', x, y); };
-  return { sea: at(1), rail: at(2), mount: at(3), river: at(5), beach: at(4), land: __g.canPlace(__g.HW, 'tree', 24, 24) }; });
+r = await ev(() => { const find = k => { for (let y = 0; y < 66; y++) for (let x = 0; x < 66; x++) if (__g.TERR[y * 66 + x] === k && !__g.HW.grid[y * 66 + x]) return [x, y]; }; const at = (k) => { const [x, y] = find(k); return __g.canPlace(__g.HW, 'tree', x, y); };
+  return { sea: at(1), rail: at(2), mount: at(3), river: at(5), beach: at(4), land: __g.canPlace(__g.HW, 'tree', 42, 42) }; });
 ok(!r.sea && !r.rail && !r.mount && !r.river && r.beach && r.land, 'terrain blocks building on sea/rail/mountain only: ' + JSON.stringify(r));
 const fx = await ev(() => Object.fromEntries(['station', 'harbor', 'oilrig'].map(k => { const o = __g.S.objs.find(o => o.t === k); return [k, o && { id: o.id, x: o.x, y: o.y, open: o.open }]; })));
-ok(fx.station && fx.harbor && fx.oilrig && !fx.station.open && fx.station.x === 19 && fx.harbor.x === 27, 'fixed facilities exist, locked: ' + JSON.stringify(fx));
+ok(fx.station && fx.harbor && fx.oilrig && !fx.station.open && fx.station.x === 37 && fx.harbor.x === 45, 'fixed facilities exist, locked: ' + JSON.stringify(fx));
 // station: locked → card with requirements; unlock at level 20 with coins
 await ev(id => __g.interact(__g.HW.byId.get(id)), fx.station.id);
 ok((await pg.textContent('#card')).includes('修复条件'), 'locked station shows repair conditions');
@@ -59,7 +59,7 @@ await pg.click('[data-fx=trade][data-v=s1]');
 await pg.click('[data-fx=trade][data-v=b2]');
 r = await ev(id => __g.HW.byId.get(id).trains.map(t => t && t.k), fx.station.id);
 ok(JSON.stringify(r) === '["s1","b2"]' && g0 - await ev(() => __g.S.goods) === 100, 'two trains out at once: ' + JSON.stringify(r));
-await ev(() => { __g.closeSheet(); __g.centerOn(22, 14); __g.cam.z = 1.0; window.__adv(6000); }); await pg.waitForTimeout(400);
+await ev(() => { __g.closeSheet(); __g.centerOn(40, 32); __g.cam.z = 1.0; window.__adv(6000); }); await pg.waitForTimeout(400);
 await pg.screenshot({ path: `${OUT}/f3_train_leaving.png` });
 await ev(() => window.__adv(1801 * 1000));
 await ev(id => { const o = __g.HW.byId.get(id); __g.interact(o); __g.interact(o); }, fx.station.id);
@@ -107,7 +107,7 @@ ok(r.coins === 200 && r.inv.tree === 1 && r.fixed === 4 && r.kinds.split(',').fi
 // ---- thief
 r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const th = __g.EV.thief; const o = th && __g.HW.byId.get(th.id); return { th: !!th, safe: o ? !!__g.servicesOf(o).safety : null, bub: o ? __g.bubbleKind(__g.HW, o, Date.now(), null) : null, id: th && th.id }; });
 ok(r.th && r.safe === false && r.bub === 'thief', 'thief appears on an unprotected building: ' + JSON.stringify(r));
-await pg.waitForTimeout(400); await ev(id => { __g.centerOn(32, 29); __g.cam.z = 0.8; }, 0); await pg.waitForTimeout(300);
+await pg.waitForTimeout(400); await ev(id => { __g.centerOn(50, 47); __g.cam.z = 0.8; }, 0); await pg.waitForTimeout(300);
 await pg.screenshot({ path: `${OUT}/f3_thief.png` });
 c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
 ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.S.stats.thief) === 1 && !(await ev(() => __g.EV.thief)), 'tapping catches the thief');
@@ -126,22 +126,22 @@ ok(r.p && r.left === 3, 'patient appears when a clinic exists: ' + JSON.stringif
 c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
 ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.medLeft()) === 2 && await ev(() => __g.S.stats.heal) === 1, 'treating a patient pays and uses a bed');
 // ---- landmarks
-const ct = await place('clocktower', 24, 31); ok(ct.ok && ct.id, 'clock tower placed');
+const ct = await place('clocktower', 42, 49); ok(ct.ok && ct.id, 'clock tower placed');
 ok(await ev(() => __g.townBonus()) === 5, 'clock tower gives +5% town-wide');
-const ct2 = await place('clocktower', 26, 31); ok(!ct2.id, 'second clock tower refused');
-const fw = await place('ferris', 28, 31); ok(fw.ok && fw.id && await ev(() => __g.townBonus()) === 13, 'ferris wheel adds +8%');
+const ct2 = await place('clocktower', 44, 49); ok(!ct2.id, 'second clock tower refused');
+const fw = await place('ferris', 46, 49); ok(fw.ok && fw.id && await ev(() => __g.townBonus()) === 13, 'ferris wheel adds +8%');
 // ---- quest index migration for old saves
 r = await ev(() => { const old = ['商业街', '二星小镇', '三星小镇']; return [16, 17, 19, 24].map(q => { const m = __g.migrate({ objs: [], owned: [true], q }); return __g.QUESTS[m.q] ? __g.QUESTS[m.q].t : 'END'; }); });
 ok(JSON.stringify(r) === JSON.stringify(['商业街', '二星小镇', '三星小镇', '扬帆起航']), 'old quest index remapped: ' + JSON.stringify(r));
 // ---- a showcase corner with every new building
 await ev(() => { const S = __g.S;
-  for (const [t, x, y] of [['row', 23, 35], ['tea', 25, 35], ['bookstore', 27, 35], ['cafe', 29, 35], ['seaview', 23, 37], ['arcade', 26, 37], ['windmill', 31, 35], ['windmill', 31, 36], ['pond', 32, 35], ['police', 29, 38]]) { if (__g.canPlace(__g.HW, t, x, y)) { const o = __g.addObj(t, x, y); o.b = __g.TYPES[t].steps || 0; if (__g.TYPES[t].cat === 'house') o.r = Date.now() + 1e9; if (__g.TYPES[t].cat === 'shop') { o.s = 1; o.e = Date.now() + 1e9; } } }
+  for (const [t, x, y] of [['row', 41, 53], ['tea', 43, 53], ['bookstore', 45, 53], ['cafe', 47, 53], ['seaview', 41, 55], ['arcade', 44, 55], ['windmill', 49, 53], ['windmill', 49, 54], ['pond', 50, 53], ['police', 47, 56]]) { if (__g.canPlace(__g.HW, t, x, y)) { const o = __g.addObj(t, x, y); o.b = __g.TYPES[t].steps || 0; if (__g.TYPES[t].cat === 'house') o.r = Date.now() + 1e9; if (__g.TYPES[t].cat === 'shop') { o.s = 1; o.e = Date.now() + 1e9; } } }
   __g.EV.thief = null; __g.EV.patient = null; __g.bootWorld(); __g.closeModal(); });
-for (const [name, cx, cy, z] of [['f7_overview', 24, 23, 0.38], ['f8_coast', 32, 42, 0.8], ['f9_mountains', 10, 8, 0.8], ['f10_newbuildings', 28, 36, 1.0]]) {
+for (const [name, cx, cy, z] of [['f7_overview', 33, 32, 0.28], ['f8_coast', 50, 60, 0.8], ['f9_mountains', 12, 10, 0.8], ['f10_newbuildings', 46, 54, 1.0]]) {
   await ev(([cx, cy, z]) => { __g.closeSheet(); __g.centerOn(cx, cy); __g.cam.z = z; }, [cx, cy, z]); await pg.waitForTimeout(500);
   await pg.screenshot({ path: `${OUT}/${name}.png` }); }
 // service card + coverage overlay
-await ev(id => { __g.centerOn(26, 28); __g.cam.z = 0.9; __g.openCard(__g.HW.byId.get(id)); }, pol.id); await pg.waitForTimeout(400);
+await ev(id => { __g.centerOn(44, 46); __g.cam.z = 0.9; __g.openCard(__g.HW.byId.get(id)); }, pol.id); await pg.waitForTimeout(400);
 await pg.screenshot({ path: `${OUT}/f11_police_card.png` });
 await ev(id => __g.openCard(__g.HW.byId.get(id)), hNear.id); await pg.waitForTimeout(300);
 ok((await pg.textContent('#card')).includes('治安✓'), 'house card lists services');

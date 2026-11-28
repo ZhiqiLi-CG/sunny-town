@@ -30,7 +30,7 @@ const day0 = new Date(2026, 11, 1).getTime();
 const rows = []; const t0 = performance.now();
 async function frame(name) {
   // let floating texts/puffs expire (they age by Date.now, which is frozen between ticks) and drop toasts
-  await pg.evaluate(() => { __g.closeModal(); __g.closeSheet(); window.__setTime(Date.now() + 5000); __g.confetti.length = 0; __g.centerOn(24, 23); __g.cam.z = 0.38; document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); });
+  await pg.evaluate(() => { __g.closeModal(); __g.closeSheet(); window.__setTime(Date.now() + 5000); __g.confetti.length = 0; __g.centerOn(33, 32); __g.cam.z = 0.28; document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); });
   await pg.waitForTimeout(700);
   await pg.screenshot({ path: `${OUT}/frames_${profile}/${name}.jpg`, type: 'jpeg', quality: 88 });
 }

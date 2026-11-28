@@ -261,7 +261,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 (() => {
 'use strict';
 /* ================= constants ================= */
-const TW = 64, TH = 32, N = 48, BLK = 6, NB = N / BLK, REGEN = 60000;
+const TW = 64, TH = 32, N = 66, BLK = 6, NB = N / BLK, REGEN = 60000;
 const SAVE_KEY = 'sunnytown.save.v1';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -283,10 +283,12 @@ const witherAfter = C => Math.max(C.t*3, C.t+WITHER_MIN);   // seconds after pla
 // winding sandy coast. A river leaves the northern mountains through a gorge and winds down to the south sea; the land
 // across it opens once the old bridge is repaired. A railway runs along the western mountain side and disappears into
 // a tunnel in the north. Station, harbour, oil rig and bridge sit at fixed places and are repaired, not bought.
-const SEA_Z = -8, HOME_X = 30, HOME_Y = 30, MAP_SHIFT = 12, RAIL_X = 22, BRIDGE_Y = 30;
-const coastY = x => 43.6 + 1.7*Math.sin(x*0.21+0.6) + 1.0*Math.sin(x*0.57+2.2);   // south coast: sea where y >= coastY(x)
-const coastX = y => 44.6 + 1.4*Math.sin(y*0.25+1.9) + 0.8*Math.sin(y*0.63+0.4);   // east coast:  sea where x >= coastX(y)
-const riverX = y => 38.4 + 1.8*Math.sin(y*0.19+0.4) + 0.7*Math.sin(y*0.53+1.1);   // river centre line
+const SEA_Z = -8, HOME_X = 48, HOME_Y = 48, RAIL_X = 40, BRIDGE_Y = 48;
+// map versions: 1 = 36x36, 2 = 48x48, 3 = 66x66. Older saves move this many tiles towards the mountains.
+const MAPV = 3, MAP_SHIFT = {1:30, 2:18};
+const coastY = x => 61.6 + 1.7*Math.sin((x-18)*0.21+0.6) + 1.0*Math.sin((x-18)*0.57+2.2);   // south coast: sea where y >= coastY(x)
+const coastX = y => 62.6 + 1.4*Math.sin((y-18)*0.25+1.9) + 0.8*Math.sin((y-18)*0.63+0.4);   // east coast:  sea where x >= coastX(y)
+const riverX = y => 56.4 + 1.8*Math.sin((y-18)*0.19+0.4) + 0.7*Math.sin((y-18)*0.53+1.1);   // river centre line
 const MH = new Float32Array((N+1)*(N+1));   // mountain height at tile corners
 for (let j=0;j<=N;j++) for (let i=0;i<=N;i++){
   const band = a => 5.2 + 2.0*Math.sin(a*0.31+1.3) + 1.3*Math.sin(a*0.83+0.4);
@@ -315,12 +317,12 @@ let RAIL_Y0=0; while (RAIL_Y0<N && TERR[RAIL_Y0*N+RAIL_X]===3) RAIL_Y0++;       
 let RAIL_YE=RAIL_Y0; while (RAIL_YE+1<N && TERR[(RAIL_YE+1)*N+RAIL_X]===0) RAIL_YE++;
 for (let y=RAIL_Y0;y<=RAIL_YE;y++) TERR[y*N+RAIL_X]=2;
 // harbour in a small bay on the south coast, oil rig offshore, bridge where the town's main street meets the river
-const HARBOR_POS = (()=>{ const hx=27, hy=Math.floor(Math.min(coastY(27.5),coastY(28.5),coastY(29.5)))-3;
+const HARBOR_POS = (()=>{ const hx=45, hy=Math.floor(Math.min(coastY(45.5),coastY(46.5),coastY(47.5)))-3;
   for (let y=hy+3;y<N;y++) for (let x=hx-1;x<=hx+4;x++) TERR[y*N+x]=1; return [hx,hy]; })();
-const OIL_POS = (()=>{ const ox=34, oy=Math.min(N-2, Math.ceil(Math.max(coastY(34.5),coastY(35.5)))+1);
+const OIL_POS = (()=>{ const ox=52, oy=Math.min(N-2, Math.ceil(Math.max(coastY(52.5),coastY(53.5)))+1);
   for (let y=oy;y<oy+2;y++) for (let x=ox;x<ox+2;x++) TERR[y*N+x]=1; return [ox,oy]; })();
 const BRIDGE_POS = (()=>{ let x=HOME_X; while (x<N && TERR[BRIDGE_Y*N+x]!==5) x++; let w=0; while (x+w<N && TERR[BRIDGE_Y*N+x+w]===5) w++; return [x,BRIDGE_Y,w]; })();
-TYPES.station.fx=[RAIL_X-3,25]; TYPES.harbor.fx=HARBOR_POS; TYPES.oilrig.fx=OIL_POS; TYPES.bridge.fx=[BRIDGE_POS[0],BRIDGE_POS[1]]; TYPES.bridge.w=BRIDGE_POS[2];
+TYPES.station.fx=[RAIL_X-3,43]; TYPES.harbor.fx=HARBOR_POS; TYPES.oilrig.fx=OIL_POS; TYPES.bridge.fx=[BRIDGE_POS[0],BRIDGE_POS[1]]; TYPES.bridge.w=BRIDGE_POS[2];
 const buildable = (x,y) => x>=0 && y>=0 && x<N && y<N && (TERR[y*N+x]===0 || TERR[y*N+x]===4);
 // land blocks: how much buildable land each has, and whether it lies across the river
 const BLOCK_LAND = new Int16Array(NB*NB), BLOCK_EAST = new Uint8Array(NB*NB);
@@ -338,18 +340,18 @@ function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
     stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,built:{}},
-    q:0, qv:2, mapv:2, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
-  for (const [bx,by] of [[4,4],[5,4],[4,5],[5,5]]) s.owned[by*NB+bx] = true;
+    q:0, qv:2, mapv:MAPV, inv:{}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
+  for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
-  for (let x=24; x<36; x++) add('road', x, 30);
-  add('hall', 29, 28);
+  for (let x=42; x<54; x++) add('road', x, 48);
+  add('hall', 47, 46);
   for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], {open:false, ...FACILITIES[k].init()});
   const r = mulberry32(20110401), occ = new Set();
   for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
     if (occ.has(y*N+x) || !buildable(x,y)) continue;
-    const inStart = x>=24&&x<36&&y>=24&&y<36;
-    if (inStart && y>=27 && y<=33 && x>=25 && x<=34) continue;
+    const inStart = x>=42&&x<54&&y>=42&&y<54;
+    if (inStart && y>=45 && y<=51 && x>=43 && x<=52) continue;
     if (r() < (inStart?0.07:0.14)) add(r()<0.78?'wild':'rock', x, y, {v:Math.floor(r()*3)});
   }
   return s;
@@ -364,12 +366,13 @@ function migrate(d){
   if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
   out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
-  if (!d.mapv){ for (const o of out.objs){ o.x+=MAP_SHIFT; o.y+=MAP_SHIFT; } out.owned=upgradeOwned(d.owned); out.mapv=2; }
+  const mv=d.mapv||1; if (mv<MAPV){ const sh=MAP_SHIFT[mv]; for (const o of out.objs){ o.x+=sh; o.y+=sh; } out.owned=upgradeOwned(d.owned,sh); out.mapv=MAPV; }
   fitTerrain(out);
   return out;
 }
-// saves from the 36x36 map: the old map becomes the coastal part of the new one
-function upgradeOwned(old){ const ow=Array(NB*NB).fill(false), ob=Math.round(Math.sqrt((old||[]).length))||6; for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx]) ow[(by+MAP_SHIFT/BLK)*NB+bx+MAP_SHIFT/BLK]=true; return ow; }
+// land blocks owned on an older, smaller map: the old map becomes the coastal corner of the new one
+function upgradeOwned(old,shift){ const ow=Array(NB*NB).fill(false), ob=Math.round(Math.sqrt((old||[]).length))||6, d=shift/BLK;
+  for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx]) ow[(by+d)*NB+bx+d]=true; return ow; }
 function fitTerrain(s){
   for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, open:false, ...FACILITIES[k].init()});
   const fx=new Set();
@@ -447,7 +450,7 @@ function servicesOf(o, objs){ const T=TYPES[o.t], got={};
 function townBonus(){ let b=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.town && isBuilt(d)) b+=D.town; } return b; }
 function incomeBonus(o){ return decorBonus(o) + SVC_BONUS*Object.keys(servicesOf(o)).length + townBonus(); }
 const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
-function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,Math.min(n,24))*(1+0.12*Math.max(0,n-24))/50)*50, pop:Math.round(30*Math.pow(n+1,1.5)/10)*10}; }
+function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,Math.min(n,24))*(1+0.12*Math.max(0,n-24))/50)*50, pop:Math.round(30*Math.pow(Math.min(n+1,36),1.5)/10)*10}; }
 function blockAvail(bx,by){
   if (bx<0||by<0||bx>=NB||by>=NB||S.owned[by*NB+bx]||BLOCK_LAND[by*NB+bx]<6||(BLOCK_EAST[by*NB+bx]&&!bridgeOpen())) return false;
   return [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const X=bx+dx,Y=by+dy;return X>=0&&Y>=0&&X<NB&&Y<NB&&S.owned[Y*NB+X];});
@@ -490,7 +493,7 @@ const P = (x,y,z) => [(x-y)*TW/2, (x+y)*TH/2-(z||0)];
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.z+cam.x, y:(sy-H/2)/cam.z+cam.y}; }
 function worldToTile(wx,wy){ return {x:Math.floor((wx/(TW/2)+wy/(TH/2))/2), y:Math.floor((wy/(TH/2)-wx/(TW/2))/2)}; }
 function clampCam(){ cam.x=clamp(cam.x,-N*TW/2,N*TW/2); cam.y=clamp(cam.y,0,N*TH); }
-function zoomAt(sx,sy,nz){ const w=screenToWorld(sx,sy); cam.z=clamp(nz,0.4,2.4); cam.x=w.x-(sx-W/2)/cam.z; cam.y=w.y-(sy-H/2)/cam.z; clampCam(); }
+function zoomAt(sx,sy,nz){ const w=screenToWorld(sx,sy); cam.z=clamp(nz,0.26,2.4); cam.x=w.x-(sx-W/2)/cam.z; cam.y=w.y-(sy-H/2)/cam.z; clampCam(); }
 function centerOn(x,y){ const p=P(x,y); cam.x=p[0]; cam.y=p[1]; clampCam(); }
 
 /* ================= drawing primitives ================= */
@@ -1504,14 +1507,14 @@ function healPatient(o){
 /* ================= neighbors & gifts ================= */
 function genTown(nb){
   const r=mulberry32(nb.seed), objs=[], g=new Int32Array(N*N); let id=1;
-  const lo=23, hi=37, inside=(x,y)=>x>=lo&&y>=lo&&x<hi&&y<hi;
+  const lo=41, hi=55, inside=(x,y)=>x>=lo&&y>=lo&&x<hi&&y<hi;
   const free=(x,y,w,h)=>{ for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++){ if(!inside(x+dx,y+dy)||g[(y+dy)*N+x+dx]) return false; } return true; };
   const put=(t,x,y,ex)=>{ const T=TYPES[t]; if(!free(x,y,T.w,T.h)) return null; const o={id:id++,t,x,y,b:T.steps||0,...ex}; objs.push(o); for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) g[(y+dy)*N+x+dx]=o.id; return o; };
   const road=(x,y)=>inside(x,y)&&g[y*N+x]&&objs[g[y*N+x]-1].t==='road';
   const adj=(x,y,w,h)=>{ for(let d=0;d<w;d++) if(road(x+d,y-1)||road(x+d,y+h)) return true; for(let d=0;d<h;d++) if(road(x-1,y+d)||road(x+w,y+d)) return true; return false; };
-  for (let x=lo;x<hi;x++){ put('road',x,27); put('road',x,33); }
-  for (let y=lo;y<hi;y++){ if (y!==27&&y!==33) put('road',30,y); }
-  put('hall',28,25);
+  for (let x=lo;x<hi;x++){ put('road',x,45); put('road',x,51); }
+  for (let y=lo;y<hi;y++){ if (y!==45&&y!==51) put('road',48,y); }
+  put('hall',46,43);
   const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv);
   for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
   const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
@@ -2088,7 +2091,7 @@ const NET = {
     try {
       const t=await this.rpc('st_town',{p_id:uid});
       if (!t || !t.save){ toast('这位镇长的小镇还没上传'); return; }
-      const shift=t.save.mapv?0:MAP_SHIFT, owned=(t.save.mapv?(t.save.owned||[]):upgradeOwned(t.save.owned)).map(Boolean);
+      const mv=t.save.mapv||1, shift=mv<MAPV?MAP_SHIFT[mv]:0, owned=(shift?upgradeOwned(t.save.owned,shift):(t.save.owned||[])).map(Boolean);
       const w=makeWorld(cleanObjs(t.save.objs).map(o=>({...o,x:o.x+shift,y:o.y+shift})),(x,y)=>inMap(x,y)&&!!owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)],false);
       w.nb=this.friendNb(t); nbWorlds[w.nb.id]=w;
       const f=this.friends.find(x=>x.id===uid), h=nbHelp(w.nb.id);
