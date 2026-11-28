@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -24,14 +24,26 @@ const roads = () => ev(() => { for (let x = 38; x < 60; x++) for (const y of [40
 await roads();
 // ---- services
 const pol = await place('police', 42, 45); ok(pol.ok && pol.id, 'police placed');
-const hNear = await place('cottage', 45, 45), hFar = await place('cottage', 51, 49);
+const hNear = await place('apartment', 45, 45), hFar = await place('apartment', 51, 49);
 let r = await ev(([a, b]) => { const A = __g.HW.byId.get(a), B = __g.HW.byId.get(b); return { a: __g.servicesOf(A), b: __g.servicesOf(B), ba: __g.incomeBonus(A), bb: __g.incomeBonus(B) }; }, [hNear.id, hFar.id]);
 ok(r.a.safety && !r.b.safety && r.ba - r.bb === 5, 'police covers the near house only: ' + JSON.stringify(r));
 const fire = await place('fire', 46, 41), clinic = await place('clinic', 49, 45), school = await place('school', 50, 41);
 r = await ev(id => { const o = __g.HW.byId.get(id); return { s: __g.servicesOf(o), b: __g.incomeBonus(o), d: __g.decorBonus(o) }; }, hNear.id);
 ok(Object.keys(r.s).length === 4 && r.b === r.d + 20, 'four services → +20%: ' + JSON.stringify(r));
 const rent = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S; o.r = 0; const c = S.coins; __g.interact(o); return S.coins - c; }, hNear.id);
-ok(rent === Math.round(__g_rent(200, r.b)), 'rent includes the service bonus: ' + rent);
+ok(rent === Math.round(__g_rent(470, r.b)), 'rent includes the service bonus: ' + rent);
+// low-rise houses: decorations count double and a view of the water adds 30%
+r = await ev(() => { const T = __g.TYPES, W = __g.WATER_DIST, N = 66; let spot = null, inland = null;
+  for (let y = 30; y < 62 && !(spot && inland); y++) for (let x = 30; x < 62; x++) {
+    if (!__g.canPlace(__g.HW, 'villa', x, y) || !__g.canPlace(__g.HW, 'tree', x + 3, y)) continue;
+    const v = __g.hasView(T.villa, x, y); if (v && !spot) spot = [x, y]; if (!v && !inland && W[y * N + x] > 6) inland = [x, y]; }
+  const mk = ([x, y]) => __g.addObj('villa', x, y, { b: T.villa.steps });
+  const a = mk(spot), b = mk(inland); __g.addObj('tree', spot[0] + 3, spot[1]);
+  const t = __g.addObj('tree', inland[0] + 3, inland[1]);
+  const ap = __g.S.objs.find(o => o.t === 'apartment');
+  return { va: __g.viewBonus(a), vb: __g.viewBonus(b), da: __g.decorBonus(a), vApt: __g.viewBonus(ap), low: !!T.villa.low, tower: !!T.tower.low }; });
+ok(r.va === 30 && r.vb === 0 && r.vApt === 0 && r.low && !r.tower, 'villa by the water gets the view bonus: ' + JSON.stringify(r));
+ok(r.da === 2, 'a tree counts double for a villa: ' + r.da);
 function __g_rent(base, b) { return base * (1 + b / 100); }
 // ---- fixed terrain
 let c0, g0;

@@ -439,8 +439,18 @@ function decorBonus(o){
     const gx=Math.max(0, d.x-(o.x+T.w-1), o.x-(d.x+D.w-1)), gy=Math.max(0, d.y-(o.y+T.h-1), o.y-(d.y+D.h-1));
     if (Math.max(gx,gy) <= DECOR_RADIUS) b += D.bonus;
   }
-  return Math.min(DECOR_CAP, b);
+  return T.low ? Math.min(LOW_DECOR_CAP, b*2) : Math.min(DECOR_CAP, b);
 }
+// Low-rise houses (low:true) like greenery and a view: decorations count double (up to +100%), and a house within
+// VIEW_R tiles of the sea or the river gets VIEW_BONUS %. High-rises keep the population advantage.
+const VIEW_R = 3, VIEW_BONUS = 30, LOW_DECOR_CAP = 100;
+const WATER_DIST = (()=>{ const d=new Int16Array(N*N).fill(999), q=[];
+  for (let i=0;i<N*N;i++) if (isWater(TERR[i])){ d[i]=0; q.push(i); }
+  for (let h=0; h<q.length; h++){ const c=q[h], x=c%N, y=(c-x)/N;
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){ const X=x+dx, Y=y+dy; if (X<0||Y<0||X>=N||Y>=N) continue; const k=Y*N+X; if (d[k]>d[c]+1){ d[k]=d[c]+1; q.push(k); } } }
+  return d; })();
+function hasView(T,x,y){ for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=x+dx, Y=y+dy; if (inMap(X,Y) && WATER_DIST[Y*N+X]<=VIEW_R) return true; } return false; }
+const viewBonus = o => { const T=TYPES[o.t]; return T.low && hasView(T,o.x,o.y) ? VIEW_BONUS : 0; };
 // Services: a public building covers R tiles around its footprint; each kind of service covering a house or shop adds SVC_BONUS %.
 const SVC = {safety:'治安', fire:'消防', health:'医疗', edu:'教育'}, SVC_BONUS = 5;
 function gap(a,TA,b,TB){ return Math.max(0, b.x-(a.x+TA.w-1), a.x-(b.x+TB.w-1), b.y-(a.y+TA.h-1), a.y-(b.y+TB.h-1)); }
@@ -448,7 +458,7 @@ function servicesOf(o, objs){ const T=TYPES[o.t], got={};
   for (const d of objs||S.objs){ const D=TYPES[d.t]; if (!D.svc || got[D.svc] || !isBuilt(d)) continue; if (gap(o,T,d,D)<=D.R) got[D.svc]=true; }
   return got; }
 function townBonus(){ let b=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.town && isBuilt(d)) b+=D.town; } return b; }
-function incomeBonus(o){ return decorBonus(o) + SVC_BONUS*Object.keys(servicesOf(o)).length + townBonus(); }
+function incomeBonus(o){ return decorBonus(o) + viewBonus(o) + SVC_BONUS*Object.keys(servicesOf(o)).length + townBonus(); }
 const shopSpeed = () => 1 + Math.min(1.5, popStats().pop/600);
 function expandCost(){ const n=S.exp; return {coins:Math.round(800*Math.pow(1.42,Math.min(n,24))*(1+0.12*Math.max(0,n-24))/50)*50, pop:Math.round(30*Math.pow(Math.min(n+1,36),1.5)/10)*10}; }
 function blockAvail(bx,by){
@@ -1496,7 +1506,7 @@ function paintRoad(tl){
   S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
 }
 function demolish(o){
-  const T=TYPES[o.t];
+  const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall') return;   // fixed facilities and the town hall stay
   const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
   S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
   removeObj(o); touch(); toast(`拆除了${T.name}${back?`，返还 ${back} 金币`:''}`);
@@ -1798,7 +1808,8 @@ function renderModebar(){
   if (mode==='place'){
     const T=TYPES[placing.t];
     const price = placing.moveId ? '移动免费' : placing.inv ? `仓库里还有 ${S.inv[placing.t]||0} 个` : `${fmtNum(T.cost)} 金币`;
-    txt=`${placing.moveId?'移动':'放置'}${T.name}<small>${price} · 点地图选位置${T.cat==='house'||T.cat==='shop'?'，要挨着道路':''}</small>`;
+    const view = T.low && ghost && ghost.ok && hasView(T,ghost.x,ghost.y) ? ` · <b style="color:var(--sea)">这里有水景 +${VIEW_BONUS}%</b>` : T.low ? ` · 离海或江 ${VIEW_R} 格内有水景加成` : '';
+    txt=`${placing.moveId?'移动':'放置'}${T.name}<small>${price} · 点地图选位置${T.cat==='house'||T.cat==='shop'?'，要挨着道路':''}${view}</small>`;
     acts=`<button class="btn" data-act="confirmPlace" ${ghost&&ghost.ok?'':'disabled'}>放这里</button><button class="btn soft" data-act="cancelMode">取消</button>`;
   } else if (mode==='road'){ txt=`铺路<small>点击空地铺一格，按住鼠标拖动可连续铺 · 每格 10 金币</small>`; acts=`<button class="btn" data-act="cancelMode">完成</button>`; }
   else if (mode==='move'){ txt=`移动<small>点选要搬家的建筑</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
@@ -1813,7 +1824,7 @@ function setGhost(tl){
   const ok=canPlace(HW,placing.t,a.x,a.y,placing.moveId||0);
   let warn=false;
   if (ok && (T.cat==='house'||T.cat==='shop')){ const tmp={t:placing.t,x:a.x,y:a.y}; warn=!connected(HW,tmp); }
-  const changed=!ghost||ghost.x!==a.x||ghost.y!==a.y||ghost.ok!==ok;
+  const changed=!ghost||ghost.x!==a.x||ghost.y!==a.y||ghost.ok!==ok||!!T.low;
   ghost={t:placing.t,x:a.x,y:a.y,ok,warn};
   if (changed) renderModebar();
 }
@@ -1966,7 +1977,7 @@ function drawSheet(){
     }
     const ks=Object.keys(TYPES).filter(k=>(TYPES[k].cat===shopTab || (shopTab==='decor' && TYPES[k].cat==='landmark')) && TYPES[k].cost);
     const ps=popStats();
-    const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。</p>`
+    const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。<br>标着「低层」的房子房租更高：装饰加成翻倍（最多 +${LOW_DECOR_CAP}%），离海或江 ${VIEW_R} 格内再 +${VIEW_BONUS}%。高楼人口多，低层赚钱多。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
       : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
       : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治生病的居民。</p>`
@@ -2011,7 +2022,7 @@ function drawSheet(){
 }
 function statLine(k){
   const T=TYPES[k];
-  if (T.cat==='house') return `人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
+  if (T.cat==='house') return `${T.low?'低层 · ':''}人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
   if (T.cat==='shop') return `进货 ${T.goods} 货物 · 卖得 ${T.income}/${fmtTime(T.time)}`;
   if (T.cat==='public') return `人口上限 +${T.cap}${T.svc?` · ${SVC[T.svc]} ${T.R} 格`:''}`;
   if (T.cat==='decor') return `附近收入 +${T.bonus}%`;
@@ -2028,7 +2039,8 @@ let cardId=null, cardDemo=false, cardExpand=null;
 function bonusLine(o){
   const dec=decorBonus(o), sv=servicesOf(o), tb=townBonus();
   const svc=Object.keys(SVC).map(k=>`<span class="${sv[k]?'':'off'}">${SVC[k]}${sv[k]?'✓':'✗'}</span>`).join(' ');
-  return `服务 ${svc} · 加成：装饰 +${dec}% · 服务 +${SVC_BONUS*Object.keys(sv).length}%${tb?` · 地标 +${tb}%`:''}`;
+  const T=TYPES[o.t], vb=viewBonus(o);
+  return `服务 ${svc} · 加成：装饰 +${dec}%${T.low?'（低层住宅翻倍）':''}${vb?` · 水景 +${vb}%`:''} · 服务 +${SVC_BONUS*Object.keys(sv).length}%${tb?` · 地标 +${tb}%`:''}`;
 }
 function openCard(o,demo){ cardId=o.id; cardDemo=!!demo; cardExpand=null; renderCard(); }
 function openExpandCard(bx,by){ cardId=null; cardExpand={bx,by}; renderCard(); }

@@ -20,6 +20,9 @@
       const X = x + dx, Y = y + dy; if (!G.inMap(X, Y) || !G.HW.owned(X, Y) || isRoadRow(Y) || (G.buildable && !G.buildable(X, Y))) return null;
       const o = objAt(X, Y); if (o) out.add(o); }
     return [...out]; }
+  const view = (t, x, y) => !!(G.hasView && G.hasView(T[t], x, y));
+  const gardenBlock = (x, y) => G.hash2(Math.floor(x / 6) * 3 + 1, Math.floor(y / 6) * 5 + 7) < 0.3;
+  const lowZone = (t, x, y) => view(t, x, y) || gardenBlock(x + T[t].w / 2, y + T[t].h / 2);
   function findSpot(t, allowWild) {
     const D = T[t], needRoad = T[t].cat === 'house' || T[t].cat === 'shop'; let best = null, bs = Infinity;
     for (let y = 0; y <= N - D.h; y++) for (let x = 0; x <= N - D.w; x++) {
@@ -27,8 +30,9 @@
       if (bl.some(o => T[o.t].cat !== 'wild')) continue;
       if (bl.length && !allowWild) continue;
       if (needRoad && !adjRoad(t, x, y)) continue;
+      if (D.cat === 'house' && !!D.low !== lowZone(t, x, y) && S().level >= 4) continue;
       const dist = Math.abs(x + D.w / 2 - CX) + Math.abs(y + D.h / 2 - CY);
-      const sc = (t === 'farm' ? -dist : dist) + bl.length * 4;
+      const sc = (t === 'farm' ? -dist : dist) + bl.length * 4 - (D.low && view(t, x, y) ? 30 : 0);
       if (sc < bs) { bs = sc; best = { x, y, wild: bl }; } }
     return best; }
   function canAfford(t) { const D = T[t];
@@ -85,11 +89,16 @@
     const u = unlocked(list), top = u.slice(Math.max(0, u.length - 3)).reverse();
     if (top.length > 1 && Math.random() < 0.45) top.push(top.shift());   // some variety: not always the very best tier
     for (const k of top) if (place(k)) return true; return false; }
+  function chooseHouse() {
+    const u = unlocked(HOUSES), lows = u.filter(k => T[k].low).slice(-2).reverse(), highs = u.filter(k => !T[k].low).slice(-3).reverse();
+    const ps = G.popStats(), needPop = G.starsOf(ps.pop) < 5 || ps.pop < G.expandCost().pop;
+    const order = needPop && Math.random() < 0.6 ? [...highs, ...lows] : [...lows, ...highs];
+    for (const k of order) if (place(k)) return true; return false; }
   function upgrade(list) {     // land-limited: replace the cheapest same-footprint building with the top unlocked tier
     const u = unlocked(list); if (!u.length) return false;
     for (const top of [...u].reverse()) {
       const D = T[top]; if (S().coins < D.cost * 1.5) continue;
-      const cand = S().objs.filter(o => list.includes(o.t) && built(o) && T[o.t].w === D.w && T[o.t].cost * 3 <= D.cost).sort((a, b) => T[a.t].cost - T[b.t].cost)[0];
+      const cand = S().objs.filter(o => list.includes(o.t) && built(o) && T[o.t].w === D.w && T[o.t].cost * 3 <= D.cost && (D.cat !== 'house' || !!D.low === lowZone(o.t, o.x, o.y))).sort((a, b) => T[a.t].cost - T[b.t].cost)[0];
       if (!cand) continue;
       if (D.pop) { const ps = G.popStats(); if (ps.planned - (T[cand.t].pop || 0) + D.pop > ps.cap) continue; }
       const { x, y } = cand; G.demolish(cand); log.demolished++;
@@ -97,21 +106,23 @@
     return false; }
   // Clear a 3x3 strip spot of cheaper buildings/decor/farms and put the top 3x3 building of this category there.
   function consolidate(list) {
-    const u = unlocked(list).filter(k => T[k].w === 3); const top = u[u.length - 1]; if (!top) return false;
-    const D = T[top]; if (S().coins < D.cost * 1.5) return false;
-    const needRoad = D.cat === 'house' || D.cat === 'shop'; let best = null, bc = Infinity;
+    const u = unlocked(list).filter(k => T[k].w === 3); if (!u.length) return false;
+    const topOf = low => { const c = u.filter(k => T[k].cat !== 'house' || !!T[k].low === low); return c[c.length - 1]; };
+    let best = null, bc = Infinity;
     for (let y = 0; y <= N - 3; y++) { if (y % 4 !== 3) continue;
       for (let x = 0; x <= N - 3; x++) {
+        const top = topOf(lowZone(u[0], x, y)); if (!top) continue; const D = T[top]; if (S().coins < D.cost * 1.5) continue;
+        const needRoad = D.cat === 'house' || D.cat === 'shop';
         const occ = footprint(top, x, y); if (!occ) continue;
         if (needRoad && !adjRoad(top, x, y)) continue;
         let cost = 0, ok = true;
         for (const o of occ) { const O = T[o.t];
-          if (O.cat === 'special' || O.cat === 'road' || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && O.cost * 2 >= D.cost) || !built(o)) { ok = false; break; }
+          if (O.cat === 'special' || O.cat === 'fixed' || O.cat === 'road' || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && (O.cat !== D.cat || O.cost * 2 >= D.cost)) || (O.cat === 'house' && !!O.low !== !!D.low) || !built(o)) { ok = false; break; }
           cost += O.cost || 1; }
         if (!ok || !occ.length) continue;
         if (D.pop) { const ps = G.popStats(); const lost = occ.reduce((a, o) => a + (T[o.t].pop || 0), 0); if (ps.planned - lost + D.pop > ps.cap) continue; }
-        if (cost < bc) { bc = cost; best = { x, y, occ }; } } }
-    if (!best) return false;
+        if (cost < bc) { bc = cost; best = { x, y, occ, top }; } } }
+    if (!best) return false; const top = best.top, D = T[top];
     for (const o of best.occ) { if (T[o.t].cat === 'wild') G.clearWild(o); else { G.demolish(o); log.demolished++; } }
     if (!canPlace3(top, best.x, best.y)) return false;
     S().coins -= D.cost; log.spent += D.cost; G.addObj(top, best.x, best.y); log.upgrades++; return true; }
@@ -144,7 +155,7 @@
   function plan() {
     for (let guard = 0; guard < 12; guard++) {
       expand(); paveRoads();
-      const ps = G.popStats(), hs = unlocked(HOUSES), topHouse = hs[hs.length - 1];
+      const ps = G.popStats(), hs = unlocked(HOUSES).filter(k => !T[k].low), topHouse = hs[hs.length - 1] || unlocked(HOUSES).slice(-1)[0];
       const shops = S().objs.filter(o => T[o.t].cat === 'shop').length, houses = S().objs.filter(o => T[o.t].cat === 'house').length;
       const farms = S().objs.filter(o => o.t === 'farm').length;
       const demand = S().objs.filter(o => T[o.t].cat === 'shop').reduce((a, o) => a + T[o.t].goods, 0);
@@ -152,7 +163,7 @@
       if (farms < 2 || (farms < 60 && S().goods < demand && farms * 1.2 < shops + 2)) did = place('farm');
       if (!did && ps.cap - ps.planned < T[topHouse].pop) did = chooseTop(PUBS) || upgrade(PUBS) || consolidate(PUBS);
       if (!did && shops * 2 < houses) did = chooseTop(SHOPS);
-      if (!did) did = chooseTop(HOUSES);
+      if (!did) did = chooseHouse();
       if (!did) did = chooseTop(SHOPS);
       if (!did) did = upgrade(HOUSES) || upgrade(SHOPS) || consolidate(HOUSES) || consolidate(SHOPS);
       if (!did) did = placeDecor();
@@ -160,7 +171,7 @@
 
   let tickNo = 0, lastDay = '';
   window.__bot = {
-    log, findSpot, canAfford,
+    log, findSpot, canAfford, lowZone,
     tick(R, gap) {
       G.regen(); tickNo++;
       const d = new Date(Date.now()).toDateString();
