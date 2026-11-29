@@ -959,6 +959,508 @@ function drawSculpture(x,y,t){
   disc(cx-1.5,oy+5,4.6,'#F5C33B'); disc(cx-3,oy+3.4,1.6,'rgba(255,255,255,.6)');
   ctx.lineWidth=1;
 }
+/* ---- special-shape buildings, batch 2: lighthouse, TV tower, pagoda, observatory, aquarium, courtyard house, gas station, bowling ----
+   Each painter gets the top-left tile (x,y) of its footprint and the time t (seconds); they are drawn every frame.
+   Helpers are prefixed `sn` (round shapes: cylinders, domes, balls; prisms, rocks; Chinese roofs). */
+const SN_K = 32*Math.SQRT2;   // screen half-width of a ground circle of radius 1 tile (its half-height is SN_K/2)
+function snHGrad(sx,m,col,hi){   // horizontal shading for round things: lit from the left, cool on the right
+  const g=ctx.createLinearGradient(sx-m,0,sx+m,0);
+  g.addColorStop(0,shade(col,0.02)); g.addColorStop(0.28,shade(col,hi??0.16)); g.addColorStop(0.68,shade(col,-0.1)); g.addColorStop(1,coolShade(col,-0.3));
+  return g;
+}
+// vertical (tapered) cylinder on map point (cx,cy): radius r0 at z0, r1 at z1 (tiles); cap: top colour, or false for none
+function snCyl(cx,cy,r0,r1,z0,z1,col,cap){
+  const b=P(cx,cy,z0), t=P(cx,cy,z1), a0=r0*SN_K, a1=r1*SN_K;
+  ctx.beginPath(); ctx.ellipse(b[0],b[1],a0,a0/2,0,0,Math.PI); ctx.lineTo(t[0]-a1,t[1]); ctx.ellipse(t[0],t[1],a1,a1/2,0,Math.PI,Math.PI*2); ctx.closePath();
+  ctx.fillStyle=snHGrad(b[0],Math.max(a0,a1),col); ctx.fill();
+  if (cap!==false) ell(t[0],t[1],a1,a1/2,cap||shade(col,0.12));
+}
+// the front half of a ring band on a cylinder, between za (radius ra) and zb (radius rb)
+function snBand(cx,cy,ra,rb,za,zb,col){
+  const b=P(cx,cy,za), t=P(cx,cy,zb), a=ra*SN_K, c=rb*SN_K;
+  ctx.beginPath(); ctx.ellipse(b[0],b[1],a,a/2,0,0,Math.PI); ctx.lineTo(t[0]-c,t[1]); ctx.ellipse(t[0],t[1],c,c/2,0,Math.PI,0,true); ctx.closePath();
+  ctx.fillStyle=snHGrad(b[0],Math.max(a,c),col); ctx.fill();
+}
+// half-ellipsoid dome: radius r tiles, height hz px, standing on z0
+function snDome(cx,cy,r,z0,hz,col){
+  const b=P(cx,cy,z0), a=r*SN_K, ry=Math.sqrt(hz*hz+a*a/4);
+  const g=ctx.createRadialGradient(b[0]-a*0.38,b[1]-ry*0.62,a*0.06,b[0]-a*0.1,b[1]-ry*0.3,a*1.2);
+  g.addColorStop(0,'#FFFFFF'); g.addColorStop(0.3,shade(col,0.06)); g.addColorStop(0.75,shade(col,-0.14)); g.addColorStop(1,coolShade(col,-0.32));
+  ctx.beginPath(); ctx.ellipse(b[0],b[1],a,a/2,0,0,Math.PI); ctx.ellipse(b[0],b[1],a,ry,0,Math.PI,Math.PI*2); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+}
+// point on such a dome: psi = screen azimuth in degrees (90 = towards the viewer), e = elevation in degrees, w = sideways offset (tiles)
+function snDomePt(cx,cy,r,z0,hz,psi,e,w){
+  const f=(psi-45)*Math.PI/180, er=e*Math.PI/180, rho=Math.sqrt(Math.max(0,r*r-(w||0)*(w||0))), dx=Math.cos(f), dy=Math.sin(f);
+  return P(cx-dy*(w||0)+dx*rho*Math.cos(er), cy+dx*(w||0)+dy*rho*Math.cos(er), z0+hz*(rho/r)*Math.sin(er));
+}
+function snBall(sx,sy,rad,col){   // sphere seen from anywhere: a shaded disc with a highlight
+  const g=ctx.createRadialGradient(sx-rad*0.4,sy-rad*0.45,rad*0.08,sx-rad*0.1,sy-rad*0.1,rad*1.05);
+  g.addColorStop(0,shade(col,0.55)); g.addColorStop(0.35,shade(col,0.08)); g.addColorStop(1,coolShade(col,-0.35));
+  ctx.beginPath(); ctx.arc(sx,sy,rad,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+}
+// convex prism from a polygon of map points: the sides facing the viewer, then the top
+function snPrism(pts,z0,z1,col,top){
+  let A=0; for (let i=0;i<pts.length;i++){ const p=pts[i], q=pts[(i+1)%pts.length]; A+=p[0]*q[1]-q[0]*p[1]; }
+  const s=A>0?1:-1;
+  for (let i=0;i<pts.length;i++){ const p=pts[i], q=pts[(i+1)%pts.length], nx=(q[1]-p[1])*s, ny=-(q[0]-p[0])*s;
+    if (nx+ny<=0) continue;
+    poly([P(p[0],p[1],z0),P(q[0],q[1],z0),P(q[0],q[1],z1),P(p[0],p[1],z1)], shade(col,-0.135-0.085*(nx-ny)/(Math.abs(nx)+Math.abs(ny)))); }
+  poly(pts.map(p=>P(p[0],p[1],z1)), top||shade(col,0.12));
+}
+function snRock(cx,cy,r,h,col,z0){   // a boulder: body, lit top-left facet, dark right facet
+  const [sx,sy]=P(cx,cy,z0||0), a=r*SN_K;
+  poly([[sx-a,sy],[sx-a*0.85,sy-h*0.55],[sx-a*0.35,sy-h],[sx+a*0.45,sy-h*0.85],[sx+a,sy-h*0.25],[sx+a*0.7,sy+a*0.2],[sx-a*0.3,sy+a*0.26]],shade(col,-0.1));
+  poly([[sx-a*0.85,sy-h*0.55],[sx-a*0.35,sy-h],[sx+a*0.45,sy-h*0.85],[sx+a*0.12,sy-h*0.42],[sx-a*0.45,sy-h*0.3]],shade(col,0.16));
+  poly([[sx+a*0.45,sy-h*0.85],[sx+a,sy-h*0.25],[sx+a*0.7,sy+a*0.2],[sx+a*0.15,sy+a*0.02],[sx+a*0.12,sy-h*0.42]],coolShade(col,-0.26));
+}
+// box walls with the game's wall shading (front-left lit, front-right cool), no top
+function snWalls(x0,y0,x1,y1,z0,z1,wall){
+  gradPoly(faceY(x0,x1,y1,z0,z1), shade(wall,0.1), shade(wall,-0.06)); gradPoly(faceX(y0,y1,x1,z0,z1), coolShade(wall,-0.16), coolShade(wall,-0.3));
+  line(P(x1,y1,z0),P(x1,y1,z1),'rgba(255,255,255,.4)',1); line(P(x1,y0,z0),P(x1,y0,z1),'rgba(40,35,30,.22)',1);
+}
+// small gable roof, ridge along x (slope faces the street, gable end on the right)
+function snGable(x0,y0,x1,y1,H,rh,Rf,wall){
+  const e=0.08, ym=(y0+y1)/2;
+  poly([P(x0-e,y0-e,H),P(x1+e,y0-e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh)], shade(Rf,0.22));
+  poly([P(x1,y0,H),P(x1,y1,H),P(x1,ym,H+rh)], coolShade(wall,-0.24));
+  gradPoly([P(x0-e,y1+e,H),P(x1+e,y1+e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh)], shade(Rf,0.08), shade(Rf,-0.12));
+  line(P(x0-e,y1+e,H),P(x1+e,y1+e,H),shade(Rf,-0.35),1.6); line(P(x0-e,ym,H+rh),P(x1+e,ym,H+rh),shade(Rf,0.4),1.8);
+  line(P(x1+e,y1+e,H),P(x1+e,ym,H+rh),'#FFFFFF',1.2); line(P(x1+e,y0-e,H),P(x1+e,ym,H+rh),'#F2F2F2',1.1);
+}
+// Chinese gable roof: concave slopes, eaves turned up at the corners, curled ridge ends, rows of tiles
+// alongX: ridge along x (slope faces the street, gable end on the right); else ridge along y (gable end faces the street)
+function snCnRoof(x0,y0,x1,y1,H,rh,alongX,Rf,wall){
+  const e=0.1, k=0.36, up=2.6, lc=shade(Rf,-0.2), q=(a,c,b)=>{ ctx.quadraticCurveTo(c[0],c[1],b[0],b[1]); };
+  const slope=(E0,E1,R0,R1,C0,C1,M,col0,col1)=>{   // eave E0-E1 (corners lifted), ridge R1-R0, concave sides via C1/C0, sag via M
+    const g=ctx.createLinearGradient(0,Math.min(R0[1],R1[1]),0,Math.max(E0[1],E1[1])); g.addColorStop(0,col0); g.addColorStop(1,col1);
+    ctx.beginPath(); ctx.moveTo(E0[0],E0[1]-up); q(0,M,[E1[0],E1[1]-up]); q(0,C1,R1); ctx.lineTo(R0[0],R0[1]); q(0,C0,[E0[0],E0[1]-up]); ctx.closePath(); ctx.fillStyle=g; ctx.fill(); };
+  const curl=(p,dir)=>{ ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+dir*3,p[1],p[0]+dir*4.5,p[1]-4); ctx.strokeStyle=shade(Rf,-0.32); ctx.lineWidth=2.2; ctx.stroke(); };
+  if (alongX){
+    const ym=(y0+y1)/2, yc=y1+e-(y1+e-ym)*0.55, ybc=y0-e+(ym-y0+e)*0.55;
+    slope(P(x0-e,y0-e,H),P(x1+e,y0-e,H),P(x0-e,ym,H+rh),P(x1+e,ym,H+rh),P(x0-e,ybc,H+rh*k),P(x1+e,ybc,H+rh*k),P((x0+x1)/2,y0-e,H-up),shade(Rf,0.2),shade(Rf,0.1));
+    ctx.beginPath(); { const a=P(x1,y1,H), c=P(x1,yc,H+rh*k), b=P(x1,ym,H+rh), d=P(x1,ybc,H+rh*k), f=P(x1,y0,H); ctx.moveTo(a[0],a[1]); q(0,c,b); q(0,d,f); ctx.closePath(); ctx.fillStyle=coolShade(wall,-0.24); ctx.fill(); }
+    slope(P(x0-e,y1+e,H),P(x1+e,y1+e,H),P(x0-e,ym,H+rh),P(x1+e,ym,H+rh),P(x0-e,yc,H+rh*k),P(x1+e,yc,H+rh*k),P((x0+x1)/2,y1+e,H-up),shade(Rf,0.1),shade(Rf,-0.14));
+    ctx.beginPath(); const n=Math.max(4,Math.round((x1-x0)*9));
+    for (let i=1;i<n;i++){ const u=x0-e+(x1-x0+2*e)*i/n, s=Math.abs(2*i/n-1), a=P(u,y1+e,H+up*s*s), c=P(u,yc,H+rh*k), b=P(u,ym,H+rh); ctx.moveTo(a[0],a[1]); q(0,c,b); }
+    ctx.strokeStyle=lc; ctx.lineWidth=0.8; ctx.stroke();
+    ctx.beginPath(); { const a=P(x0-e,y1+e,H+up), m=P((x0+x1)/2,y1+e,H-up), b=P(x1+e,y1+e,H+up); ctx.moveTo(a[0],a[1]); q(0,m,b); } ctx.strokeStyle=shade(Rf,-0.38); ctx.lineWidth=2; ctx.stroke();
+    { const a=P(x1+e,y1+e,H+up), c=P(x1+e,yc,H+rh*k), b=P(x1+e,ym,H+rh); ctx.beginPath(); ctx.moveTo(a[0],a[1]); q(0,c,b); ctx.strokeStyle=shade(Rf,-0.3); ctx.lineWidth=1.6; ctx.stroke(); }
+    const r0=P(x0-e-0.02,ym,H+rh+1), r1=P(x1+e+0.02,ym,H+rh+1); line(r0,r1,shade(Rf,-0.3),3); line([r0[0],r0[1]-1.2],[r1[0],r1[1]-1.2],shade(Rf,0.25),1); curl(r0,-1); curl(r1,1);
+  } else {
+    const xm=(x0+x1)/2, xc=x0-e+(xm-x0+e)*0.55, xrc=x1+e-(x1+e-xm)*0.55;
+    slope(P(x0-e,y1+e,H),P(x0-e,y0-e,H),P(xm,y1+e,H+rh),P(xm,y0-e,H+rh),P(xc,y1+e,H+rh*k),P(xc,y0-e,H+rh*k),P(x0-e,(y0+y1)/2,H-up),shade(Rf,0.24),shade(Rf,0.08));
+    ctx.beginPath(); { const a=P(x0,y1,H), c=P(xc,y1,H+rh*k), b=P(xm,y1,H+rh), d=P(xrc,y1,H+rh*k), f=P(x1,y1,H); ctx.moveTo(a[0],a[1]); q(0,c,b); q(0,d,f); ctx.closePath(); ctx.fillStyle=shade(wall,-0.02); ctx.fill(); }
+    slope(P(x1+e,y1+e,H),P(x1+e,y0-e,H),P(xm,y1+e,H+rh),P(xm,y0-e,H+rh),P(xrc,y1+e,H+rh*k),P(xrc,y0-e,H+rh*k),P(x1+e,(y0+y1)/2,H-up),shade(Rf,-0.08),shade(Rf,-0.26));
+    ctx.beginPath(); const n=Math.max(4,Math.round((y1-y0)*9));
+    for (let i=1;i<n;i++){ const u=y0-e+(y1-y0+2*e)*i/n, s=Math.abs(2*i/n-1); for (const [xe,xk] of [[x0-e,xc],[x1+e,xrc]]){ const a=P(xe,u,H+up*s*s), c=P(xk,u,H+rh*k), b=P(xm,u,H+rh); ctx.moveTo(a[0],a[1]); q(0,c,b); } }
+    ctx.strokeStyle=lc; ctx.lineWidth=0.8; ctx.stroke();
+    for (const [xe,xk,w] of [[x0-e,xc,1.6],[x1+e,xrc,1.6]]){ const a=P(xe,y1+e,H+up), c=P(xk,y1+e,H+rh*k), b=P(xm,y1+e,H+rh); ctx.beginPath(); ctx.moveTo(a[0],a[1]); q(0,c,b); ctx.strokeStyle=shade(Rf,-0.3); ctx.lineWidth=w; ctx.stroke(); }
+    { const a=P(x1+e,y1+e,H+up), m=P(x1+e,(y0+y1)/2,H-up), b=P(x1+e,y0-e,H+up); ctx.beginPath(); ctx.moveTo(a[0],a[1]); q(0,m,b); ctx.strokeStyle=shade(Rf,-0.42); ctx.lineWidth=2; ctx.stroke(); }
+    const r0=P(xm,y0-e-0.02,H+rh+1), r1=P(xm,y1+e+0.02,H+rh+1); line(r0,r1,shade(Rf,-0.3),3); line([r0[0],r0[1]-1.2],[r1[0],r1[1]-1.2],shade(Rf,0.25),1); curl(r0,1); curl(r1,-1);
+  }
+}
+function snLantern(sx,sy,s,sw){   // red paper lantern hanging from (sx,sy)
+  const cx=sx+(sw||0), cy=sy+5*s;
+  line([sx,sy],[cx,cy-3.6*s],'#5A3E2B',0.8);
+  ell(cx,cy,3.4*s,3.9*s,'#E0362C'); ell(cx-1*s,cy-1*s,1.4*s,2.2*s,'rgba(255,210,150,.45)');
+  ctx.fillStyle='#F4B21F'; ctx.fillRect(cx-1.8*s,cy-4.4*s,3.6*s,1.2*s); ctx.fillRect(cx-1.8*s,cy+3.4*s,3.6*s,1.2*s);
+  line([cx,cy+4.6*s],[cx,cy+7*s],'#F4B21F',1);
+}
+
+/* ---------- 灯塔 lighthouse (landmark 2x2): striped tower on a rocky outcrop, keeper's cottage, sweeping beam ---------- */
+function drawLighthouse(x,y,t){
+  const tx=x+1.18, ty=y+0.82, zb=6;
+  groundShadow(x+0.2,y+0.2,x+1.8,y+1.8);
+  snPrism([[0.22,0.62],[0.52,0.2],[1.45,0.12],[1.86,0.4],[1.9,1.35],[1.6,1.86],[0.55,1.9],[0.15,1.5]].map(([a,b])=>[x+a,y+b]),0,zb,'#959C9C','#BDB9A9');
+  for (const [a,b,r] of [[0.45,0.55,4],[1.62,1.4,3.5],[0.42,1.5,3]]){ const c=P(x+a,y+b,zb); ell(c[0],c[1],r*1.6,r*0.8,'#8FC46A'); ell(c[0]-1,c[1]-0.6,r,r*0.45,'#A6D47F'); }
+  for (const [a,b] of [[0.6,0.3],[1.5,0.25]]) snRock(x+a,y+b,0.16,7,'#A3A9AA',5);
+  // tower: stone foot, white body with red bands, gallery, lantern room, red cap
+  const R=(z)=>0.32+(0.22-0.32)*(z-14)/68;
+  snCyl(tx,ty,0.42,0.4,zb,14,'#D8D0C0');
+  snCyl(tx,ty,R(14),R(82),14,82,'#FFFFFF',false);
+  for (const [za,zb2] of [[22,33],[44,55],[66,77]]) snBand(tx,ty,R(za),R(zb2),za,zb2,'#E2463B');
+  for (const z of [38,60]){ const w=P(tx+0.15,ty+0.15,z); poly([[w[0]-2,w[1]],[w[0]+2,w[1]],[w[0]+2,w[1]-6],[w[0],w[1]-8],[w[0]-2,w[1]-6]],'#5A86A8'); }
+  { const d=P(tx+0.21,ty+0.21,14); poly([[d[0]-3.4,d[1]+0.6],[d[0]+3.4,d[1]+0.6],[d[0]+3.4,d[1]-9],[d[0],d[1]-12],[d[0]-3.4,d[1]-9]],'#3F6F95'); }
+  snCyl(tx,ty,0.36,0.36,82,85,'#3E4A57');
+  const L=P(tx,ty,92), a0=reduceMotion?0.35:t*1.1;
+  const beam=(a)=>{ const d=2.1, f=P(tx+d*Math.cos(a),ty+d*Math.sin(a),92), vx=f[0]-L[0], vy=f[1]-L[1], n=Math.hypot(vx,vy)||1, px=-vy/n, py=vx/n, w=13;
+    const g=ctx.createLinearGradient(L[0],L[1],f[0],f[1]); g.addColorStop(0,'rgba(255,246,190,.9)'); g.addColorStop(0.5,'rgba(255,244,180,.45)'); g.addColorStop(1,'rgba(255,244,180,0)');
+    ctx.beginPath(); ctx.moveTo(L[0]+px*2,L[1]+py*2); ctx.lineTo(f[0]+px*w,f[1]+py*w); ctx.lineTo(f[0]-px*w,f[1]-py*w); ctx.lineTo(L[0]-px*2,L[1]-py*2); ctx.closePath(); ctx.fillStyle=g; ctx.fill(); };
+  const front=(a)=>Math.cos(a)+Math.sin(a)>0;
+  for (const a of [a0,a0+Math.PI]) if (!front(a)) beam(a);
+  // lantern room: glowing glass, dark frame, railing
+  { const g=ctx.createRadialGradient(L[0],L[1],1,L[0],L[1],22); g.addColorStop(0,'rgba(255,240,160,.7)'); g.addColorStop(1,'rgba(255,240,160,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(L[0],L[1],22,0,Math.PI*2); ctx.fill(); }
+  snCyl(tx,ty,0.2,0.2,85,98,'#FFE58A',false);
+  for (const u of [-0.55,0,0.55]){ const c=P(tx,ty,85), a=0.2*SN_K; line([c[0]+u*a,c[1]+Math.sqrt(1-u*u)*a/2],[c[0]+u*a,c[1]+Math.sqrt(1-u*u)*a/2-13],'#3E4A57',1); }
+  disc(L[0]-0.5,L[1]+1,3.2,'#FFFBE6');
+  { const c=P(tx,ty,90), a=0.36*SN_K; ctx.beginPath(); ctx.ellipse(c[0],c[1],a,a/2,0,0,Math.PI); ctx.strokeStyle='#3E4A57'; ctx.lineWidth=1.2; ctx.stroke();
+    for (let i=0;i<=6;i++){ const ang=Math.PI*i/6, px=c[0]+Math.cos(ang)*a, py=c[1]+Math.sin(ang)*a/2; line([px,py],[px,py+5],'#3E4A57',0.9); } }
+  snCyl(tx,ty,0.27,0.27,98,100,'#C9372E');
+  { const b=P(tx,ty,100), ap=P(tx,ty,111), a=0.27*SN_K; ctx.beginPath(); ctx.ellipse(b[0],b[1],a,a/2,0,0,Math.PI); ctx.lineTo(ap[0],ap[1]); ctx.closePath(); ctx.fillStyle=snHGrad(b[0],a,'#D8453A'); ctx.fill();
+    line(ap,[ap[0],ap[1]-6],'#55606A',1.4); disc(ap[0],ap[1]-7,2.2,'#F4B21F'); }
+  for (const a of [a0,a0+Math.PI]) if (front(a)) beam(a);
+  // keeper's cottage with a red roof and a life ring
+  const c0=x+0.2, c1=x+0.8, d0=y+1.2, d1=y+1.74, cz=zb+14;
+  box(c0-0.03,d0-0.03,c1+0.03,d1+0.03,zb,zb+2,'#D9D2C4'); snWalls(c0,d0,c1,d1,zb+2,cz,'#FFFDF6');
+  poly(faceY(c0+0.33,c1-0.12,d1+0.004,zb+2,zb+11),'#3F6F95'); poly(faceY(c0+0.36,c1-0.15,d1+0.006,zb+7,zb+10),'#BFE3F0');
+  drawWindow('L',d1,c0+0.08,c0+0.24,zb+6,zb+11,{trim:'#FFFFFF'},false,0,0);
+  { const r=P(c1+0.006,(d0+d1)/2,zb+8); disc(r[0],r[1],3.6,'#E2463B'); disc(r[0],r[1],2.2,'#E5EEF2'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(r[0]-0.8,r[1]-3.6,1.6,1.6); ctx.fillRect(r[0]-0.8,r[1]+2,1.6,1.6); }
+  snGable(c0,d0,c1,d1,cz,9,'#C9372E','#FFFDF6');
+  { const p=x+0.32, q=y+1.38; box(p-0.05,q-0.05,p+0.05,q+0.05,cz+4,cz+11,'#B8B0A2'); }
+  snRock(x+1.72,y+1.62,0.2,10,'#9AA1A3'); snRock(x+1.88,y+1.0,0.14,7,'#A3A9AA'); snRock(x+0.95,y+1.88,0.15,7,'#9AA1A3'); snRock(x+0.2,y+1.75,0.12,5,'#A3A9AA'); snRock(x+1.35,y+1.92,0.1,4,'#A3A9AA');
+}
+
+/* ---------- 电视塔 TV tower (landmark 2x2): tripod foot, slender shaft, saucer deck, ball, striped mast, blinking light ---------- */
+function drawTvtower(x,y,t){
+  const cx=x+1, cy=y+1, g=P(cx,cy,0), steel='#F4F1EA';
+  ell(g[0]+6,g[1]+3,0.95*SN_K,0.46*SN_K,'rgba(40,70,30,.16)');
+  snCyl(cx,cy,0.88,0.88,0,2,'#DCD6CA','#E6E1D6');
+  { const c=P(cx,cy,2.05); ell(c[0],c[1],0.7*SN_K,0.35*SN_K,'#7DBB5C'); ell(c[0],c[1],0.46*SN_K,0.23*SN_K,'#E6E1D6');
+    for (let i=0;i<10;i++){ const a=i/10*Math.PI*2+0.2; disc(c[0]+Math.cos(a)*0.58*SN_K,c[1]+Math.sin(a)*0.29*SN_K-1,1.6,FLOWER_COLS[i%FLOWER_COLS.length]); } }
+  const Rs=(z)=>0.15+(0.085-0.15)*(z/120);
+  const leg=(psi)=>{ const f=(psi-45)*Math.PI/180, ft=P(cx+0.6*Math.cos(f),cy+0.6*Math.sin(f),2), jt=P(cx+0.07*Math.cos(f),cy+0.07*Math.sin(f),38);
+    const k=Math.sin(psi*Math.PI/180)>0?0:-0.12;
+    gradPoly([[ft[0]-5.5,ft[1]],[ft[0]+5.5,ft[1]],[jt[0]+3,jt[1]],[jt[0]-3,jt[1]]],shade(steel,k+0.04),shade(steel,k-0.14));
+    ell(ft[0],ft[1],6,2.8,'#C9C2B4'); };
+  leg(270);
+  snCyl(cx,cy,Rs(2),Rs(120),2,120,steel,false);
+  snCyl(cx,cy,0.3,0.3,2,11,'#9ED3EA','#F4F1EA');
+  { const c=P(cx,cy,2), a=0.3*SN_K; for (let i=1;i<6;i++){ const ang=Math.PI*i/6; line([c[0]+Math.cos(ang)*a,c[1]+Math.sin(ang)*a/2],[c[0]+Math.cos(ang)*a,c[1]+Math.sin(ang)*a/2-9],'rgba(255,255,255,.7)',0.9); } }
+  leg(150); leg(30);
+  // saucer deck: flared underside, glass band, red roof
+  snCyl(cx,cy,Rs(60),0.56,60,71,'#ECE8E0');
+  snCyl(cx,cy,0.56,0.56,71,80,'#6EC2E6',false);
+  { const c=P(cx,cy,71), a=0.56*SN_K; for (let i=1;i<10;i++){ const ang=Math.PI*i/10; line([c[0]+Math.cos(ang)*a,c[1]+Math.sin(ang)*a/2],[c[0]+Math.cos(ang)*a,c[1]+Math.sin(ang)*a/2-9],'rgba(255,255,255,.75)',0.9); }
+    ctx.beginPath(); ctx.ellipse(c[0],c[1]-4.5,a,a/2,0,0.15,Math.PI-0.15); ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=0.8; ctx.stroke(); }
+  snCyl(cx,cy,0.58,0.58,80,82,steel);
+  snCyl(cx,cy,0.56,Rs(90)+0.04,82,90,'#E8513E');
+  snCyl(cx,cy,Rs(90),Rs(120),90,120,steel,false);
+  // small ball, then the striped mast with a blinking light
+  { const c=P(cx,cy,103), r=0.19*SN_K; snBall(c[0],c[1],r,'#F08A5D'); ctx.beginPath(); ctx.ellipse(c[0],c[1]+1,r,r*0.32,0,0.1,Math.PI-0.1); ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=1.6; ctx.stroke(); }
+  snCyl(cx,cy,Rs(120),Rs(120),116,122,steel,'#DAD5CC');
+  const m0=P(cx,cy,122);
+  for (let i=0;i<5;i++){ const w=2.8-i*0.32; ctx.fillStyle=i%2?'#FFFFFF':'#E2463B'; ctx.fillRect(m0[0]-w/2,m0[1]-(i+1)*4.4,w,4.4); }
+  line([m0[0],m0[1]-22],[m0[0],m0[1]-29],'#9AA4AC',1);
+  const blink=reduceMotion||Math.floor(t*1.4)%2===0, tip=[m0[0],m0[1]-30];
+  if (blink){ const gl=ctx.createRadialGradient(tip[0],tip[1],0,tip[0],tip[1],9); gl.addColorStop(0,'rgba(255,80,60,.7)'); gl.addColorStop(1,'rgba(255,80,60,0)'); ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(tip[0],tip[1],9,0,Math.PI*2); ctx.fill(); }
+  disc(tip[0],tip[1],2.2,blink?'#FF4A3A':'#9C2A22');
+  for (const psi of [150,30]){ const f=(psi-45)*Math.PI/180, p=P(cx+0.57*Math.cos(f),cy+0.57*Math.sin(f),82); disc(p[0],p[1],1.5,blink?'#FF4A3A':'#9C2A22'); }
+}
+
+/* ---------- 宝塔 pagoda (landmark 2x2): stone terrace, five tiers with upturned green-tile eaves, bells, golden finial ---------- */
+function snEave(cx,cy,hw,e,z,hn,zn,Rf,t,ph){   // one tier's eave: outer square hw+e at z (corners lifted), up to the inner square hn at zn
+  const o=hw+e, lift=5, out=0.07;
+  const C=(sx,sy,zz)=>P(cx+sx,cy+sy,zz);
+  const k00=C(-o-out,-o-out,z+lift), k10=C(o+out,-o-out,z+lift), k11=C(o+out,o+out,z+lift), k01=C(-o-out,o+out,z+lift);
+  const i00=C(-hn,-hn,zn), i10=C(hn,-hn,zn), i11=C(hn,hn,zn), i01=C(-hn,hn,zn);
+  const m0=C(0,-o,z-1), m1=C(o,0,z-1), m2=C(0,o,z-1), m3=C(-o,0,z-1);
+  const side=(a,m,b,ib,ia,c0,c1)=>{ const g=ctx.createLinearGradient(0,Math.min(ia[1],ib[1]),0,Math.max(a[1],b[1],m[1])); g.addColorStop(0,c0); g.addColorStop(1,c1);
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo(2*m[0]-(a[0]+b[0])/2,2*m[1]-(a[1]+b[1])/2,b[0],b[1]); ctx.lineTo(ib[0],ib[1]); ctx.lineTo(ia[0],ia[1]); ctx.closePath(); ctx.fillStyle=g; ctx.fill(); };
+  side(k00,m0,k10,i10,i00,shade(Rf,0.3),shade(Rf,0.2)); side(k00,m3,k01,i01,i00,shade(Rf,0.22),shade(Rf,0.1));
+  // fascia under the two front eaves
+  const fas=(a,m,b,col)=>{ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo(2*m[0]-(a[0]+b[0])/2,2*m[1]-(a[1]+b[1])/2,b[0],b[1]); ctx.lineTo(b[0],b[1]+3); ctx.quadraticCurveTo(2*m[0]-(a[0]+b[0])/2,2*m[1]-(a[1]+b[1])/2+3,a[0],a[1]+3); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); };
+  fas(k01,m2,k11,'#B8382C'); fas(k11,m1,k10,'#8E2A22');
+  side(k01,m2,k11,i11,i01,shade(Rf,0.1),shade(Rf,-0.1)); side(k11,m1,k10,i10,i11,shade(Rf,-0.14),shade(Rf,-0.3));
+  // tile rows on the front slopes, ridges at the hips
+  ctx.beginPath();
+  for (let i=1;i<6;i++){ const s=i/6, a=C(-o+2*o*s,o,z+lift*(2*s-1)*(2*s-1)-1+1), b=C(-hn+2*hn*s,hn,zn); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); const c=C(o,o-2*o*s,z+lift*(2*s-1)*(2*s-1)), d=C(hn,hn-2*hn*s,zn); ctx.moveTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); }
+  ctx.strokeStyle=shade(Rf,-0.28); ctx.lineWidth=0.7; ctx.stroke();
+  line(k11,i11,shade(Rf,0.4),1.6); line(k01,i01,shade(Rf,0.35),1.4); line(k10,i10,shade(Rf,0.2),1.4);
+  ctx.beginPath(); ctx.moveTo(k01[0],k01[1]); ctx.quadraticCurveTo(2*m2[0]-(k01[0]+k11[0])/2,2*m2[1]-(k01[1]+k11[1])/2,k11[0],k11[1]); ctx.quadraticCurveTo(2*m1[0]-(k11[0]+k10[0])/2,2*m1[1]-(k11[1]+k10[1])/2,k10[0],k10[1]); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1; ctx.stroke();
+  // bells at the three visible corners
+  const sw=reduceMotion?0:Math.sin(t*2.2+ph)*1.2;
+  for (const k of [k01,k11,k10]){ line([k[0],k[1]],[k[0]+sw*0.6,k[1]+4],'#8C6A1A',0.8); disc(k[0]+sw*0.6,k[1]+5.2,1.9,'#F4B21F'); disc(k[0]+sw*0.6-0.6,k[1]+4.6,0.7,'#FFF0B0'); }
+}
+function drawPagoda(x,y,t){
+  const cx=x+1, cy=y+1, Rf='#2E9C86', wall='#F6E6C4', col='#C23A2E';
+  groundShadow(x+0.2,y+0.2,x+1.8,y+1.8);
+  box(x+0.14,y+0.14,x+1.86,y+1.86,0,4,'#D3CBBB'); box(x+0.3,y+0.3,x+1.7,y+1.7,4,8,'#E2DBCC');
+  poly(topQ(x+0.85,y+1.7,x+1.15,y+1.86,4.05),'#E2DBCC'); for (const k of [0,1,2]) line(P(x+0.85,y+1.72+k*0.05,4-k*1.3),P(x+1.15,y+1.72+k*0.05,4-k*1.3),'rgba(120,110,95,.35)',0.7);
+  for (const [a,b] of [[0.24,1.76],[1.76,0.24]]){ const c=P(x+a,y+b,4); ctx.fillStyle='#B8B0A0'; ctx.fillRect(c[0]-1.5,c[1]-9,3,9); ctx.fillStyle='#CFC8B8'; ctx.fillRect(c[0]-3,c[1]-13,6,4); disc(c[0],c[1]-11,1.2,'#FFE7A6'); poly([[c[0]-4,c[1]-13],[c[0]+4,c[1]-13],[c[0],c[1]-17]],'#9C9484'); }
+  const hws=[0.5,0.44,0.38,0.32,0.26], hs=[19,16,15,14,13];
+  let z=8;
+  for (let i=0;i<5;i++){
+    const hw=hws[i], h=hs[i], x0=cx-hw, x1=cx+hw, y0=cy-hw, y1=cy+hw, zt=z+h;
+    gradPoly(faceY(x0,x1,y1,z,zt),shade(wall,0.1),shade(wall,-0.06)); gradPoly(faceX(y0,y1,x1,z,zt),coolShade(wall,-0.16),coolShade(wall,-0.3));
+    poly(faceY(x0,x1,y1+0.003,zt-2.6,zt),'#3E7F86'); poly(faceX(y0,y1,x1+0.003,zt-2.6,zt),'#2E6066');
+    for (const u of [x0+0.03,cx,x1-0.03]) poly(faceY(u-0.03,u+0.03,y1+0.004,z,zt-2.6),col);
+    for (const u of [y0+0.03,cy]) poly(faceX(u-0.03,u+0.03,x1+0.004,z,zt-2.6),shade(col,-0.22));
+    const dh=Math.min(h-6,i?9:12);
+    for (const [u0,u1] of [[x0+0.08,cx-0.06],[cx+0.06,x1-0.08]]){ const w=(u1-u0); poly(faceY(u0+w*0.2,u1-w*0.2,y1+0.005,z+1.5,z+1.5+dh),i===0&&u0<cx?'#9C2F25':'#8E2B22');
+      ctx.beginPath(); const a=P(u0+w*0.2,y1+0.006,z+1.5+dh*0.5), b=P(u1-w*0.2,y1+0.006,z+1.5+dh*0.5); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.strokeStyle='rgba(244,178,31,.6)'; ctx.lineWidth=0.7; ctx.stroke(); }
+    { const u0=y0+0.1, u1=cy-0.08, w=u1-u0; poly(faceX(u0+w*0.2,u1-w*0.2,x1+0.005,z+2,z+2+dh*0.8),'#6E241D'); }
+    const hn=i<4?hws[i+1]:0.02, zn=i<4?zt+5:zt+14;
+    snEave(cx,cy,hw,i<4?0.16:0.2,zt,hn,zn,Rf,t,i);
+    z=zn;
+  }
+  // finial: golden rings on a mast, a pearl on top
+  const b=P(cx,cy,z-1);
+  line(b,[b[0],b[1]-24],'#B8862A',1.6);
+  for (let i=0;i<5;i++){ const r=4.2-i*0.55; ell(b[0],b[1]-4-i*3.6,r,r*0.42,i%2?'#E0A82A':'#F4C443'); }
+  snBall(b[0],b[1]-26,3.2,'#F4C443');
+}
+
+/* ---------- 天文台 observatory (public 2x2): stone base house, white drum, dome with an open slit and a telescope ---------- */
+function drawObservatory(x,y,t){
+  const cx=x+1, cy=y+1, A={trim:'#FFFFFF'}, wall='#EFE6D6';
+  poly(topQ(x+0.04,y+0.04,x+1.96,y+1.96,0.4),'#DCD6CA');
+  for (let i=1;i<6;i++){ line(P(x+i/3,y+0.04,0.45),P(x+i/3,y+1.96,0.45),'rgba(120,110,95,.16)',0.6); line(P(x+0.04,y+i/3,0.45),P(x+1.96,y+i/3,0.45),'rgba(120,110,95,.16)',0.6); }
+  const x0=x+0.3, y0=y+0.3, x1=x+1.7, y1=y+1.7, H=17;
+  groundShadow(x0,y0,x1,y1);
+  box(x0-0.05,y0-0.05,x1+0.05,y1+0.05,0,3,'#C9BFAE'); snWalls(x0,y0,x1,y1,3,H,wall);
+  for (const [a,b] of [[x0+0.12,x0+0.38],[x1-0.38,x1-0.12]]) drawWindow('L',y1,a,b,7,13,A,false,0,0);
+  for (const [a,b] of [[y0+0.14,y0+0.4],[y0+0.58,y0+0.84],[y1-0.38,y1-0.12]]) drawWindow('R',x1,a,b,7,13,A,false,-0.2,0);
+  poly(faceY(cx-0.17,cx+0.17,y1+0.005,3,15.5),'#FFFFFF'); gradPoly(faceY(cx-0.13,cx+0.13,y1+0.007,3,13.5),'#4A6C9A','#2F4C74');
+  box(cx-0.21,y1,cx+0.21,y1+0.17,0,3,'#D9D2C4');
+  box(x0-0.04,y0-0.04,x1+0.04,y1+0.04,H,H+3,'#D8E0E6'); poly(topQ(x0+0.08,y0+0.08,x1-0.08,y1-0.08,H+3.05),'#C6CED4');
+  // star plaque over the door
+  { const c=P(cx,y1+0.04,H+1.5); ctx.fillStyle='#F4B21F'; ctx.beginPath(); for (let i=0;i<10;i++){ const r=i%2?1.6:3.6, a=-Math.PI/2+i*Math.PI/5; ctx.lineTo(c[0]+Math.cos(a)*r,c[1]+Math.sin(a)*r); } ctx.fill(); }
+  // drum + dome
+  const zd=H+3, zr=zd+13, r=0.56, hz=27, dc='#EDF1F5';
+  snCyl(cx,cy,0.52,0.52,zd,zr,'#FBFAF6',false);
+  { const c=P(cx,cy,zd+6), a=0.52*SN_K; for (const ang of [0.75,1.35,1.95,2.55]) { const px=c[0]+Math.cos(ang)*a, py=c[1]+Math.sin(ang)*a/2; poly([[px-1.6,py+3],[px+1.6,py+3],[px+1.6,py-3],[px-1.6,py-3]],ang<1.6?'#7FB8DA':'#5F93B5'); } }
+  snCyl(cx,cy,0.58,0.58,zr,zr+2,'#C9D2DA');
+  snDome(cx,cy,r,zr+2,hz,dc);
+  // seams on the dome
+  ctx.beginPath(); for (const psi of [30,60,150,170]) for (let e=0;e<=90;e+=15){ const p=snDomePt(cx,cy,r,zr+2,hz,psi,e); if (e===0) ctx.moveTo(p[0],p[1]); else ctx.lineTo(p[0],p[1]); }
+  ctx.strokeStyle='rgba(140,155,170,.35)'; ctx.lineWidth=0.8; ctx.stroke();
+  // the open slit, from the rim over the top, and the telescope poking out of it
+  const sp=112, sw=0.11, pts=[];
+  for (let e=0;e<=96;e+=8) pts.push(snDomePt(cx,cy,r,zr+2,hz,sp,e,-sw));
+  for (let e=96;e>=0;e-=8) pts.push(snDomePt(cx,cy,r,zr+2,hz,sp,e,sw));
+  poly(pts,'#26324D');
+  for (let i=0;i<3;i++){ const p=snDomePt(cx,cy,r,zr+2,hz,sp,22+i*24,0); disc(p[0]+(i-1)*0.6,p[1],0.6,'#FFFFFF'); }
+  const f=(sp-45)*Math.PI/180, dx=Math.cos(f), dy=Math.sin(f), el=52*Math.PI/180, tp=(rr)=>P(cx+dx*rr*Math.cos(el),cy+dy*rr*Math.cos(el),zr+2+hz*(rr/r)*Math.sin(el));
+  const s0=tp(0.3), tip=tp(0.92);
+  line(s0,tip,'#55606A',7.5); line(s0,tip,'#D5DDE3',5.6); line([s0[0]-1.2,s0[1]-0.6],[tip[0]-1.2,tip[1]-0.6],'#F4F7F9',1.6);
+  { const m=tp(0.62); line([m[0]-3.4,m[1]+1.2],[m[0]+3.4,m[1]-1.2],'#F4B21F',2.2); }
+  ell(tip[0],tip[1],4,3,'#3E4A57'); ell(tip[0]+0.3,tip[1]-0.3,2.6,1.9,'#7FB8DA');
+  // bushes at the front corners
+  drawBush(x+0.2,y+1.8,0.7); drawBush(x+1.82,y+1.8,0.7); drawBush(x+1.84,y+0.3,0.55);
+}
+
+/* ---------- 水族馆 aquarium (public 3x3): blue wave roof with white foam, glass tank front with fish, big fish sign ---------- */
+function snFish(cx,cy,s,col,dir,stripe){   // cartoon fish facing dir (-1 left, 1 right)
+  const d=dir||-1;
+  poly([[cx-d*7*s,cy],[cx-d*12*s,cy-5*s],[cx-d*11*s,cy],[cx-d*12*s,cy+5*s]],shade(col,-0.12));
+  ell(cx,cy,8*s,5.2*s,col);
+  if (stripe){ ctx.save(); ctx.beginPath(); ctx.ellipse(cx,cy,8*s,5.2*s,0,0,Math.PI*2); ctx.clip(); ctx.fillStyle='#FFFFFF'; ctx.fillRect(cx-1.5*s,cy-6*s,2.6*s,12*s); ctx.fillRect(cx-d*5.2*s-1.2*s,cy-6*s,2.2*s,12*s); ctx.restore(); }
+  poly([[cx-d*1*s,cy-4.6*s],[cx+d*3*s,cy-4.4*s],[cx-d*3*s,cy-8*s]],shade(col,-0.08));
+  disc(cx+d*4.4*s,cy-1.2*s,1.7*s,'#FFFFFF'); disc(cx+d*4.9*s,cy-1.2*s,0.95*s,'#24342A');
+  ell(cx-d*1*s,cy-2.2*s,2.6*s,1.1*s,'rgba(255,255,255,.35)');
+}
+function drawAquarium(x,y,t){
+  // plaza with a blue tile path
+  poly(topQ(x+0.04,y+0.04,x+2.96,y+2.96,0.4),'#DCE3E4');
+  for (let i=1;i<9;i++){ line(P(x+i/3,y+0.04,0.45),P(x+i/3,y+2.96,0.45),'rgba(110,130,140,.16)',0.6); line(P(x+0.04,y+i/3,0.45),P(x+2.96,y+i/3,0.45),'rgba(110,130,140,.16)',0.6); }
+  const x0=x+0.3, x1=x+2.7, y0=y+0.32, y1=y+2.0, H=26, wall='#F2F8FA';
+  poly(topQ(x+1.3,y1,x+1.7,y+2.96,0.5),'#BFE0EA'); for (let v=y1+0.2;v<y+2.9;v+=0.25){ const c=P(x+1.5,v,0.55); poly([[c[0]-4,c[1]],[c[0],c[1]-2],[c[0]+4,c[1]],[c[0],c[1]+2]],'#7CC4E0'); }
+  groundShadow(x0,y0,x1,y1);
+  // wave roof profile along x: rises to a crest, dips, rises again at the right end
+  const N=22, zr=(u)=>{ const s=(u-x0)/(x1-x0); return H+3+18*(0.5-0.5*Math.cos(Math.PI*2*1.25*s)); };
+  box(x0-0.05,y0-0.05,x1+0.05,y1+0.05,0,3,'#BFD3DA');
+  // walls: front face up to the wave line, right face up to the end height
+  { const g=ctx.createLinearGradient(0,P(x0,y1,H+16)[1],0,P(x0,y1,3)[1]); g.addColorStop(0,shade(wall,0.1)); g.addColorStop(1,shade(wall,-0.06));
+    ctx.beginPath(); let p=P(x0,y1,3); ctx.moveTo(p[0],p[1]); p=P(x1,y1,3); ctx.lineTo(p[0],p[1]); for (let i=N;i>=0;i--){ const u=x0+(x1-x0)*i/N; p=P(u,y1,zr(u)); ctx.lineTo(p[0],p[1]); } ctx.closePath(); ctx.fillStyle=g; ctx.fill(); }
+  gradPoly(faceX(y0,y1,x1,3,zr(x1)),coolShade(wall,-0.16),coolShade(wall,-0.3));
+  line(P(x1,y1,3),P(x1,y1,zr(x1)),'rgba(255,255,255,.5)',1);
+  // tank windows with fish
+  const gz0=5, gz1=23;
+  for (const [a,b] of [[x0+0.12,x0+0.92],[x1-0.92,x1-0.12]]){
+    poly(faceY(a-0.04,b+0.04,y1+0.004,gz0-1.5,gz1+1.5),'#FFFFFF');
+    gradPoly(faceY(a,b,y1+0.006,gz0,gz1),'#7FD6EE','#2F8FC2');
+    const ph=reduceMotion?0:t*0.35;
+    for (let i=0;i<3;i++){ const u=a+0.15+((i*0.29+ph*(i%2?0.12:0.08)+(a-x0))%1)*(b-a-0.3), z=gz0+4+i*4.2, c=P(u,y1+0.008,z); snFish(c[0],c[1],0.42,['#FF8A3D','#F4C21F','#F06C9B'][i],i%2?1:-1,i===0); }
+    for (let i=0;i<4;i++){ const c=P(a+0.1+i*0.18,y1+0.008,gz0+1); ell(c[0],c[1],1.8,3.4,'#4FAE6A'); }
+    line(P(a+(b-a)*0.12,y1+0.009,gz1-1.5),P(a+(b-a)*0.4,y1+0.009,gz0+2),'rgba(255,255,255,.45)',1.4);
+  }
+  // entrance: glass doors under a little wave canopy
+  const xm=(x0+x1)/2;
+  poly(faceY(xm-0.3,xm+0.3,y1+0.004,3,20),'#FFFFFF'); gradPoly(faceY(xm-0.25,xm+0.25,y1+0.006,3,18),'#CFEFF8','#8CCDE6'); line(P(xm,y1+0.007,3),P(xm,y1+0.007,18),'#FFFFFF',1);
+  // round portholes on the right face
+  for (const v of [y0+0.35,y0+0.85,y0+1.35]){ const c=P(x1+0.004,v,15); ell(c[0],c[1],5,6,'#FFFFFF'); ell(c[0],c[1],3.6,4.6,'#3F98C9'); ell(c[0]-0.8,c[1]-1.4,1.2,1.6,'rgba(255,255,255,.6)'); }
+  // roof strips, back to front, shaded by slope; white foam along the front edge
+  for (let i=0;i<N;i++){
+    const ua=x0+(x1-x0)*i/N, ub=x0+(x1-x0)*(i+1)/N, za=zr(ua), zb=zr(ub), sl=(zb-za)/((ub-ua)*40);
+    const c=sl>0?shade('#3D93D6',Math.min(0.3,0.06+sl*0.5)):shade('#3D93D6',Math.max(-0.3,0.06+sl*0.6));
+    poly([P(ua-0.002,y1+0.05,za),P(ub+0.002,y1+0.05,zb),P(ub+0.002,y0-0.05,zb),P(ua-0.002,y0-0.05,za)],c);
+  }
+  ctx.beginPath(); for (let i=0;i<=N;i++){ const u=x0+(x1-x0)*i/N, p=P(u,y0+0.35,zr(u)+0.1); if (i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); } ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.beginPath(); for (let i=0;i<=N;i++){ const u=x0+(x1-x0)*i/N, p=P(u,y1+0.05,zr(u)); if (i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); } ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=2.6; ctx.stroke();
+  poly([P(x1+0.002,y1+0.05,zr(x1)),P(x1+0.002,y0-0.05,zr(x1)),P(x1+0.002,y0-0.05,zr(x1)-2.5),P(x1+0.002,y1+0.05,zr(x1)-2.5)],'#2A6FA6');
+  for (const s of [0.4,1.2/1.25]){ const u=x0+(x1-x0)*s*(1/1), p=P(Math.min(u,x1-0.05),y1+0.05,zr(Math.min(u,x1-0.05))); for (let k=0;k<3;k++) disc(p[0]-4+k*4,p[1]-1.2-(k%2)*1.2,1.8,'#FFFFFF'); }
+  // big fish sign leaping over the first crest, with bubbles
+  const us=x0+(x1-x0)*0.4, bob=reduceMotion?0:Math.sin(t*1.6)*2, fp=P(us,y1-0.25,zr(us)+16+bob);
+  line(P(us,y1-0.25,zr(us)),[fp[0],fp[1]+6],'#8C97A1',1.6);
+  ctx.save(); ctx.translate(fp[0],fp[1]); ctx.rotate(-0.28); snFish(0,0,2.1,'#FF8A3D',-1,true); ctx.restore();
+  for (let i=0;i<3;i++){ const k=reduceMotion?i/3:((t*0.5+i/3)%1), bx=fp[0]-20-k*6+(reduceMotion?0:Math.sin(t*2+i)*1.5), by=fp[1]-6-k*22; ctx.globalAlpha=reduceMotion?0.8:1-k; ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(bx,by,1.6+i*0.7,0,Math.PI*2); ctx.stroke(); }
+  ctx.globalAlpha=1;
+  drawBush(x+0.25,y+2.72,0.75); drawBush(x+2.75,y+2.72,0.75); drawBush(x+2.78,y+0.3,0.6);
+  for (const u of [x+1.15,x+1.85]){ const c=P(u,y+2.5,0.5); ell(c[0],c[1],5,2.5,'#9AA6B0'); ell(c[0],c[1]-3,4,2,'#3F98C9'); }
+}
+
+/* ---------- 四合院 courtyard house (house 3x3, low): grey-tile wings round a courtyard with a tree, red gate, lanterns ---------- */
+function drawCourtyard(x,y,t){
+  const grey='#A9AFB2', wall='#ECE6DA', Rf='#757E87', red='#B8352B', beam='#3E8C8A';
+  poly(topQ(x+0.03,y+0.03,x+2.97,y+2.97,0.4),'#A2D47E');
+  const x0=x+0.22, x1=x+2.78, y0=y+0.22, y1=y+2.62;
+  groundShadow(x0,y0,x1,y1);
+  // courtyard paving (grey bricks)
+  poly(topQ(x0,y0,x1,y1,0.5),'#D3CFC6');
+  ctx.beginPath(); for (let u=x0+0.2;u<x1;u+=0.2){ const a=P(u,y0,0.55), b=P(u,y1,0.55); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } for (let v=y0+0.2;v<y1;v+=0.2){ const a=P(x0,v,0.55), b=P(x1,v,0.55); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } ctx.strokeStyle='rgba(120,110,100,.2)'; ctx.lineWidth=0.6; ctx.stroke();
+  poly(topQ(x+1.38,y+1.1,x+1.62,y1,0.6),'#BDB6AA');
+  const front=(fx0,fx1,fy,z0,z1,n,doorAt)=>{   // courtyard-facing timber front: red columns, lattice windows, a door
+    poly(faceY(fx0,fx1,fy+0.003,z1-3,z1),beam); poly(faceY(fx0,fx1,fy+0.004,z1-3.6,z1-3),'#F4B21F');
+    for (let i=0;i<=n;i++){ const u=fx0+0.03+(fx1-fx0-0.06)*i/n; poly(faceY(u-0.028,u+0.028,fy+0.005,z0,z1-3),red); }
+    for (let i=0;i<n;i++){ const a=fx0+0.03+(fx1-fx0-0.06)*i/n+0.06, b=fx0+0.03+(fx1-fx0-0.06)*(i+1)/n-0.06, door=i===doorAt;
+      poly(faceY(a,b,fy+0.005,door?z0:z0+(z1-z0)*0.3,z1-5),door?'#9C2F25':'#C9473A');
+      poly(faceY(a+0.03,b-0.03,fy+0.006,(door?z0:z0+(z1-z0)*0.3)+1.4,z1-6.4),door?'#B8443A':'#F6E7C8');
+      if (!door){ ctx.beginPath(); for (const k of [0.33,0.66]){ const p=P(a+(b-a)*k,fy+0.007,z0+(z1-z0)*0.3+1.4), q=P(a+(b-a)*k,fy+0.007,z1-6.4); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } const m0=P(a+0.03,fy+0.007,(z0+z1)*0.5+1), m1=P(b-0.03,fy+0.007,(z0+z1)*0.5+1); ctx.moveTo(m0[0],m0[1]); ctx.lineTo(m1[0],m1[1]); ctx.strokeStyle='#B8443A'; ctx.lineWidth=0.8; ctx.stroke(); } }
+  };
+  const frontR=(fy0,fy1,fx,z0,z1,n)=>{   // the same on a right-facing wall (constant x)
+    poly(faceX(fy0,fy1,fx+0.003,z1-3,z1),shade(beam,-0.2)); poly(faceX(fy0,fy1,fx+0.004,z1-3.6,z1-3),shade('#F4B21F',-0.2));
+    for (let i=0;i<=n;i++){ const u=fy0+0.03+(fy1-fy0-0.06)*i/n; poly(faceX(u-0.028,u+0.028,fx+0.005,z0,z1-3),shade(red,-0.2)); }
+    for (let i=0;i<n;i++){ const a=fy0+0.03+(fy1-fy0-0.06)*i/n+0.06, b=fy0+0.03+(fy1-fy0-0.06)*(i+1)/n-0.06; poly(faceX(a,b,fx+0.005,z0+(z1-z0)*0.3,z1-5),shade('#C9473A',-0.2)); poly(faceX(a+0.03,b-0.03,fx+0.006,z0+(z1-z0)*0.3+1.4,z1-6.4),shade('#F6E7C8',-0.16)); }
+  };
+  // north hall (main house), ridge along x
+  const nH=18, ny1=y0+0.62;
+  box(x0,y0,x1,ny1+0.1,0,3,'#BDB6AA');
+  gradPoly(faceY(x0,x1,ny1,3,nH),shade(wall,0.06),shade(wall,-0.08)); gradPoly(faceX(y0,ny1,x1,0,nH),coolShade(grey,-0.12),coolShade(grey,-0.26));
+  front(x0+0.52,x1-0.52,ny1,3,nH,3,1);
+  snCnRoof(x0,y0,x1,ny1,nH,10,true,Rf,grey);
+  // west wing, ridge along y; its timber front faces the courtyard (east)
+  const wx1=x0+0.5, wy0=ny1+0.06, wy1=y1-0.2, wH=14;
+  gradPoly(faceY(x0,wx1,wy1,0,wH),shade(grey,0.08),shade(grey,-0.06)); gradPoly(faceX(wy0,wy1,wx1,0,wH),coolShade(wall,-0.12),coolShade(wall,-0.24));
+  frontR(wy0,wy1,wx1,0,wH,3);
+  snCnRoof(x0,wy0,wx1,wy1,wH,8,false,Rf,grey);
+  // courtyard: tree, fish bowl, flower pots
+  const tc=P(x+1.5,y+1.55,0.6); ell(tc[0]+4,tc[1]+1,13,6,'rgba(40,70,30,.2)');
+  ctx.fillStyle='#7A5236'; ctx.fillRect(tc[0]-2,tc[1]-16,4,16);
+  for (const [dx,dy,r,c] of [[0,-26,13,'#4E9A3E'],[-9,-20,8.5,'#4E9A3E'],[9,-21,9,'#478F3A'],[-4,-32,7.5,'#6DB858'],[4,-28,4.5,'#6DB858']]) disc(tc[0]+dx,tc[1]+dy,r,c);
+  for (const [dx,dy] of [[-6,-24],[5,-30],[8,-19],[-9,-17],[1,-20]]) disc(tc[0]+dx,tc[1]+dy,1.7,'#E8513E');
+  { const c=P(x+1.05,y+2.0,0.6); ell(c[0],c[1]-1,6,3,'#5E7A8A'); ctx.fillStyle='#6F8E9E'; ctx.fillRect(c[0]-6,c[1]-6,12,5); ell(c[0],c[1]-6,6,3,'#7FB8DA'); disc(c[0]-1.5,c[1]-6,1.1,'#FF8A3D'); disc(c[0]+2,c[1]-5.6,0.9,'#FF8A3D'); }
+  for (const [a,b,fc] of [[1.95,1.2,'#F06C9B'],[1.05,1.2,'#F5B941']]){ const c=P(x+a,y+b,0.6); disc(c[0],c[1]-2.5,2.6,'#B36A3E'); disc(c[0],c[1]-5.5,3,'#4E9A3E'); disc(c[0]+0.5,c[1]-6.5,1.5,fc); }
+  // east wing, ridge along y; outside wall of grey brick faces the street
+  const ex0=x1-0.5, ey0=wy0, ey1=y1-0.2, eH=14;
+  gradPoly(faceY(ex0,x1,ey1,0,eH),shade(grey,0.08),shade(grey,-0.06)); gradPoly(faceX(ey0,ey1,x1,0,eH),coolShade(grey,-0.14),coolShade(grey,-0.28));
+  ctx.beginPath(); for (let z=2.6;z<eH;z+=2.6){ const a=P(ex0,ey1+0.003,z), b=P(x1,ey1+0.003,z), c=P(x1+0.003,ey1,z), d=P(x1+0.003,ey0,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); } ctx.strokeStyle='rgba(60,60,60,.12)'; ctx.lineWidth=0.6; ctx.stroke();
+  for (const v of [ey0+0.25,ey0+0.75,ey0+1.2]){ poly(faceX(v-0.12,v+0.12,x1+0.005,8,12.5),'#5E5048'); poly(faceX(v-0.09,v+0.09,x1+0.006,8.6,11.9),shade('#F6E7C8',-0.2)); }
+  snCnRoof(ex0,ey0,x1,ey1,eH,8,false,Rf,grey);
+  // front wall with a tile coping, gate house with red doors and lanterns
+  const fy0=y1-0.12, gx0=x0+1.42, gx1=x0+2.0, fH=10;
+  for (const [a,b] of [[x0,gx0],[gx1,x1]]){ gradPoly(faceY(a,b,y1,0,fH),shade(grey,0.1),shade(grey,-0.04)); if (b===x1) gradPoly(faceX(fy0,y1,x1,0,fH),coolShade(grey,-0.14),coolShade(grey,-0.28));
+    poly([P(a-0.03,y1+0.06,fH),P(b+0.03,y1+0.06,fH),P(b+0.03,(fy0+y1)/2,fH+3.4),P(a-0.03,(fy0+y1)/2,fH+3.4)],shade(Rf,0.04)); poly([P(a-0.03,fy0-0.06,fH),P(b+0.03,fy0-0.06,fH),P(b+0.03,(fy0+y1)/2,fH+3.4),P(a-0.03,(fy0+y1)/2,fH+3.4)],shade(Rf,0.22));
+    line(P(a-0.03,(fy0+y1)/2,fH+3.6),P(b+0.03,(fy0+y1)/2,fH+3.6),shade(Rf,-0.25),1.6); line(P(a-0.03,y1+0.06,fH),P(b+0.03,y1+0.06,fH),shade(Rf,-0.35),1.2);
+    for (let u=a+0.3;u<b-0.15;u+=0.45){ const c=P(u,y1+0.004,fH*0.55); poly([[c[0]-3,c[1]],[c[0],c[1]-2.4],[c[0]+3,c[1]],[c[0],c[1]+2.4]],'rgba(255,255,255,.35)'); } }
+  const gy0=y1-0.34, gH=17;
+  box(gx0-0.04,gy0,gx1+0.04,y1+0.14,0,2,'#C9C2B4');
+  gradPoly(faceY(gx0,gx1,y1+0.04,2,gH),shade(grey,0.12),shade(grey,-0.02)); gradPoly(faceX(gy0,y1+0.04,gx1,2,gH),coolShade(grey,-0.12),coolShade(grey,-0.26));
+  const gm=(gx0+gx1)/2;
+  poly(faceY(gm-0.2,gm+0.2,y1+0.044,2,14),'#6E2A22'); poly(faceY(gm-0.17,gm-0.006,y1+0.048,2,13),red); poly(faceY(gm+0.006,gm+0.17,y1+0.048,2,13),red);
+  for (const u of [gm-0.06,gm+0.06]){ const c=P(u,y1+0.05,7.5); disc(c[0],c[1],0.9,'#F4B21F'); }
+  for (const u of [gm-0.27,gm+0.27]) poly(faceY(u-0.035,u+0.035,y1+0.046,4,13),'#D6362C');
+  poly(faceY(gm-0.15,gm+0.15,y1+0.046,13.6,15.4),beam);
+  snCnRoof(gx0-0.04,gy0,gx1+0.04,y1+0.04,gH,7,true,Rf,grey);
+  const sw=reduceMotion?0:Math.sin(t*1.8)*0.8;
+  for (const u of [gx0+0.04,gx1-0.04]){ const p=P(u,y1+0.16,gH-0.5); snLantern(p[0],p[1],1.05,sw); }
+  for (const u of [x0+0.95,x1-0.95]){ const p=P(u,ny1+0.12,nH-1); snLantern(p[0],p[1],0.85,sw*0.7); }
+  drawBush(x+0.18,y+2.84,0.6); drawBush(x+2.86,y+2.84,0.6);
+}
+
+/* ---------- 加油站 gas station (shop 2x2): canopy on posts over two pumps, kiosk, tall price sign ---------- */
+function snPump(px,py,col){
+  box(px-0.09,py-0.06,px+0.09,py+0.06,2,15,'#FBFBF8'); box(px-0.1,py-0.07,px+0.1,py+0.07,15,17.5,col);
+  poly(faceY(px-0.06,px+0.06,py+0.064,9,13),'#2F4F7F'); poly(faceY(px-0.045,px+0.045,py+0.066,10,12.2),'#7FE0C8');
+  poly(faceX(py-0.04,py+0.04,px+0.094,5,8),'#FF8A3D');
+  const h=P(px+0.095,py+0.03,7); ctx.strokeStyle='#3E4A57'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(h[0],h[1]); ctx.quadraticCurveTo(h[0]+6,h[1]+4,h[0]+4,h[1]-4); ctx.stroke();
+}
+function snDrop(c,s,col){ ctx.fillStyle=col||'#FFFFFF'; ctx.beginPath(); ctx.moveTo(c[0],c[1]-4.2*s); ctx.quadraticCurveTo(c[0]+3.4*s,c[1]+0.2*s,c[0]+2.6*s,c[1]+1.6*s); ctx.arc(c[0],c[1]+1.2*s,2.7*s,0.15,Math.PI-0.15); ctx.quadraticCurveTo(c[0]-3.4*s,c[1]+0.2*s,c[0],c[1]-4.2*s); ctx.fill(); }
+function drawGasstation(x,y,t){
+  const brand='#1E9C95', acc='#FF8A3D';
+  poly(topQ(x+0.04,y+0.04,x+1.96,y+1.96,0.4),'#C9CDCC');
+  poly(topQ(x+0.1,y+0.3,x+1.3,y+1.9,0.45),'#B4BABA');
+  for (const v of [y+0.38,y+1.84]) line(P(x+0.15,v,0.5),P(x+1.25,v,0.5),'rgba(255,255,255,.75)',1);
+  line(P(x+0.04,y+1.96,0.5),P(x+1.96,y+1.96,0.5),'rgba(255,255,255,.55)',1.2); line(P(x+1.96,y+0.04,0.5),P(x+1.96,y+1.96,0.5),'rgba(255,255,255,.35)',1.2);
+  // kiosk shop at the back right: glass door on the side, shelves of goods
+  const k0=x+1.32, k1=x+1.86, l0=y+0.14, l1=y+0.9, kH=19;
+  groundShadow(k0,l0,k1,l1,0.2);
+  box(k0-0.04,l0-0.04,k1+0.04,l1+0.04,0,2.5,'#C9C2B4'); snWalls(k0,l0,k1,l1,2.5,kH,'#FFFDF8');
+  gradPoly(faceX(l0+0.08,l1-0.34,k1+0.004,4,14),'#CFEAF5','#9FCDE2'); poly(faceX(l1-0.28,l1-0.07,k1+0.004,2.5,14.5),'#5E6E78'); poly(faceX(l1-0.25,l1-0.1,k1+0.006,3,13.5),'rgba(200,230,245,.85)');
+  for (let i=0;i<3;i++){ const c=P(k1+0.006,l0+0.18+i*0.12,5.8); ctx.fillStyle=['#E8513E','#F4B21F','#4C9E44'][i]; ctx.fillRect(c[0]-1.4,c[1]-3,2.8,3); }
+  drawWindow('L',l1,k0+0.1,k1-0.1,7,13,{trim:'#FFFFFF',glass:true},false,0,0);
+  poly(faceY(k0,k1,l1+0.004,kH-4,kH),brand); poly(faceX(l0,l1,k1+0.004,kH-4,kH),shade(brand,-0.22));
+  box(k0-0.03,l0-0.03,k1+0.03,l1+0.03,kH,kH+2,'#E6EAEA');
+  { const c=P(k1+0.006,(l0+l1)/2,kH-2); disc(c[0],c[1],2.6,'#FFFFFF'); snDrop([c[0],c[1]+0.2],0.5,acc); }
+  // pumps on an island between the posts
+  box(x+0.24,y+1.16,x+1.18,y+1.42,0.4,2.4,'#E3E0D8'); line(P(x+0.24,y+1.42,2.45),P(x+1.18,y+1.42,2.45),acc,1.2);
+  const post=(u,v)=>box(u-0.045,v-0.045,u+0.045,v+0.045,0.4,28,'#F3F3F0');
+  post(x+0.3,y+0.44); post(x+1.12,y+0.44);
+  post(x+0.3,y+1.29);
+  snPump(x+0.55,y+1.29,brand); snPump(x+0.88,y+1.29,brand);
+  post(x+1.12,y+1.29);
+  // canopy: white slab, brand band with an orange line, drop logo
+  const c0=x+0.12, c1=x+1.24, d0=y+0.26, d1=y+1.66, z0=28, z1=33;
+  box(c0,d0,c1,d1,z0,z1,'#FFFFFF');
+  poly(faceY(c0,c1,d1+0.004,z0+0.6,z1-0.4),brand); poly(faceX(d0,d1,c1+0.004,z0+0.6,z1-0.4),shade(brand,-0.2));
+  line(P(c0,d1+0.006,z0+1.6),P(c1,d1+0.006,z0+1.6),acc,1.3); line(P(c1+0.006,d1,z0+1.6),P(c1+0.006,d0,z0+1.6),shade(acc,-0.15),1.3);
+  poly(topQ(c0+0.06,d0+0.06,c1-0.06,d1-0.06,z1+0.05),'#EEF1F1');
+  { const c=P((c0+c1)/2,d1+0.008,(z0+z1)/2+0.3); disc(c[0],c[1],4.6,'#FFFFFF'); snDrop([c[0],c[1]+0.3],0.95,acc); }
+  // tall price sign at the front right corner
+  const sx=x+1.8, sy=y+1.8;
+  box(sx-0.035,sy-0.035,sx+0.035,sy+0.035,0.4,16,'#9AA4AC');
+  box(sx-0.17,sy-0.04,sx+0.17,sy+0.04,16,36,brand);
+  poly(faceY(sx-0.13,sx+0.13,sy+0.044,18,28),'#FFFFFF');
+  for (let i=0;i<3;i++){ const z=25.2-i*3.2; poly(faceY(sx-0.1,sx-0.015,sy+0.046,z-1.8,z),'#3E4A57'); poly(faceY(sx+0.015,sx+0.1,sy+0.046,z-1.8,z),i===0?'#E8513E':'#3E4A57'); }
+  { const c=P(sx,sy+0.046,32.2); snDrop(c,0.8,'#FFFFFF'); }
+  drawBush(x+1.86,y+1.2,0.55); drawBush(x+0.2,y+1.88,0.5);
+}
+
+/* ---------- 保龄球馆 bowling alley (shop 3x3): retro hall, marquee sign, giant pin and ball on the roof ---------- */
+function snPinR(s){   // radius (tiles) of the bowling pin at height fraction s
+  const K=[[0,0.12],[0.1,0.19],[0.28,0.24],[0.46,0.2],[0.6,0.12],[0.68,0.1],[0.8,0.135],[0.9,0.13],[0.97,0.075],[1,0]];
+  for (let i=1;i<K.length;i++) if (s<=K[i][0]){ const [s0,r0]=K[i-1], [s1,r1]=K[i], k=(s-s0)/(s1-s0), m=(1-Math.cos(k*Math.PI))/2; return r0+(r1-r0)*m; }
+  return 0;
+}
+function drawBowling(x,y,t){
+  const wall='#FFF0DA', teal='#25A99E', coral='#F25C54';
+  poly(topQ(x+0.04,y+0.04,x+2.96,y+2.96,0.4),'#D3CEC4');
+  for (let i=1;i<9;i++){ line(P(x+i/3,y+0.04,0.45),P(x+i/3,y+2.96,0.45),'rgba(120,110,95,.16)',0.6); line(P(x+0.04,y+i/3,0.45),P(x+2.96,y+i/3,0.45),'rgba(120,110,95,.16)',0.6); }
+  for (let i=0;i<4;i++){ const px=x+0.4+i*0.55; line(P(px,y+2.35,0.5),P(px,y+2.92,0.5),'rgba(255,255,255,.8)',1); }
+  const x0=x+0.3, x1=x+2.7, y0=y+0.3, y1=y+2.2, H=32, xm=(x0+x1)/2;
+  groundShadow(x0,y0,x1,y1);
+  box(x0-0.05,y0-0.05,x1+0.05,y1+0.05,0,3,'#C9BFAE'); snWalls(x0,y0,x1,y1,3,H,wall);
+  // stripes along the walls
+  poly(faceY(x0,x1,y1+0.003,3,7),teal); poly(faceX(y0,y1,x1+0.003,3,7),shade(teal,-0.22));
+  poly(faceY(x0,x1,y1+0.004,7,8.2),'#FFFFFF'); poly(faceX(y0,y1,x1+0.004,7,8.2),'#E6E6E6');
+  // front: glass doors, display windows, sign with a pin and ball
+  for (const [a,b] of [[x0+0.15,xm-0.42],[xm+0.42,x1-0.15]]) drawWindow('L',y1,a,b,10,19,{trim:'#FFFFFF',glass:true},false,0,0);
+  poly(faceY(xm-0.36,xm+0.36,y1+0.004,3,20),'#FFFFFF'); gradPoly(faceY(xm-0.31,xm+0.31,y1+0.006,3,18),'#CFEAF5','#8FC0D6'); line(P(xm,y1+0.007,3),P(xm,y1+0.007,18),'#FFFFFF',1.2);
+  poly([P(xm-0.5,y1,22),P(xm+0.5,y1,22),P(xm+0.5,y1+0.28,18.5),P(xm-0.5,y1+0.28,18.5)],coral); poly([P(xm-0.5,y1+0.28,18.5),P(xm+0.5,y1+0.28,18.5),P(xm+0.5,y1+0.28,17),P(xm-0.5,y1+0.28,17)],shade(coral,-0.2));
+  // portholes on the right face
+  for (const v of [y0+0.35,y0+0.8,y0+1.25]){ const c=P(x1+0.004,v,16); ell(c[0],c[1],4.6,5.6,'#FFFFFF'); ell(c[0],c[1],3.3,4.3,'#8FC6E0'); ell(c[0]-0.8,c[1]-1.3,1,1.4,'rgba(255,255,255,.6)'); }
+  // flat roof with a teal parapet
+  box(x0-0.04,y0-0.04,x1+0.04,y1+0.04,H,H+4,teal); poly(topQ(x0+0.1,y0+0.1,x1-0.1,y1-0.1,H+3.6),shade(teal,-0.12)); poly(topQ(x0+0.14,y0+0.14,x1-0.14,y1-0.14,H+3.62),'#E4E0D6');
+  const z=H+3.6;
+  // sign board standing in front of the parapet, rimmed with marquee bulbs, pins and a ball on it
+  const sz0=H-7, sz1=H+9, sy=y1+0.07;
+  box(x0+0.32,y1+0.02,x1-0.32,sy,sz0,sz1,coral); poly(faceY(x0+0.38,x1-0.38,sy+0.004,sz0+2.5,sz1-2.5),shade(coral,0.1));
+  for (let i=0;i<5;i++){ const u=xm-0.72+i*0.36, c=P(u,sy+0.006,(sz0+sz1)/2); if (i!==2){ ell(c[0],c[1]+1,2.3,4.4,'#FFFFFF'); ell(c[0],c[1]-2.6,1.5,1.7,'#FFFFFF'); line([c[0]-1.7,c[1]-0.8],[c[0]+1.7,c[1]-0.8],coral,0.9); } else { disc(c[0],c[1],4.4,'#3D4FB8'); disc(c[0]-1.1,c[1]-1.6,0.85,'#1A2460'); disc(c[0]+1.3,c[1]-1.3,0.85,'#1A2460'); disc(c[0]-1.8,c[1]-2.4,0.9,'rgba(255,255,255,.5)'); } }
+  for (let i=0;i<14;i++){ const u=x0+0.38+(x1-x0-0.76)*i/13, on=reduceMotion||((Math.floor(t*4)+i)%2===0); for (const zz of [sz0+1.2,sz1-1.2]) disc(...P(u,sy+0.008,zz),1.1,on?'#FFF6C8':'#B8473F'); }
+  // giant pin: lathe silhouette, two red neck stripes
+  const pcx=x+1.25, pcy=y+1.05, ph=62, pb=P(pcx,pcy,z);
+  ell(pb[0]+6,pb[1]+2,0.3*SN_K,0.13*SN_K,'rgba(0,0,0,.14)');
+  { const L=[], R=[]; for (let i=0;i<=16;i++){ const s=i/16, r=snPinR(s)*SN_K, p=P(pcx,pcy,z+ph*s); L.push([p[0]-r,p[1]]); R.push([p[0]+r,p[1]]); }
+    ctx.beginPath(); ctx.ellipse(pb[0],pb[1],0.12*SN_K,0.06*SN_K,0,0,Math.PI); for (const p of L) ctx.lineTo(p[0],p[1]); for (let i=R.length-1;i>=0;i--) ctx.lineTo(R[i][0],R[i][1]); ctx.closePath();
+    ctx.fillStyle=snHGrad(pb[0],0.24*SN_K,'#FFFFFF',0.0); ctx.fill(); }
+  for (const [a,b] of [[0.62,0.655],[0.69,0.725]]) snBand(pcx,pcy,snPinR(a),snPinR(b),z+ph*a,z+ph*b,'#E2382F');
+  { const c=P(pcx-0.07,pcy+0.07,z+ph*0.34); ell(c[0],c[1],1.6,7,'rgba(255,255,255,.75)'); }
+  // giant ball beside it
+  const bc=P(x+2.12,y+1.28,z), br=0.3*SN_K;
+  ell(bc[0]+5,bc[1]+1,br*0.9,br*0.36,'rgba(0,0,0,.16)');
+  snBall(bc[0],bc[1]-br*0.92,br,'#3D4FB8');
+  for (const [dx,dy,r] of [[-3,-br*1.15,2.2],[3.2,-br*1.2,2.1],[0,-br*0.82,2.5]]) ell(bc[0]+dx,bc[1]+dy,r,r*0.8,'#1A2460');
+  drawBush(x+0.22,y+2.78,0.65); drawBush(x+2.8,y+2.78,0.65); drawBush(x+2.82,y+0.3,0.55);
+}
 const DRAW = {
   farm: (o,t)=>drawFarm(o,t),
   park: (o,t)=>drawPark(o.x,o.y),
@@ -989,7 +1491,10 @@ const DRAW = {
   streetclock:(o,t)=>drawStreetclock(o.x,o.y,t), tierfountain:(o,t)=>drawTierfountain(o.x,o.y,t), court:(o,t)=>drawCourt(o.x,o.y,t),
   maze:(o,t)=>drawMaze(o.x,o.y,t), lanterns:(o,t)=>drawLanterns(o.x,o.y,t), seesaw:(o,t)=>drawSeesaw(o.x,o.y,t),
   fence:(o,t)=>drawFence(o.x,o.y,t), birdbath:(o,t)=>drawBirdbath(o.x,o.y,t), busstop:(o,t)=>drawBusstop(o.x,o.y,t),
-  sandcastle:(o,t)=>drawSandcastle(o.x,o.y,t), sculpture:(o,t)=>drawSculpture(o.x,o.y,t)
+  sandcastle:(o,t)=>drawSandcastle(o.x,o.y,t), sculpture:(o,t)=>drawSculpture(o.x,o.y,t),
+  lighthouse:(o,t)=>drawLighthouse(o.x,o.y,t), tvtower:(o,t)=>drawTvtower(o.x,o.y,t), pagoda:(o,t)=>drawPagoda(o.x,o.y,t),
+  observatory:(o,t)=>drawObservatory(o.x,o.y,t), aquarium:(o,t)=>drawAquarium(o.x,o.y,t), courtyard:(o,t)=>drawCourtyard(o.x,o.y,t),
+  gasstation:(o,t)=>drawGasstation(o.x,o.y,t), bowling:(o,t)=>drawBowling(o.x,o.y,t)
 };
 function drawObj(o, t){
   const T=TYPES[o.t];
