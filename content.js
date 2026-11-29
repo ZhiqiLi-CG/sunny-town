@@ -9,7 +9,7 @@ const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'�
 
 // 所有建筑和地物。普通建筑写 art（外观参数）就能画出来；特殊造型写 draw: '名字'，并在 index.html 的 DRAW 表里登记画法。
 const TYPES = {
-  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:44,fx:[25,18],need:{lv:6,coins:3000},xp:60},
+  station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:72,fx:[25,18],need:{lv:6,coins:3000},xp:60},
   harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[42,25],need:{lv:8,coins:6000},xp:80},
   oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[46,39],need:{lv:15,coins:20000},xp:150},
   bridge:{name:'跨江大桥',cat:'fixed',w:3,h:1,draw:'bridge',hz:22,fx:[0,0],need:{lv:12,coins:30000},xp:200},
@@ -129,6 +129,12 @@ const TYPES = {
   tierfountain:{name:'三层喷泉',cat:'decor',w:2,h:2,cost:1800,lv:8,bonus:6,xp:15,draw:'tierfountain',hz:70},
   carousel:{name:'旋转木马',cat:'decor',w:2,h:2,cost:2800,lv:9,bonus:7,xp:20,draw:'carousel',hz:82},
   maze:{name:'树篱迷宫',cat:'decor',w:3,h:3,cost:4000,lv:11,bonus:8,xp:30,draw:'maze',hz:14},
+  // 稀有建筑：买不到，只能集齐一套收藏兑换（见下面的 COLLECTIONS）
+  mill:{name:'风车磨坊',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'mill',hz:118},
+  candyhouse:{name:'糖果屋',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'candyhouse',hz:76},
+  treehouse:{name:'树屋',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'treehouse',hz:135},
+  mermaid:{name:'人鱼喷泉',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'mermaid',hz:95},
+  castle:{name:'童话城堡',cat:'decor',rare:true,w:3,h:3,bonus:14,xp:0,draw:'castle',hz:146},
 };
 const CROPS = {
   lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
@@ -183,6 +189,8 @@ const QUESTS = [
   {t:'城市地标', d:'建一座钟楼，全镇收入 +5%。', g:1, p:g=>g.countBuilt(T=>T.cat==='landmark'), r:{coins:8000,xp:300}},
   {t:'海景生活', d:'建一座海景公寓。', g:1, p:g=>g.S.stats.built.seaview||0, r:{coins:10000,xp:400}},
   {t:'欢乐小镇', d:'建一座摩天轮。', g:1, p:g=>g.S.stats.built.ferris||0, r:{coins:20000,xp:500}},
+  {t:'金字招牌', d:'同一家商店累计卖完 8 次，它就会升到 2 星：挂上彩灯，收入 +15%。', g:1, p:g=>g.S.stats.star2||0, r:{coins:800,xp:60}},
+  {t:'收藏家', d:'做事时会捡到收藏品。点底部「收藏」看看，集齐任意一套就能兑换一座稀有建筑。', g:1, p:g=>g.S.stats.col||0, r:{coins:1500,xp:80,energy:10}},
 ];
 
 // 玩法指南（右下角「玩法」按钮）。每页一组要点；{coin} {goods} {bolt} 会换成游戏里的金币、货物、体力图标。
@@ -200,6 +208,7 @@ const GUIDE = [
     '<b>低层还是高楼</b>：木板屋、小洋楼、别墅这些「低层」住宅房租高，周围的装饰对它们加倍有效（最多 +100%），盖在离海或江 3 格内还有水景 +30%。公寓、高层住宅人口多，适合冲星级和扩地。把别墅放在海边江边、高楼放在镇中心，赚钱最多，也最好看。',
     '<b>农田</b>：点空农田选种子，成熟后收获得到货物 {goods}。短作物适合一直在线时种，长作物适合睡前或出门前种。熟了以后至少能放 2 小时，放太久会枯萎。',
     '<b>商店</b>：用货物 {goods} 进货，卖完收钱 {coin}。小镇人口越多，卖得越快。商店也要挨着马路。',
+    '<b>商店升星</b>：同一家店累计卖完 8 次升 2 星（收入 +15%，挂上彩灯和金边招牌），24 次升 3 星（收入 +30%，再挂彩旗、铺红毯）。所以老店别轻易拆。',
     '<b>装饰</b>：小树、花坛、喷泉等能让周围 2 格内的住宅和商店多赚钱，最多 +60%。钟楼、摩天轮这样的地标能让全镇都多赚钱。',
     '<b>体力</b> {bolt}：每分钟恢复 1 点，升级时回满；体力满了不会再涨，记得常用掉。去好友家帮忙也能拿到体力。',
     '<b>升级</b>：收钱、收菜、施工都会加经验，升级会解锁新的建筑和作物，最高 30 级。',
@@ -216,6 +225,12 @@ const GUIDE = [
     '<b>去帮忙</b>：在「好友」里点「拜访」，点对方小镇里冒爱心的地方帮忙，每人每天 5 次，能拿到金币、经验和体力。',
     '<b>礼物</b>：在「礼物」里收下礼物，7 天内不收会过期。',
     '<b>真实朋友</b>（开启联机时）：在「好友」里把好友码发给朋友，对方输入后就是好友了，可以互相拜访、帮忙、每天送一份礼物。到「设置」里绑定邮箱，换手机也能找回小镇。',
+  ]},
+  {k:'collect', name:'收藏', items:[
+    '<b>捡收藏品</b>：收房租、商店收钱、收获作物、火车和货船运货回来、去好友家帮忙时，有机会捡到收藏品，头上会飘出它的样子。',
+    '<b>五套收藏</b>：田园、美食、家居、海洋、星空，每套 5 件。缺的那几件更容易捡到。点底部「收藏」能看到收集进度。',
+    '<b>兑换稀有建筑</b>：集齐一套就能兑换一座稀有建筑：风车磨坊、糖果屋、树屋、人鱼喷泉、童话城堡。它们买不到，只能这样换；装饰加成比普通装饰高很多。',
+    '<b>重复的收藏品</b>：多出来的会留着，下次集齐还能再换一座。',
   ]},
   {k:'facility', name:'设施与事件', items:[
     '<b>修复设施</b>：地图上有几处旧设施。买下它所在的那块地、等级够了，它头上会冒出绿色「+」，点它花钱修复。',
@@ -243,5 +258,23 @@ const TRADES = {s1:{sell:100,coins:220,t:900}, s2:{sell:400,coins:950,t:1800}, b
 const OIL_JOBS = {j4:{t:14400,goods:500}, j8:{t:28800,goods:900}, j16:{t:57600,goods:1600}};
 const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coins:80000}];   // cost to reach level 2..4
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP};
+// 商店升星：同一家店累计卖完 sales 次升一星，收入多 bonus%。升星后门面会换：2 星挂彩灯、金边招牌，3 星再挂彩旗、铺红毯。
+const SHOP_STARS = [{sales:0,bonus:0}, {sales:8,bonus:15}, {sales:24,bonus:30}];
+
+// 收藏：做 from 这件事时有 p 的机会捡到一件收藏品（缺的那几件更容易出），集齐 5 件可以兑换一座稀有建筑 reward。
+// 每套每天最多掉 daily 件（默认 2），所以集齐一套大约要四五天。稀有建筑买不到，只能这样换；可以重复兑换。from：rent 收租、shop 商店收钱、harvest 收获、trade 火车/货船运货回来、help 帮好友。
+const COLLECTIONS = {
+  farm:{name:'田园收藏', hint:'收获作物时', from:'harvest', p:0.08, reward:'mill', coins:1000,
+    items:{strawhat:'草帽', wateringcan:'洒水壶', seedbag:'种子袋', trowel:'小铲子', scarecrow:'稻草人'}},
+  food:{name:'美食收藏', hint:'商店收钱时', from:'shop', p:0.07, reward:'candyhouse', coins:1500,
+    items:{chefhat:'厨师帽', whisk:'打蛋器', rollingpin:'擀面杖', recipe:'菜谱', goldspoon:'金汤勺'}},
+  home:{name:'家居收藏', hint:'收房租时', from:'rent', p:0.04, reward:'treehouse', coins:1500,
+    items:{key:'钥匙', doorbell:'门铃', desklamp:'台灯', frame:'相框', vase:'花瓶'}},
+  sea:{name:'海洋收藏', hint:'火车、货船运货回来时', from:'trade', p:0.35, reward:'mermaid', coins:3000,
+    items:{starfish:'海星', shell:'贝壳', conch:'海螺', pearl:'珍珠', anchor:'船锚'}},
+  star:{name:'星空收藏', hint:'去好友家帮忙时', from:'help', p:0.12, reward:'castle', coins:5000,
+    items:{telescope:'望远镜', starmap:'星图', meteor:'流星', moonlamp:'月亮灯', rocket:'小火箭'}},
+};
+
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS};
 })();

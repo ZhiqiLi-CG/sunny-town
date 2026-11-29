@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -162,12 +162,53 @@ await pg.screenshot({ path: `${OUT}/f12_house_card.png` });
 await ev(() => document.querySelector('#card [data-act=closeCard]')?.click()); await pg.click('[data-dock=build]'); await pg.click('[data-tab=decor]'); await pg.waitForTimeout(300);
 ok((await pg.textContent('#sheetBody')).includes('已建'), 'unique landmark shows 已建');
 await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
+// ---- shop stars: sales lift a shop to 2 and 3 stars (more income, a fancier front)
+{
+  const r = await ev(() => { const g = __g, S = g.S; let spot = null;
+    for (let x = 38; x < 58 && spot == null; x++) if (g.canPlace(g.HW, 'bakery', x, 45)) spot = x;
+    const o = g.addObj('bakery', spot, 45, { b: 99 }); o.b = g.TYPES.bakery.steps; o.s = 1; o.e = Date.now() - 1000; o.n = 7;
+    const b1 = g.incomeBonus(o); g.collectShop(o); const k2 = g.shopStars(o), b2 = g.incomeBonus(o);
+    o.s = 1; o.e = Date.now() - 1000; o.n = 23; g.collectShop(o); const k3 = g.shopStars(o);
+    g.centerOn(o.x + 1, o.y + 1); g.cam.z = 2;
+    return { id: o.id, spot, k2, k3, b1, b2, s2: S.stats.star2, s3: S.stats.star3, n: o.n }; });
+  ok(r.k2 === 2 && r.k3 === 3 && r.s2 >= 1 && r.s3 >= 1, 'shop reaches 2 then 3 stars: ' + JSON.stringify(r));
+  ok(r.b2 - r.b1 === 15, 'a 2-star shop earns +15%: ' + (r.b2 - r.b1));
+  await pg.waitForTimeout(400);
+  ok(await ev(() => [...__g.SPRITES.keys()].some(k => k.startsWith('bakery|') && k.split('|')[2] === '3')), 'a 3-star shop has its own sprite');
+  await ev(id => __g.openCard(__g.HW.byId.get(id)), r.id); await pg.waitForTimeout(200);
+  ok(/3 星店/.test(await pg.textContent('#card')), 'card shows the stars');
+  await pg.screenshot({ path: `${OUT}/s1_shop_3stars.png` });
+}
+// ---- collections: items drop, a full set is exchanged for a rare building
+{
+  const r = await ev(() => { const g = __g, S = g.S, keep = Math.random; Math.random = () => 0.001;
+    const h = S.objs.find(o => g.TYPES[o.t].cat === 'house') || S.objs[0];
+    g.maybeDrop('harvest', h); Math.random = keep;
+    const got = Object.keys(S.col).filter(k => g.COLLECTIONS.farm.items[k]);
+    return { got, float: g.floats.some(f => f.icon) }; });
+  ok(r.got.length === 1 && r.float, 'harvest can drop a farm item with an icon float: ' + JSON.stringify(r));
+  await ev(() => { const S = __g.S; for (const k in __g.COLLECTIONS.farm.items) S.col[k] = (S.col[k] || 0) + 1; });
+  ok(await ev(() => __g.colReady('farm')), 'a full set is ready');
+  await ev(() => { __g.closeSheet(); __g.closeModal(); });
+  await pg.click('[data-dock=collect]'); await pg.waitForTimeout(300);
+  ok((await pg.textContent('#sheetTitle')) === '收藏' && (await pg.$$('.cset')).length === 5, 'collection sheet lists 5 sets');
+  await pg.screenshot({ path: `${OUT}/c1_collections.png` });
+  const inv0 = await ev(() => __g.S.inv[__g.COLLECTIONS.farm.reward] || 0);
+  await pg.click('[data-act=redeem][data-v=farm]'); await pg.waitForTimeout(300);
+  const inv1 = await ev(() => __g.S.inv[__g.COLLECTIONS.farm.reward] || 0);
+  ok(inv1 === inv0 + 1 && await pg.isVisible('#modal [data-act=placeRare]'), 'redeeming puts the rare building in the store');
+  await pg.screenshot({ path: `${OUT}/c2_redeem.png` });
+  await pg.click('#modal [data-act=placeRare]'); await pg.waitForTimeout(200);
+  ok(await pg.isVisible('#modebar'), 'place mode for the rare building');
+  ok(await ev(() => !__g.colReady('farm') && __g.S.stats.col >= 1), 'the set was used up and counted');
+  await ev(() => __g.setMode('select'));
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);
 ok((await pg.textContent('#sheetTitle')) === '玩法指南', 'guide button opens the guide');
 const gtabs = await pg.$$eval('#sheetTabs [data-gtab]', b => b.map(x => x.dataset.gtab));
-ok(gtabs.length === 6, 'guide has 6 tabs: ' + gtabs.join(','));
+ok(gtabs.length === 7, 'guide has 7 tabs: ' + gtabs.join(','));
 const seen = new Set();
 for (const k of gtabs) { await pg.click(`[data-gtab=${k}]`); const t = await pg.textContent('#sheetBody'); ok(t.length > 80 && !seen.has(t) && !/\{(coin|goods|bolt)\}/.test(t), 'guide tab has its own text: ' + k); seen.add(t); }
 await pg.click('[data-gtab=start]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/g1_guide.png` });
