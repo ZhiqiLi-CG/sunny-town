@@ -3,6 +3,8 @@ import http from 'http'; import fs from 'fs'; import path from 'path'; import os
 import { chromium } from 'playwright-core';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT = path.join(ROOT, 'tests', 'out');
+// PORT_OFFSET=n shifts every test port (several checkouts can run tests side by side)
+export const PO = +(process.env.PORT_OFFSET || 0);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.sql': 'text/plain' };
 export const contentType = f => TYPES[path.extname(f)] || 'application/octet-stream';
 // Serve the game. hook: JS inserted just before start() (exposes internals to the test); config: replaces config.js;

@@ -2,8 +2,8 @@
 // cloud save; then the shipped build with no config: offline play, service worker, installability.
 // End-to-end: two players through the real UI against the fake Supabase; then PWA/offline and no-config checks.
 import fs from 'fs'; import path from 'path';
-import { launch, OUT as OUTROOT } from './lib.mjs';
-const PORT = 8791, base = `http://localhost:${PORT}`;
+import { launch, OUT as OUTROOT, PO } from './lib.mjs';
+const PORT = 8791 + PO, base = `http://localhost:${PORT}`;
 await import('./fake-supabase.mjs');
 const browser = await launch();
 const SHOT = path.join(OUTROOT, 'online'); fs.mkdirSync(SHOT, { recursive: true });

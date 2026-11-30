@@ -1,14 +1,14 @@
 // Gallery: every building and decoration laid out in rows, screenshotted close up (for checking the art).
 // usage: node gallery.mjs   → tests/out/gallery/*.png
 import fs from 'fs'; import path from 'path';
-import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
+import { serveGame, launch, OUT as OUTROOT, PO } from './lib.mjs';
 const OUT = path.join(OUTROOT, 'gallery'); fs.mkdirSync(OUT, { recursive: true });
 const HOOK = "window.__g={get S(){return S}, get HW(){return HW}, TYPES, addObj, bootWorld, centerOn, cam, closeModal, buildable};";
-await serveGame(8860, { hook: HOOK });
+await serveGame(8860 + PO, { hook: HOOK });
 const browser = await launch();
 const pg = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage();
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:8860/'); await pg.waitForFunction(() => window.__g && __g.S);
+await pg.goto(`http://localhost:${8860 + PO}/`); await pg.waitForFunction(() => window.__g && __g.S);
 const groups = await pg.evaluate(() => {
   __g.closeModal(); const S = __g.S, T = __g.TYPES;
   S.owned = S.owned.map(() => true); S.level = 30;

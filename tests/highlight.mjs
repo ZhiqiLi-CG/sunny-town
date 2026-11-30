@@ -2,14 +2,14 @@
 // visible taps, captured frame by frame on a virtual clock so the video is smooth however slow the machine is.
 // usage: node highlight.mjs   → tests/out/highlight/highlight.mp4 (needs ffmpeg with libx264)
 import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
-import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
+import { serveGame, launch, OUT as OUTROOT, PO } from './lib.mjs';
 const OUT = path.join(OUTROOT, 'highlight'), FR = path.join(OUT, 'frames');
 fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR, { recursive: true });
 const FPS = 30, DT = 1000 / FPS, VW_ = 1280, VH_ = 720, DSF = 1.5;
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, pedXY, spawnThief, spawnPatient, tapCase, svcLevel, buildable, hasView, hash2, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, visit, centerOn, cam, confetti, bootWorld, save, inMap, setMode, setGhost, confirmPlace, unlockFixed, startTrade, sendShip, buyShip, startOil, fixedTap, renderQuest, objTop, topZ, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y, RAIL_X, RAIL_Y0, MOVE_MS, P, clouds, TERR, riverX, floats, puffs,
   maybeDrop, shopStars, buyDock, luckyDraw, openLucky, openWheel, spinWheel, LUCKY, setQuestMin(v){ questMin=v; hudCache.quest=null; renderQuest(); },
   t2s(x,y,z){ const p=P(x,y,z||0); return {x:(p[0]-cam.x)*cam.z+W/2, y:(p[1]-cam.y)*cam.z+H/2}; }};`;
-await serveGame(8880, { hook: HOOK });
+await serveGame(8880 + PO, { hook: HOOK });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: VW_, height: VH_ }, deviceScaleFactor: DSF });
 const day0 = new Date(2026, 11, 1).getTime();
@@ -25,7 +25,7 @@ await ctx.addInitScript(`(()=>{ let vt=${day0 + 8 * 3600000 - 60000}, pt=0, manu
     const c=cbs; cbs=[]; for (const f of c) f(pt); };
 })();`);
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:8880/'); await pg.waitForFunction(() => window.__g && __g.S);
+await pg.goto(`http://localhost:${8880 + PO}/`); await pg.waitForFunction(() => window.__g && __g.S);
 await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
 const ev = (f, a) => pg.evaluate(f, a);
 

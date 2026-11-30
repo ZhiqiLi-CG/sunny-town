@@ -2,7 +2,7 @@
 // usage: node playtest/playtest.mjs <hard|active|casual> <days>   → tests/out/playtest/<profile>.json + frames
 // Accelerated play-test: virtual clock + bot, one profile per run. Usage: node playtest.mjs <profile> <days> <outdir>
 import fs from 'fs'; import path from 'path';
-import { serveGame, launch, OUT as OUTROOT } from '../lib.mjs';
+import { serveGame, launch, OUT as OUTROOT, PO } from '../lib.mjs';
 const [profile = 'active', DAYS = '30'] = process.argv.slice(2), OUT = path.join(OUTROOT, 'playtest');
 const days = +DAYS; fs.mkdirSync(`${OUT}/frames_${profile}`, { recursive: true });
 const PROFILES = {   // sessions: [start minute of day, length in minutes]; the bot acts once per minute inside a session
@@ -11,7 +11,7 @@ const PROFILES = {   // sessions: [start minute of day, length in minutes]; the 
   casual: [[8 * 60, 10], [12 * 60 + 30, 10], [21 * 60, 10]],
 };
 const sessions = PROFILES[profile];
-const PORT = 8800 + Object.keys(PROFILES).indexOf(profile);
+const PORT = 8800 + PO + Object.keys(PROFILES).indexOf(profile);
 const HOOK = `window.__g={get S(){return S}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, ...(typeof witherAfter==='function'?{witherAfter}:{}), ...(typeof EV!=='undefined'?{EV}:{}), ...(typeof buildable==='function'?{buildable}:{}), ...(typeof tapCase==='function'?{tapCase, tickEvents, startUpgrade, upgradeStep}:{}), starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, ...(typeof hasView==='function'?{hasView}:{}), hash2, centerOn, cam, confetti, bootWorld, save, inMap, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, ...(typeof HOME_X!=='undefined'?{HOME_X,HOME_Y}:{})};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 
