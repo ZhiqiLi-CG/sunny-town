@@ -211,6 +211,11 @@ const TYPES = {
   castle:{name:'童话城堡',cat:'decor',rare:true,w:3,h:3,bonus:14,xp:0,draw:'castle',hz:146},
   blossomarch:{name:'花影秋千',cat:'decor',rare:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'blossomarch',hz:80},
   wishwell:{name:'许愿井',cat:'decor',rare:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'wishwell',hz:70},
+  // 徽章册限定装饰：买不到，只能在徽章册的「兑换」里用徽章点换（价格见下面的 BADGE_SHOP）；badge:true 让它们不算进「稀世珍藏」徽章
+  sunbuddy:{name:'小晴雕像',cat:'decor',rare:true,badge:true,w:1,h:1,bonus:5,lv:1,xp:0,draw:'sunbuddy',hz:60},
+  medalclock:{name:'金徽花钟',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'medalclock',hz:40},
+  podium:{name:'领奖台',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'podium',hz:70},
+  trophyfount:{name:'奖杯喷泉',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:12,lv:1,xp:0,draw:'trophyfount',hz:92},
   // 节日装饰：fest 是所属的套装（见下面的 FESTIVALS）。全年都能买，在建造面板的「节日」页；节日前后当季时打折
   springgate:{name:'新春牌楼',cat:'decor',fest:'spring',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'springgate',hz:96},
   dragonlantern:{name:'龙灯',cat:'decor',fest:'spring',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'dragonlantern',hz:64},
@@ -361,6 +366,8 @@ const GUIDE = [
     '<b>五套收藏</b>：田园、美食、家居、海洋、星空，每套 5 件。缺的那几件更容易捡到。点底部「收藏」能看到收集进度。',
     '<b>兑换稀有建筑</b>：集齐一套就能兑换一座稀有建筑：风车磨坊、糖果屋、树屋、人鱼喷泉、童话城堡。它们买不到，只能这样换；装饰加成比普通装饰高很多。',
     '<b>重复的收藏品</b>：多出来的会留着，下次集齐还能再换一座。',
+    '<b>徽章册</b>：「收藏」的第二页是徽章册，按建设、经营、农场、交通运输、治安医疗、好友、收藏抽奖、小镇荣誉分组，三十多枚徽章。铺路、收租、抓小偷、帮好友……做到了就自动点亮，很多徽章还分铜、银、金三档。',
+    '<b>徽章点</b>：点亮的徽章点「领取」就能拿到徽章点，底部「收藏」按钮上的数字就是还没领的徽章。徽章点只能在徽章册的「兑换」里花：小晴雕像、花钟、领奖台、奖杯喷泉这几件限定装饰，还有挂在镇长名片上的称号。',
   ]},
   {k:'facility', name:'设施与事件', items:[
     '<b>修复设施</b>：地图上有几处旧设施。买下它所在的那块地、等级够了，它头上会冒出绿色「+」，点它花钱修复。',
@@ -445,6 +452,60 @@ const COLLECTIONS = {
     items:{telescope:'望远镜', starmap:'星图', meteor:'流星', moonlamp:'月亮灯', rocket:'小火箭'}},
 };
 
+// 徽章册（「收藏」的第二页）。每枚徽章：k 键（也是 index.html 里 BADGE_ICONS 的图标名），g 分组（BADGE_GROUPS），name 名字，
+// d 说明（{n} 换成下一档的目标），at 各档的目标（写 3 个就是铜、银、金三档，写 1 个就是一枚），pts 各档给的徽章点，
+// v(g) 返回现在的进度（只增不减的累计数，或者「同时有多少」这样的当前数；一档达到了就一直算数）。
+// g 能看的东西：g.S 存档；g.built(T=>...) 累计建成过几座（按 S.stats.built）；g.count(T=>...) 现在镇上建好的有几座；
+// g.pop() 人口；g.stars() 星级；g.kinds() 盖过几种不同的建筑；g.open() 修好了几座固定设施；g.helpsToday() 今天帮了好友几次；
+// g.recent(时间戳列表, 毫秒) 其中最近这段时间里的有几个；g.rares() 拥有几种稀有建筑（镇上加仓库，不算徽章册兑换的）。
+// 只往后加或改数值；改了 k 老存档里这枚徽章的进度会丢。徽章点领了就是玩家的，以后改 pts 不会追回。
+const BADGE_GROUPS = {
+  build:{name:'建设', col:'#E8733A'}, biz:{name:'经营', col:'#E0A21F'}, farm:{name:'农场', col:'#4C9E44'}, trans:{name:'交通运输', col:'#3F7FA8'},
+  safe:{name:'治安医疗', col:'#C9473A'}, friend:{name:'好友', col:'#E8679B'}, luck:{name:'收藏抽奖', col:'#7A4FC2'}, honor:{name:'小镇荣誉', col:'#1F8A84'},
+};
+const BADGES = [
+  {k:'road', g:'build', name:'筑路工', d:'累计铺 {n} 格道路', at:[30,150,400], pts:[5,10,20], v:g=>g.S.stats.roads},
+  {k:'house', g:'build', name:'安居乐业', d:'盖好 {n} 座住宅', at:[5,20,50], pts:[5,10,20], v:g=>g.built(T=>T.cat==='house')},
+  {k:'tall', g:'build', name:'大宅高楼', d:'盖好 {n} 座 3×3 的住宅', at:[1,4,10], pts:[5,10,20], v:g=>g.built(T=>T.cat==='house'&&T.w===3)},
+  {k:'green', g:'build', name:'绿意小镇', d:'镇上同时摆着 {n} 件装饰', at:[10,40,100], pts:[5,10,20], v:g=>g.count(T=>T.cat==='decor')},
+  {k:'landmark', g:'build', name:'城市名片', d:'建成 {n} 座地标', at:[1,4,8], pts:[10,20,30], v:g=>g.count(T=>T.cat==='landmark')},
+  {k:'expand', g:'build', name:'开疆拓土', d:'扩地 {n} 次', at:[1,5,12], pts:[5,10,20], v:g=>g.S.stats.expand},
+  {k:'rent', g:'biz', name:'包租公', d:'收房租 {n} 次', at:[50,500,3000], pts:[5,10,20], v:g=>g.S.stats.rent},
+  {k:'sales', g:'biz', name:'生意兴隆', d:'商店收钱 {n} 次', at:[30,300,2000], pts:[5,10,20], v:g=>g.S.stats.shop},
+  {k:'shops', g:'biz', name:'商业街', d:'盖好 {n} 家商店', at:[3,12,30], pts:[5,10,20], v:g=>g.built(T=>T.cat==='shop')},
+  {k:'star2', g:'biz', name:'金字招牌', d:'{n} 家商店升到 2 星', at:[1,5,15], pts:[5,10,20], v:g=>g.S.stats.star2},
+  {k:'star3', g:'biz', name:'百年老店', d:'{n} 家商店升到 3 星', at:[1,4,10], pts:[10,15,25], v:g=>g.S.stats.star3},
+  {k:'rich', g:'biz', name:'小富翁', d:'手上同时有 {n} 金币', at:[10000,100000,1000000], pts:[5,10,20], v:g=>g.S.coins},
+  {k:'harvest', g:'farm', name:'大丰收', d:'收获 {n} 次作物', at:[20,300,2000], pts:[5,10,20], v:g=>g.S.stats.harvest},
+  {k:'fields', g:'farm', name:'良田万顷', d:'开垦 {n} 块农田', at:[4,12,30], pts:[5,10,20], v:g=>g.built(T=>T.cat==='farm')},
+  {k:'clear', g:'farm', name:'开荒能手', d:'清理 {n} 处野树和石头', at:[10,50,120], pts:[5,10,15], v:g=>g.S.stats.clear},
+  {k:'barn', g:'farm', name:'满仓', d:'仓里同时有 {n} 货物', at:[300,2000,8000], pts:[5,10,20], v:g=>g.S.goods},
+  {k:'train', g:'trans', name:'汽笛声声', d:'火车跑完 {n} 趟买卖', at:[1,30,150], pts:[5,10,20], v:g=>g.S.stats.train},
+  {k:'ship', g:'trans', name:'扬帆起航', d:'派货船出海 {n} 次', at:[1,30,150], pts:[5,10,20], v:g=>g.S.stats.ship},
+  {k:'voyage', g:'trans', name:'远洋船长', d:'货船累计航行 {n} 小时', at:[10,100,500], pts:[5,10,20], v:g=>Math.floor((g.S.stats.shipMin||0)/60)},
+  {k:'oil', g:'trans', name:'石油大亨', d:'完成 {n} 张采油订单', at:[1,10,50], pts:[10,15,25], v:g=>g.S.stats.oil},
+  {k:'allfix', g:'trans', name:'四通八达', d:'修好火车站、码头、海上油井和跨江大桥', at:[4], pts:[30], v:g=>g.open()},
+  {k:'thief', g:'safe', name:'神探', d:'抓住 {n} 个小偷', at:[5,30,120], pts:[5,10,20], v:g=>g.S.stats.thief},
+  {k:'blitz', g:'safe', name:'雷霆行动', d:'5 天之内抓住 {n} 个小偷', at:[25], pts:[30], v:g=>g.recent(g.S.stats.thiefT, 5*86400000)},
+  {k:'bigcatch', g:'safe', name:'擒贼擒王', d:'抓住 {n} 级的小偷（1 扒手 · 2 窃贼 · 3 大盗）', at:[1,2,3], pts:[5,10,20], v:g=>g.S.stats.thiefMax},
+  {k:'heal', g:'safe', name:'白衣天使', d:'救治 {n} 位病人', at:[5,30,120], pts:[5,10,20], v:g=>g.S.stats.heal},
+  {k:'cure', g:'safe', name:'妙手回春', d:'治好 {n} 级的病人（1 感冒 · 2 发烧 · 3 骨折）', at:[1,2,3], pts:[5,10,20], v:g=>g.S.stats.healMax},
+  {k:'upgrade', g:'safe', name:'升级改造', d:'升级 {n} 次派出所、诊所或医院', at:[1,4,8], pts:[5,10,20], v:g=>g.S.stats.facUp},
+  {k:'help', g:'friend', name:'热心肠', d:'去好友家帮忙 {n} 次', at:[10,150,800], pts:[5,10,20], v:g=>g.S.stats.help},
+  {k:'gift', g:'friend', name:'礼尚往来', d:'收下 {n} 份礼物', at:[10,100,400], pts:[5,10,20], v:g=>g.S.stats.gift},
+  {k:'busy', g:'friend', name:'好帮手', d:'一天之内帮好友 {n} 次', at:[10,20,30], pts:[5,10,20], v:g=>g.helpsToday()},
+  {k:'col', g:'luck', name:'收藏家', d:'集齐并兑换 {n} 套收藏', at:[1,5,15], pts:[10,15,25], v:g=>g.S.stats.col},
+  {k:'lucky', g:'luck', name:'好运连连', d:'在幸运花树抽奖 {n} 次', at:[5,50,200], pts:[5,10,20], v:g=>g.S.stats.lucky},
+  {k:'wheel', g:'luck', name:'天天转', d:'转每日转盘 {n} 次', at:[7,30,100], pts:[5,10,20], v:g=>g.S.stats.wheel},
+  {k:'rare', g:'luck', name:'稀世珍藏', d:'拥有 {n} 种稀有建筑', at:[1,3,7], pts:[10,15,25], v:g=>g.rares()},
+  {k:'level', g:'honor', name:'步步高升', d:'升到 {n} 级', at:[10,20,30], pts:[10,20,30], v:g=>g.S.level},
+  {k:'stars', g:'honor', name:'星级小镇', d:'小镇达到 {n} 星', at:[3,4,5], pts:[10,15,25], v:g=>g.stars()},
+  {k:'variety', g:'honor', name:'建筑百科', d:'盖过 {n} 种不同的建筑', at:[20,50,100], pts:[5,10,20], v:g=>g.kinds()},
+];
+// 徽章点兑换：限定装饰（k 是 TYPES 里 badge:true 的装饰，p 是价格，可以重复换）和镇长称号（换一次一直有，戴在徽章册的镇长名片上）
+const BADGE_SHOP = [{k:'sunbuddy', p:60}, {k:'medalclock', p:120}, {k:'podium', p:180}, {k:'trophyfount', p:260}];
+const BADGE_TITLES = {warm:{name:'热心镇长', p:30}, star:{name:'明星镇长', p:100}, legend:{name:'传奇镇长', p:300}};
+
 // 抽奖奖品。k：coins 金币、energy 体力、goods 货物、xp 经验、ticket 抽奖券、col 一件收藏品（缺的更容易出）、
 // decor 一件装饰（放进仓库）、rare 一座稀有建筑（放进仓库，从 it 里挑）。n 可以是数字，也可以是按等级算的函数；w 是权重。
 // 幸运花树：每天免费抽 free 次，之后每次花 1 张抽奖券或 coins(等级) 金币。连续 pity 次没出稀有建筑，下一次必出。
@@ -476,5 +537,5 @@ const WHEEL = {
   streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES};
 })();
