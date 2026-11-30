@@ -5,7 +5,8 @@ import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet};\nstart();\n`;
-await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
+const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
+await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -252,6 +253,58 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   const w2 = await ev(() => { const S = __g.S; __g.closeModal(); const y = new Date(Date.now() - 86400000); S.wheel.d = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); S.wheel.s = 6; const t0 = S.tickets; __g.spinWheel(); return { s: S.wheel.s, bonus: S.tickets - t0 }; });
   ok(w2.s === 7 && w2.bonus >= 3, 'day 7 of the streak adds 3 tickets: ' + JSON.stringify(w2));
   await ev(() => __g.closeModal());
+}
+// ---- festival decor: lunar dates, seasons, the in-season discount, the 节日 tab and neighbours' seasonal gifts
+{
+  await ev(() => { __g.closeSheet(); __g.closeModal(); __g.setMode('select'); });
+  const r0 = await ev(() => { const d = (s, y) => { const v = __f.feDay(s, y); return v && `${v.getMonth() + 1}-${v.getDate()}`; };
+    const at = (y, m, dd) => new Date(y, m - 1, dd, 12).getTime(), on = (k, y, m, dd) => __f.feSeason(k, at(y, m, dd)).on;
+    return { ny: d('L:01-01', 2026), dw: d('L:05-05', 2026), qx: d('L:07-07', 2026), ma: d('L:08-15', 2026), ma27: d('L:08-15', 2027),
+      xmasNow: __f.feSeason('xmas', at(2026, 12, 3)), xmasIn: on('xmas', 2026, 12, 20), newYearEve: on('xmas', 2027, 1, 1), jan2: on('xmas', 2027, 1, 2),
+      spring: [on('spring', 2026, 2, 9), on('spring', 2026, 2, 10), on('spring', 2026, 3, 4), on('spring', 2026, 3, 5)],
+      love: [on('love', 2026, 2, 14), on('love', 2026, 8, 19), on('love', 2026, 5, 1)], mid: on('midautumn', 2026, 9, 25),
+      sets: Object.keys(__f.FESTIVALS).length, items: Object.keys(__g.TYPES).filter(k => __g.TYPES[k].fest).length,
+      bad: Object.keys(__g.TYPES).filter(k => { const T = __g.TYPES[k]; return T.fest && (!__f.FESTIVALS[T.fest] || T.cat !== 'decor' || !T.cost || !T.bonus || !__f.DRAW[T.draw]); }) }; });
+  ok(r0.ny === '2-17' && r0.dw === '6-19' && r0.qx === '8-19' && r0.ma === '9-25' && r0.ma27 === '9-15', 'lunar festival days: ' + JSON.stringify(r0));
+  ok(!r0.xmasNow.on && new Date(r0.xmasNow.from).getDate() === 11 && r0.xmasIn && r0.newYearEve && !r0.jan2, 'christmas season 12-11 … 1-1: ' + JSON.stringify(r0.xmasNow));
+  ok(r0.spring.join() === 'false,true,true,false' && r0.love.join() === 'true,true,false' && r0.mid, 'spring, love (two dates) and mid-autumn seasons: ' + JSON.stringify([r0.spring, r0.love]));
+  ok(r0.sets === 6 && r0.items >= 24 && !r0.bad.length, 'six sets, every piece buyable decor with a painter: ' + JSON.stringify(r0));
+  // out of season: full price and still for sale; in season (move the clock to 20 Dec): 8 折 through the real buy flow
+  const off = await ev(() => ({ p: __f.priceOf('snowman'), c: __g.TYPES.snowman.cost, dot: false }));
+  ok(off.p === off.c, 'out of season a piece costs its full price: ' + JSON.stringify(off));
+  const back = await ev(() => { const to = new Date(2026, 11, 20, 12).getTime(), d = to - Date.now(); window.__adv(d); return d; });
+  const r1 = await ev(() => { const g = __g, S = g.S; S.coins = 100000; S.level = 20; let spot = null;
+    for (let y = 46; y < 60 && !spot; y++) for (let x = 38; x < 60 && !spot; x++) if (g.canPlace(g.HW, 'xmastree', x, y) && g.canPlace(g.HW, 'snowman', x + 3, y)) spot = [x, y];
+    const c0 = S.coins; g.setMode('place', { t: 'snowman' }); g.setGhost({ x: spot[0] + 3, y: spot[1] }); g.confirmPlace(); g.setMode('select');
+    const paid = c0 - S.coins, sm = S.objs[S.objs.length - 1];
+    const tree = g.addObj('xmastree', spot[0], spot[1]); g.centerOn(spot[0] + 2, spot[1] + 1.5); g.cam.z = 1.4;
+    return { paid, price: __f.priceOf('snowman'), full: g.TYPES.snowman.cost, placed: sm.t, spot, tree: tree.id }; });
+  ok(r1.placed === 'snowman' && r1.paid === r1.price && r1.price === Math.round(r1.full * 0.8 / 10) * 10, 'in season the snowman is 8 折 through the real buy flow: ' + JSON.stringify(r1));
+  await pg.waitForTimeout(500);
+  ok(await ev(() => [...__g.SPRITES.keys()].some(k => k.startsWith('fe|xmastree|')) && [...__g.SPRITES.keys()].some(k => k.startsWith('fe|snowman|'))), 'festival pieces are drawn from cached sprites');
+  await pg.screenshot({ path: `${OUT}/x1_festival_season.png` });
+  // the 节日 tab: a red dot, six sets with the one in season first, struck-through full price and the 8 折 tag
+  await pg.click('[data-dock=build]'); await pg.waitForTimeout(200);
+  ok(await pg.isVisible('[data-tab=fest] .dot'), 'the 节日 tab shows a dot in season');
+  await pg.click('[data-tab=fest]'); await pg.waitForTimeout(300);
+  const r2 = await ev(() => { const sets = [...document.querySelectorAll('#sheetBody .fset')]; return { n: sets.length, first: sets[0].querySelector('h3').textContent, on: sets[0].classList.contains('on'),
+    offTags: sets[0].querySelectorAll('.off').length, struck: sets[0].querySelectorAll('.cost s').length, items: document.querySelectorAll('#sheetBody .fset [data-buy]').length,
+    decorHasFest: false }; });
+  ok(r2.n === 6 && r2.on && /圣诞/.test(r2.first) && /8 折/.test(r2.first) && r2.offTags >= 1 && r2.struck >= 1 && r2.items === r0.items, 'festival tab lists the sets, christmas first and discounted: ' + JSON.stringify(r2));
+  await pg.screenshot({ path: `${OUT}/x2_festival_tab.png` });
+  await pg.click('[data-tab=decor]'); await pg.waitForTimeout(200);
+  ok(!(await pg.$('#sheetBody [data-buy=snowman]')), 'festival pieces live in their own tab, not under 装饰');
+  // neighbours' decor gifts are the small pieces of the set in season
+  const r3 = await ev(() => { const S = __g.S, keep = Math.random; S.giftDay = null; S.gifts = []; Math.random = () => 0.8; __f.dailyGifts(); Math.random = keep;
+    const its = S.gifts.filter(g => g.k === 'item').map(g => g.it); return { its, xmas: its.every(k => __g.TYPES[k].fest === 'xmas' && __g.TYPES[k].w === 1) }; });
+  ok(r3.its.length > 0 && r3.xmas, 'neighbours send christmas pieces in season: ' + JSON.stringify(r3));
+  // a festival piece raises the income of a neighbouring house like any decor
+  const r4 = await ev(id => { const g = __g, t = g.HW.byId.get(id); let h = null;
+    for (let y = t.y - 3; y <= t.y + 4 && !h; y++) for (let x = t.x - 3; x <= t.x + 4 && !h; x++) if (g.canPlace(g.HW, 'cabin', x, y)) h = g.addObj('cabin', x, y, { b: 9 });
+    return { d: g.decorBonus(h), b: g.TYPES.xmastree.bonus }; }, r1.tree);
+  ok(r4.d >= r4.b, 'the christmas tree counts as decor for a house next to it: ' + JSON.stringify(r4));
+  await ev(d => { __g.closeSheet(); window.__adv(-d); }, back);
+  ok(await ev(() => __f.priceOf('snowman') === __g.TYPES.snowman.cost), 'back out of season, full price again');
 }
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
