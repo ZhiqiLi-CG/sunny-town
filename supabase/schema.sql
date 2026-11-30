@@ -19,6 +19,11 @@ create table if not exists public.st_players (
   seen_at    timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
+-- 2026-11-30 起（supabase/migrations/2026-11-30_sync_safety.sql）
+alter table public.st_players add column if not exists rev       bigint not null default 0;   -- 云端存档的版本号，每次上传加 1
+alter table public.st_players add column if not exists prev_save jsonb;                       -- 上一次上传前的存档
+alter table public.st_players add column if not exists prev_ts   bigint;
+alter table public.st_players add column if not exists prev_rev  bigint;
 
 create table if not exists public.st_friends (
   a          uuid not null references public.st_players(id) on delete cascade,
@@ -47,6 +52,17 @@ create table if not exists public.st_inbox (
   data       jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now()
 );
+-- 每位玩家每天第一次上传前的存档，保留最近 7 天，方便帮玩家找回。浏览器读不到这张表。
+create table if not exists public.st_snapshots (
+  id         uuid   not null references public.st_players(id) on delete cascade,
+  day        date   not null,
+  save       jsonb  not null,
+  save_ts    bigint not null,
+  rev        bigint not null,
+  level      int    not null default 1,
+  created_at timestamptz not null default now(),
+  primary key (id, day)
+);
 create index if not exists st_inbox_to_idx on public.st_inbox (to_id);
 create index if not exists st_players_seen_idx on public.st_players (seen_at desc);
 
@@ -54,7 +70,8 @@ alter table public.st_players enable row level security;
 alter table public.st_friends enable row level security;
 alter table public.st_daily   enable row level security;
 alter table public.st_inbox   enable row level security;
-revoke all on public.st_players, public.st_friends, public.st_daily, public.st_inbox from anon, authenticated;
+alter table public.st_snapshots enable row level security;
+revoke all on public.st_players, public.st_friends, public.st_daily, public.st_inbox, public.st_snapshots from anon, authenticated;
 
 -- ============ 内部工具 ============
 
@@ -82,6 +99,29 @@ language sql stable set search_path = '' as $$
   select jsonb_build_object('id', p.id, 'mayor', p.mayor, 'town', p.town, 'level', p.level,
                             'pop', p.pop, 'stars', p.stars, 'seen_at', p.seen_at)
 $$;
+
+-- 服务器时间（毫秒）
+create or replace function public.st_now_ms() returns bigint
+language sql stable set search_path = '' as $$
+  select (extract(epoch from now()) * 1000)::bigint
+$$;
+
+-- 上传前的备份：当天第一次上传前的存档进 st_snapshots，只留最近 7 天
+create or replace function public.st_keep(p public.st_players) returns void
+language plpgsql set search_path = '' as $$
+declare n int;
+begin
+  if p.save is null then return; end if;
+  insert into public.st_snapshots (id, day, save, save_ts, rev, level)
+  values (p.id, public.st_today(), p.save, p.save_ts, p.rev, p.level)
+  on conflict (id, day) do nothing;
+  get diagnostics n = row_count;
+  if n > 0 then
+    delete from public.st_snapshots s
+     where s.id = p.id
+       and s.day not in (select k.day from public.st_snapshots k where k.id = p.id order by k.day desc limit 7);
+  end if;
+end $$;
 
 -- ============ 玩家 ============
 
@@ -111,7 +151,7 @@ begin
     update public.st_players set seen_at = now() where id = u returning * into p;
   end if;
   return public.st_card(p) || jsonb_build_object('code', p.code, 'save_ts', p.save_ts,
-                                                 'has_save', p.save is not null);
+                                                 'has_save', p.save is not null, 'rev', p.rev, 'now', public.st_now_ms());
 end $$;
 
 create or replace function public.st_set_name(p_mayor text, p_town text) returns void
@@ -126,23 +166,54 @@ begin
   update public.st_players set mayor = m, town = t where id = public.st_uid();
 end $$;
 
--- 上传存档。只接受比云端更新的存档，否则返回 false（说明别的设备有更新的进度）
+-- 旧版游戏的上传（还缓存在玩家设备上的旧页面在用）：只接受时间戳不早于云端的存档，否则返回 false。
+-- 现在也会备份旧存档、让版本号加 1，新版游戏就能看出云端变了。
 create or replace function public.st_push(p_save jsonb, p_ts bigint, p_level int, p_pop int, p_stars int)
 returns boolean
 language plpgsql security definer set search_path = '' as $$
-declare n int;
+declare p public.st_players;
 begin
-  if jsonb_typeof(p_save) <> 'object' or pg_column_size(p_save) > 600000 then
+  if p_save is null or jsonb_typeof(p_save) <> 'object' or pg_column_size(p_save) > 600000 then
     raise exception 'bad_save';
   end if;
+  select * into p from public.st_players where id = public.st_uid() for update;
+  if not found or p.save_ts > p_ts then return false; end if;
+  perform public.st_keep(p);
   update public.st_players
-     set save = p_save, save_ts = p_ts, seen_at = now(),
+     set prev_save = save, prev_ts = save_ts, prev_rev = rev,
+         save = p_save, save_ts = p_ts, rev = rev + 1, seen_at = now(),
          level = greatest(1, least(coalesce(p_level, 1), 999)),
          pop   = greatest(0, least(coalesce(p_pop, 0), 1000000)),
          stars = greatest(1, least(coalesce(p_stars, 1), 5))
-   where id = public.st_uid() and save_ts <= p_ts;
-  get diagnostics n = row_count;
-  return n > 0;
+   where id = p.id;
+  return true;
+end $$;
+
+-- 新版游戏的上传。p_base 是这份存档所基于的云端版本号；云端在那之后被别的设备改过，就不覆盖，
+-- 返回 ok=false 和云端现在的版本号，由游戏决定读取云端的，还是问玩家用哪一座。save_ts 用服务器时间。
+create or replace function public.st_push_rev(p_save jsonb, p_base bigint, p_level int, p_pop int, p_stars int)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare p public.st_players; t bigint;
+begin
+  if p_save is null or jsonb_typeof(p_save) <> 'object' or pg_column_size(p_save) > 600000 then
+    raise exception 'bad_save';
+  end if;
+  select * into p from public.st_players where id = public.st_uid() for update;
+  if not found then raise exception 'no_player'; end if;
+  if p.rev is distinct from p_base then
+    return jsonb_build_object('ok', false, 'rev', p.rev, 'save_ts', p.save_ts, 'now', public.st_now_ms());
+  end if;
+  t := greatest(p.save_ts + 1, public.st_now_ms());
+  perform public.st_keep(p);
+  update public.st_players
+     set prev_save = save, prev_ts = save_ts, prev_rev = rev,
+         save = p_save, save_ts = t, rev = rev + 1, seen_at = now(),
+         level = greatest(1, least(coalesce(p_level, 1), 999)),
+         pop   = greatest(0, least(coalesce(p_pop, 0), 1000000)),
+         stars = greatest(1, least(coalesce(p_stars, 1), 5))
+   where id = p.id;
+  return jsonb_build_object('ok', true, 'rev', p.rev + 1, 'save_ts', t, 'now', public.st_now_ms());
 end $$;
 
 -- 读取一座小镇（自己的或别人的）
@@ -152,7 +223,7 @@ declare p public.st_players; u uuid := public.st_uid();
 begin
   select * into p from public.st_players where id = p_id;
   if not found then return null; end if;
-  return public.st_card(p) || jsonb_build_object('save', p.save, 'save_ts', p.save_ts,
+  return public.st_card(p) || jsonb_build_object('save', p.save, 'save_ts', p.save_ts, 'rev', p.rev,
          'friend', public.st_is_friend(u, p_id));
 end $$;
 
@@ -239,7 +310,7 @@ begin
   return true;
 end $$;
 
--- 取走收件箱里的全部消息（取走即删除）
+-- 取走收件箱里的全部消息（取走即删除）。旧版游戏在用；新版游戏用下面的 st_poll + st_inbox_ack
 create or replace function public.st_inbox() returns jsonb
 language sql security definer set search_path = '' as $$
   with taken as (
@@ -252,6 +323,34 @@ language sql security definer set search_path = '' as $$
                             order by t.id), '[]'::jsonb)
     from taken t left join public.st_players p on p.id = t.from_id
 $$;
+
+-- 新版游戏每半分钟一次：云端版本号、服务器时间和收件箱（不删除，见 st_inbox_ack）
+create or replace function public.st_poll() returns jsonb
+language sql security definer set search_path = '' as $$
+  select jsonb_build_object('rev', p.rev, 'save_ts', p.save_ts, 'now', public.st_now_ms(),
+    'inbox', coalesce((
+      select jsonb_agg(jsonb_build_object('id', i.id, 'from', i.from_id, 'kind', i.kind, 'data', i.data,
+                                          'at', (extract(epoch from i.created_at) * 1000)::bigint,
+                                          'mayor', coalesce(f.mayor, ''), 'town', coalesce(f.town, ''))
+                       order by i.id)
+        from (select * from public.st_inbox x where x.to_id = p.id order by x.id limit 100) i
+        left join public.st_players f on f.id = i.from_id), '[]'::jsonb))
+    from public.st_players p
+   where p.id = public.st_uid()
+$$;
+
+-- 存档上传成功后，删掉已经收进存档的消息；p_ids 是消息 id 的数组，返回删掉了几条
+create or replace function public.st_inbox_ack(p_ids jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare n int;
+begin
+  if p_ids is null or jsonb_typeof(p_ids) <> 'array' then return 0; end if;
+  delete from public.st_inbox
+   where to_id = public.st_uid()
+     and id in (select t.v::bigint from jsonb_array_elements_text(p_ids) as t(v) where t.v ~ '^[0-9]{1,18}$');
+  get diagnostics n = row_count;
+  return n;
+end $$;
 
 -- ============ 玩家建议 ============
 
@@ -290,17 +389,23 @@ end $$;
 -- Supabase 默认会把 public 里的新函数开放给 anon / authenticated，这里收紧：
 -- 内部工具函数谁都不能直接调用，接口函数只给已登录玩家（匿名登录也算）。
 revoke execute on function
-  public.st_today(), public.st_uid(), public.st_is_friend(uuid, uuid), public.st_card(public.st_players)
+  public.st_today(), public.st_uid(), public.st_is_friend(uuid, uuid), public.st_card(public.st_players),
+  public.st_now_ms(), public.st_keep(public.st_players)
 from public, anon, authenticated;
 revoke execute on function
   public.st_me(), public.st_set_name(text, text), public.st_push(jsonb, bigint, int, int, int),
   public.st_town(uuid), public.st_friends(), public.st_add_friend(text), public.st_remove_friend(uuid),
-  public.st_discover(), public.st_help(uuid, text), public.st_gift(uuid, text, text), public.st_inbox()
+  public.st_discover(), public.st_help(uuid, text), public.st_gift(uuid, text, text), public.st_inbox(),
+  public.st_push_rev(jsonb, bigint, int, int, int), public.st_poll(), public.st_inbox_ack(jsonb)
 from public, anon;
 grant execute on function
   public.st_me(), public.st_set_name(text, text), public.st_push(jsonb, bigint, int, int, int),
   public.st_town(uuid), public.st_friends(), public.st_add_friend(text), public.st_remove_friend(uuid),
-  public.st_discover(), public.st_help(uuid, text), public.st_gift(uuid, text, text), public.st_inbox()
+  public.st_discover(), public.st_help(uuid, text), public.st_gift(uuid, text, text), public.st_inbox(),
+  public.st_push_rev(jsonb, bigint, int, int, int), public.st_poll(), public.st_inbox_ack(jsonb)
 to authenticated;
 revoke execute on function public.st_send_feedback(text, text, text, jsonb) from public, anon;
 grant execute on function public.st_send_feedback(text, text, text, jsonb) to authenticated;
+
+-- 让接口马上认出新函数
+notify pgrst, 'reload schema';

@@ -80,6 +80,88 @@ await one(B,"select public.st_send_feedback('art',$1,'',$2)",['x'.repeat(3000),J
   ok(rb.body.length===1000 && JSON.stringify(rb.info)==='{}', 'long feedback cut, oversized info dropped'); }
 for (let i=0;i<9;i++) await one(A,"select public.st_send_feedback('other',$1)",['第'+i+'条']);
 ok(await one(A,"select public.st_send_feedback('other','再来一条')")===false,'11th feedback in a day refused');
+// ---- cloud save versions (supabase/migrations/2026-11-30_sync_safety.sql)
+{ const D='44444444-4444-4444-4444-444444444444', E='55555555-5555-5555-5555-555555555555';
+  await db.exec(`insert into auth.users values ('${D}'),('${E}')`);
+  const md=await one(D,'select public.st_me()');
+  ok(md.rev===0 && Math.abs(md.now-Date.now())<60000, 'st_me returns rev and the server time: '+JSON.stringify([md.rev,md.now]));
+  const sv=n=>JSON.stringify({objs:[], owned:[true], coins:n});
+  const pr=(uid,n,base)=>one(uid,'select public.st_push_rev($1,$2,3,40,1)',[sv(n),base]);
+  let r=await pr(D,1,0);
+  ok(r.ok===true && r.rev===1 && Math.abs(r.save_ts-Date.now())<60000, 'st_push_rev from the current version: '+JSON.stringify(r));
+  r=await pr(D,2,0);
+  ok(r.ok===false && r.rev===1, 'st_push_rev from an older version is refused, nothing overwritten');
+  ok((await db.query(`select (save->>'coins')::int c from public.st_players where id='${D}'`)).rows[0].c===1, 'refused upload left the save alone');
+  const t1=r.save_ts; r=await pr(D,3,1);
+  ok(r.ok && r.rev===2 && r.save_ts>t1, 'next version, save_ts only goes up');
+  let row=(await db.query(`select rev, (prev_save->>'coins')::int pc, prev_rev from public.st_players where id='${D}'`)).rows[0];
+  ok(row.rev===2 && row.pc===1 && row.prev_rev===1, 'the save before each upload is kept in prev_save: '+JSON.stringify(row));
+  // an old client (still cached on a device) keeps working: ts rule as before, and it moves rev on
+  const ts=(await db.query(`select save_ts from public.st_players where id='${D}'`)).rows[0].save_ts;
+  ok(await one(D,'select public.st_push($1,$2,3,40,1)',[sv(4),Number(ts)-1])===false, 'old st_push: an older timestamp is still refused');
+  ok(await one(D,'select public.st_push($1,$2,3,40,1)',[sv(5),Number(ts)+10])===true, 'old st_push still works');
+  row=(await db.query(`select rev, (prev_save->>'coins')::int pc from public.st_players where id='${D}'`)).rows[0];
+  ok(row.rev===3 && row.pc===3, 'old st_push moves rev on and backs up too: '+JSON.stringify(row));
+  ok((await one(D,'select public.st_town($1)',[D])).rev===3, 'st_town returns rev');
+  for (const bad of [null,'[1]','"x"']) ok((await err(D,'select public.st_push_rev($1,3,1,1,1)',[bad]))?.includes('bad_save'), 'bad save refused: '+bad);
+  ok((await err(D,'select public.st_push($1,1,1,1,1)',[null]))?.includes('bad_save'), 'old st_push refuses an empty save');
+  // daily snapshots: one per day (the town before that day's first upload), the last 7 days kept
+  let snaps=(await db.query(`select day, (save->>'coins')::int c from public.st_snapshots where id='${D}'`)).rows;
+  ok(snaps.length===1 && snaps[0].c===1, 'one snapshot today, the town before the first upload of the day: '+JSON.stringify(snaps));
+  await db.exec(`delete from public.st_snapshots where id='${D}'`);
+  for (let i=1;i<=9;i++) await db.query(`insert into public.st_snapshots (id, day, save, save_ts, rev) values ($1, public.st_today()-$2::int, '{"objs":[]}', 0, 0)`,[D,i]);
+  await pr(D,6,3);
+  snaps=(await db.query(`select day from public.st_snapshots where id='${D}' order by day desc`)).rows;
+  ok(snaps.length===7, 'snapshots keep the last 7 days: '+snaps.length);
+  ok((await err(D,'select * from public.st_snapshots'))?.includes('permission denied'), 'snapshots not readable from the browser');
+  ok((await err(D,'select public.st_keep(null::public.st_players)'))?.includes('permission denied') && (await err(D,'select public.st_now_ms()'))?.includes('permission denied'), 'internal helpers not callable');
+  for (const f of ['st_push_rev($1,0,1,1,1)','st_poll()',"st_inbox_ack('[1]')"]) ok((await err('anon','select public.'+f,f.includes('$1')?[sv(1)]:[]))?.includes('permission denied'), 'anon cannot call '+f);
+  // inbox: st_poll shows the messages and leaves them; st_inbox_ack deletes the given ones, only the caller's own
+  await one(E,'select public.st_me()'); await as(D,"select public.st_set_name('小D','葡萄园')");
+  await db.exec(`insert into public.st_friends (a,b) values ('${D}','${E}'),('${E}','${D}')`);
+  await one(D,'select public.st_help($1,$2)',[E,'house']); await one(D,'select public.st_help($1,$2)',[E,'farm']); await one(D,'select public.st_gift($1,$2,$3)',[E,'goods',null]);
+  await one(E,'select public.st_help($1,$2)',[D,'shop']);
+  let pe=await one(E,'select public.st_poll()');
+  ok(pe.rev===0 && pe.inbox.length===3 && pe.inbox[0].mayor==='小D' && pe.inbox[2].data.k==='goods' && pe.now>0, 'st_poll: rev, now and the inbox');
+  ok((await one(E,'select public.st_poll()')).inbox.length===3, 'st_poll does not delete');
+  const ids=pe.inbox.map(m=>m.id), dId=(await one(D,'select public.st_poll()')).inbox[0].id;
+  ok(await one(E,'select public.st_inbox_ack($1)',[JSON.stringify([ids[0],ids[1],dId,'x',-1])])===2, 'ack deletes only the caller\'s own messages');
+  ok((await one(E,'select public.st_poll()')).inbox.length===1 && (await one(D,'select public.st_poll()')).inbox.length===1, 'the rest stays');
+  ok(await one(E,'select public.st_inbox_ack($1)',['{"a":1}'])===0 && await one(E,'select public.st_inbox_ack($1)',[null])===0, 'odd ack input does nothing');
+  ok((await one(E,'select public.st_inbox()')).length===1 && (await one(E,'select public.st_poll()')).inbox.length===0, 'the old st_inbox (take and delete) still works for old clients');
+}
+
+// ---- the migration on a backend that is already live: the old schema with players and saves, then the migration block
+{ const old=new PGlite();
+  await old.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url),'utf8'));
+  await old.exec(fs.readFileSync(new URL('./schema_before_2026-11-30.sql', import.meta.url),'utf8'));
+  const P='66666666-6666-6666-6666-666666666666', Q='77777777-7777-7777-7777-777777777777';
+  await old.exec(`insert into auth.users values ('${P}'),('${Q}')`);
+  const asOld=async(uid,sql,params=[])=>old.transaction(async tx=>{ await tx.exec('set local role authenticated'); await tx.query(`select set_config('request.jwt.claim.sub',$1,true)`,[uid]); return Object.values((await tx.query(sql,params)).rows[0]||{})[0]; });
+  await asOld(P,'select public.st_me()'); await asOld(Q,'select public.st_me()');
+  ok(await asOld(P,'select public.st_push($1,$2,5,60,1)',[JSON.stringify({objs:[{id:1,t:'road',x:1,y:1}],owned:[true],coins:4321}),1700000000000])===true, 'old backend: a player saved before the migration');
+  await old.exec(`insert into public.st_friends (a,b) values ('${P}','${Q}'),('${Q}','${P}')`);
+  await asOld(Q,'select public.st_gift($1,$2,$3)',[P,'coins',null]);
+  const mig=fs.readFileSync(new URL('../supabase/migrations/2026-11-30_sync_safety.sql', import.meta.url),'utf8');
+  await old.exec(mig); await old.exec(mig);   // re-runnable
+  const row=(await old.query(`select save_ts::text ts, rev, (save->>'coins')::int c, prev_save from public.st_players where id='${P}'`)).rows[0];
+  ok(row.ts==='1700000000000' && row.rev===0 && row.c===4321 && row.prev_save===null, 'migration keeps saves as they were, rev starts at 0: '+JSON.stringify(row));
+  const me=await asOld(P,'select public.st_me()');
+  ok(me.rev===0 && me.has_save===true && me.save_ts===1700000000000, 'st_me after the migration');
+  ok(await asOld(P,'select public.st_push($1,$2,5,60,1)',[JSON.stringify({objs:[],owned:[true],coins:1}),1700000000001])===true && (await old.query(`select rev from public.st_players where id='${P}'`)).rows[0].rev===1, 'an old client still uploads after the migration');
+  ok((await asOld(P,'select public.st_push_rev($1,1,5,60,1)',[JSON.stringify({objs:[],owned:[true],coins:2})])).ok===true, 'a new client uploads by version');
+  ok((await asOld(P,'select public.st_poll()')).inbox.length===1, 'messages sent before the migration are still there');
+  await old.exec(fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url),'utf8'));   // the full schema over it is fine too
+  // supabase/schema.sql already contains the migration: both ways give the same functions and columns
+  const defs=async d=>(await d.query(`select p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' k, pg_get_functiondef(p.oid) v from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'st\\_%' order by 1`)).rows.map(r=>r.k+'\n'+r.v).join('\n');
+  const cols=async d=>(await d.query(`select table_name||'.'||column_name||':'||data_type k from information_schema.columns where table_schema='public' and table_name like 'st\\_%' order by 1`)).rows.map(r=>r.k).join(',');
+  const fresh=new PGlite(); await fresh.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url),'utf8')); await fresh.exec(schema);
+  const old2=new PGlite(); await old2.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url),'utf8'));
+  await old2.exec(fs.readFileSync(new URL('./schema_before_2026-11-30.sql', import.meta.url),'utf8')); await old2.exec(mig);
+  ok(await defs(fresh)===await defs(old2) && await cols(fresh)===await cols(old2), 'schema.sql = old schema + migration (functions and columns)');
+  const grants=async d=>(await d.query(`select p.proname||':'||array_to_string(p.proacl,',') k from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'st\\_%' order by 1`)).rows.map(r=>r.k).join(' ');
+  ok(await grants(fresh)===await grants(old2), 'and the same permissions');
+}
 // cascade on user delete
 await db.exec(`delete from auth.users where id='${C}'`);
 ok((await db.query(`select count(*)::int n from public.st_players where id='${C}'`)).rows[0].n===0,'cascade delete');

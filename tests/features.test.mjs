@@ -5,8 +5,9 @@ import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const PORT = port(8820), OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
+const SAFE_HOOK = `window.__s={...(typeof today!=='undefined'?{today}:{}),...(typeof dayVal!=='undefined'?{dayVal}:{}),...(typeof unknownKeys!=='undefined'?{unknownKeys}:{}),...(typeof encodeSave!=='undefined'?{encodeSave}:{}),...(typeof encodeSaveZ!=='undefined'?{encodeSaveZ}:{}),...(typeof decodeSave!=='undefined'?{decodeSave}:{}),...(typeof readBackup!=='undefined'?{readBackup}:{}),...(typeof render!=='undefined'?{render}:{}),...(typeof openWheel!=='undefined'?{openWheel}:{}),...(typeof queueModal!=='undefined'?{queueModal}:{}),...(typeof showModal!=='undefined'?{showModal}:{}),...(typeof closeModal!=='undefined'?{closeModal}:{}),...(typeof addXP!=='undefined'?{addXP}:{}),...(typeof xpNeed!=='undefined'?{xpNeed}:{}),...(typeof redeemSet!=='undefined'?{redeemSet}:{}),...(typeof colBadge!=='undefined'?{colBadge}:{}),...(typeof takeGift!=='undefined'?{takeGift}:{}),...(typeof dailyGifts!=='undefined'?{dailyGifts}:{}),...(typeof luckyDraw!=='undefined'?{luckyDraw}:{}),...(typeof luckyFree!=='undefined'?{luckyFree}:{}),...(typeof wheelReady!=='undefined'?{wheelReady}:{}),...(typeof spinWheel!=='undefined'?{spinWheel}:{}),...(typeof matFree!=='undefined'?{matFree}:{}),...(typeof migrate!=='undefined'?{migrate}:{}),...(typeof save!=='undefined'?{save}:{}),...(typeof touch!=='undefined'?{touch}:{}),...(typeof openSheet!=='undefined'?{openSheet}:{}),...(typeof closeSheet!=='undefined'?{closeSheet}:{}),...(typeof renderSheet!=='undefined'?{renderSheet}:{}), get modalCur(){return typeof modalCur!=='undefined'?modalCur:null}, get modalQ(){return typeof modalQ!=='undefined'?modalQ:[]}, get TAB(){return typeof TAB!=='undefined'?TAB:{}}, get TOWN(){return typeof TOWN!=='undefined'?TOWN:{}}};\n`;   // save / sync / window internals (guarded, so the same tests can run against older builds)
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
-await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
+await serveGame(PORT, { hook: FEST_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -434,6 +435,192 @@ ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisi
 await pg.click('#sheetBody .demoBtn[data-act=demoVideo]'); await pg.waitForTimeout(150);
 ok(await ev(() => !!document.querySelector('#modal video.demo')) && await pg.isVisible('#modal [data-act=closeModal]'), 'the guide opens the demo video');
 await pg.click('#modal [data-act=closeModal]'); ok(!(await pg.isVisible('#modal')), 'closing the video window');
+// a scenario that throws counts as a failure and the next one still runs
+async function scenario(f) { try { await f(); } catch (e) { ok(false, 'scenario crashed: ' + String((e && e.message) || e).split('\n')[0]); } }
+// ======== saves, sync and windows (ISSUES.md): each block is a way players could lose progress or get things twice ========
+const URL0 = `http://localhost:${PORT}/`;
+async function openPage(ctx, wait = true) {
+  const p = await ctx.newPage(); p.errs = [];
+  p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/404|ERR_FAILED/.test(m.text())) p.errs.push(m.text()); });
+  await p.goto(URL0);
+  if (wait) await p.waitForFunction(() => window.__g && __g.S && window.__s && (window.__stBoot || !__s.today), null, { timeout: 20000 });   // (builds before 2026-11-30 have no __stBoot)
+  return p;
+}
+const seed = (ctx, raw) => ctx.addInitScript(r => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sunnytown.save.v1', r); sessionStorage.setItem('seeded', '1'); } }, raw);
+const shut = p => p.evaluate(() => { while (__s.modalCur && !__s.modalCur.lock && !document.getElementById('modal').hidden) __s.closeModal(); });
+const sheetsOK = p => p.evaluate(() => { const bad = []; for (const k of ['shop', 'collect', 'gifts', 'settings', 'friends']) { try { __s.openSheet(k); } catch (e) { bad.push(k + ': ' + e.message); } }
+  try { __s.openSheet('shop'); document.querySelector('[data-tab=inv]').click(); } catch (e) { bad.push('inv: ' + e.message); } __s.closeSheet(); return bad; });
+
+// ---- old saves from every released version load (real saves made in those versions, tests/fixtures/old_saves.json)
+await scenario(async () => { const OLD = JSON.parse(fs.readFileSync(new URL('./fixtures/old_saves.json', import.meta.url), 'utf8'));
+  for (const [v, save] of Object.entries(OLD)) {
+    const ctx = await browser.newContext(); await seed(ctx, JSON.stringify(save)); const p = await openPage(ctx);
+    const toasts = await p.evaluate(() => document.getElementById('toasts').textContent);
+    const r = await p.evaluate(old => { const S = __g.S, T = __g.TYPES, real = o => !['wild', 'fixed'].includes(T[o.t].cat);
+      return { lv: S.level, coins: S.coins, q: S.q, objs: S.objs.filter(real).length, oldObjs: old.objs.filter(o => T[o.t] && real(o)).length, owned: S.owned.filter(Boolean).length,
+        tree: S.inv.tree, tickets: S.tickets, pity: S.lucky.pity, days: [S.wheel.d, S.wheel.shown, S.lucky.d, S.giftDay, S.nb.day, S.med.day, S.matDay, S.colDay.d].every(x => typeof x === 'number'),
+        unk: S.unk.length, stale: __s.TOWN.stale, fixed: S.objs.filter(o => T[o.t].cat === 'fixed').length }; }, save);
+    const lost = r.oldObjs - r.objs, badSheets = await sheetsOK(p);
+    ok(r.lv === save.level && r.coins >= save.coins && r.q >= save.q && r.tree >= 2 && r.days && !r.unk && !r.stale && r.fixed === 4 && r.owned >= save.owned.filter(Boolean).length
+      && (!('tickets' in save) || r.tickets === save.tickets) && (!save.lucky || r.pity === save.lucky.pity) && (lost <= 0 || toasts.includes('地图变了')) && !badSheets.length && !p.errs.length,
+      `old save from ${v} loads (${lost > 0 ? lost + ' moved off new terrain, the player is told' : 'nothing lost'}): ` + JSON.stringify({ r, badSheets, errs: p.errs.slice(0, 2) }));
+    await p.evaluate(() => __s.save()); await p.reload(); await p.waitForFunction(() => window.__g && __g.S && (window.__stBoot || !__s.today));
+    ok(await p.evaluate(() => __g.S.level) === save.level, `old save from ${v} is written back and reads again`);
+    await ctx.close();
+  }
+});
+// ---- saves missing every field added later, odd values anywhere, and days stored the old way ('YYYY-M-D')
+await scenario(async () => { const r = await ev(() => { const g = __g, s = __s;
+    const m = g.migrate({ objs: [{ id: 5, t: 'cabin', x: 44, y: 44, b: 2 }], owned: [], mapv: 3 });
+    const e = g.migrate({ objs: [] }), y = new Date(Date.now() - 86400000), ymd = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    const now = new Date(Date.now()), o = g.migrate({ objs: [], owned: [true], wheel: { d: ymd(y), s: 3, shown: ymd(now) }, lucky: { d: ymd(now), n: 1 }, giftDay: ymd(now), nb: { day: ymd(now), d: {} } });
+    return { cabin: m.objs.some(o => o.t === 'cabin'), land: m.owned[Math.floor(44 / 6) * 11 + Math.floor(44 / 6)], fields: [m.ch, m.syncCh, m.unk.length, m.inboxDone.length, m.wheel.d, m.lucky.pity, m.giftDay, m.stats.rent, m.tickets, m.matDay].join(),
+      defLand: e.owned.filter(Boolean).length, wheelD: o.wheel.d === s.today() - 1, shown: o.wheel.shown === s.today(), luckyToday: o.lucky.d === s.today(), gift: o.giftDay === s.today(), nb: o.nb.day === s.today() }; });
+  ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0' && r.defLand === 4, 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
+  ok(r.wheelD && r.shown && r.luckyToday && r.gift && r.nb, 'days saved as text by older versions become day numbers: ' + JSON.stringify(r));
+  const f = await ev(() => { const g = __g, base = JSON.parse(JSON.stringify(g.S)), junk = [null, 0, -5, 1e15, 'x', '', [], {}, [null], { a: 1 }, true, '2026-1-1', [[1]], { objs: 1 }];
+    let seed = 7; const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; }, pick = a => a[rnd(a.length)];
+    const bad = [];
+    for (const top of [null, undefined, 'x', 5, [], {}, { objs: 'x' }, { objs: null }, { objs: [null, 5, 'x', { t: 'cabin' }, { t: 'nosuch', x: 1, y: 1 }] }]) { try { g.migrate(top); } catch (e) { bad.push('top: ' + e.message); } }
+    for (let i = 0; i < 600; i++) {
+      const s = JSON.parse(JSON.stringify(base));
+      for (let k = 0; k <= i % 5; k++) { const key = pick(Object.keys(s)), v = s[key];
+        if (Array.isArray(v) && v.length && rnd(3)) { const j = rnd(v.length); if (v[j] && typeof v[j] === 'object' && rnd(4)) { const ks = Object.keys(v[j]); if (ks.length) v[j][pick(ks)] = pick(junk); } else v[j] = pick(junk); }
+        else if (v && typeof v === 'object' && !Array.isArray(v) && rnd(3)) { const ks = Object.keys(v); if (ks.length) v[pick(ks)] = pick(junk); }
+        else s[key] = pick(junk); }
+      try { const m = g.migrate(s);
+        const why = !Array.isArray(m.objs) ? 'objs' : m.owned.length !== 121 ? 'owned' : !m.objs.every(o => g.TYPES[o.t] && isFinite(o.x) && isFinite(o.y)) ? 'obj' : ![m.coins, m.level, m.goods, m.energy, m.nid, m.gid].every(Number.isFinite) ? 'numbers' : !Array.isArray(m.gifts) || typeof m.inv !== 'object' ? 'gifts/inv' : new Set(m.objs.map(o => o.id)).size !== m.objs.length ? 'ids' : '';
+        if (why) bad.push('shape ' + i + ' ' + why + ' ' + JSON.stringify(s).length);
+      } catch (e) { bad.push(i + ': ' + e.message); }
+    }
+    return bad; });
+  ok(f.length === 0, 'migrate() never throws and always gives a usable town (600 damaged saves): ' + f.slice(0, 3).join(' | '));
+});
+// ---- #16 a save the game cannot read: no blank page; the old save is kept and shown as a save code
+await scenario(async () => { const mk = await ev(() => { const s = JSON.parse(JSON.stringify(__g.S)); s.welcomed = true; s.wheel = { d: __s.today(), s: 1, shown: __s.today() }; return JSON.stringify(s); });
+  const S0 = JSON.parse(mk), cases = {
+    nullObj: s => { s.objs.push(null); s.objs.push({ id: 'x', t: 'cabin', x: 'a' }); }, statsNull: s => { s.stats = null; s.inv = null; s.gifts = 'x'; }, ownedShort: s => { s.owned = s.owned.slice(0, 10); },
+    luckyNoPity: s => { s.lucky = { d: '', n: 0 }; s.wheel = null; }, facility: s => { const st = s.objs.find(o => o.t === 'station'); st.open = true; st.trains = 'x'; const h = s.objs.find(o => o.t === 'harbor'); h.open = true; h.ships = [{ k: 'nowhere', at: 1 }]; },
+    dupIds: s => { s.objs.forEach(o => { o.id = 3; }); s.nid = 1; }, objsString: s => { s.objs = 'oops'; }, notJSON: null };
+  for (const [name, f] of Object.entries(cases)) {
+    let raw; if (f) { const s = JSON.parse(mk); f(s); raw = JSON.stringify(s); } else raw = mk.slice(0, mk.length >> 1);
+    const ctx = await browser.newContext(); await seed(ctx, raw); const p = await openPage(ctx);
+    const broken = name === 'objsString' || name === 'notJSON';
+    const r = await p.evaluate(raw => ({ modal: document.getElementById('modal').textContent.slice(0, 12), kept: localStorage.getItem('sunnytown.save.broken') === raw,
+      code: (document.getElementById('brokenCode') || {}).value || '', lv: __g.S.level, n: __g.S.objs.length }), raw);
+    const sheets = broken ? [] : await sheetsOK(p);
+    const codeOK = !broken || await p.evaluate(([c, raw]) => new TextDecoder().decode(Uint8Array.from(atob(c), x => x.charCodeAt(0))) === raw, [r.code, raw]);
+    ok(!p.errs.length && !sheets.length && (broken ? r.modal.includes('存档读不出来') && r.kept && codeOK : r.lv === S0.level && r.n > 10), `#16 ${name}: the game starts` + (broken ? ', keeps the old save and shows its code' : ' with the town') + ': ' + JSON.stringify({ r: { ...r, code: r.code.length }, sheets, errs: p.errs.slice(0, 2) }));
+    await ctx.close();
+  }
+  // content.js did not arrive: not a blank page either
+  const ctx = await browser.newContext(); await ctx.route('**/content.js', r => r.fulfill({ status: 404, body: '' }));
+  const p = await openPage(ctx, false); await p.waitForSelector('#bootFail', { timeout: 10000 }).catch(() => {});
+  ok(await p.isVisible('#bootFail #bootRetry'), '#16 when the game files do not load, a 「重新加载」 screen instead of a blank page');
+  await ctx.close();
+});
+// ---- #4 a save from a newer version (types this page does not know): kept, not drawn; the page stops saving and offers to update
+await scenario(async () => { const add = `Object.defineProperty(window,'SUNNY_CONTENT',{configurable:true,set(v){ v.TYPES.zzfuture={...v.TYPES.bench, name:'未来长椅'}; v.CROPS.zzcrop={...v.CROPS.wheat}; Object.defineProperty(window,'SUNNY_CONTENT',{value:v,writable:true,configurable:true}); }});`;
+  const ctxN = await browser.newContext(); await ctxN.addInitScript(add); const pn = await openPage(ctxN);
+  const raw = await pn.evaluate(() => { const S = __g.S; S.welcomed = true; S.objs.push({ id: S.nid++, t: 'zzfuture', x: 44, y: 50, b: 0 }); S.inv.zzfuture = 2; S.gifts.push({ id: S.gid++, from: 'n1', at: Date.now(), k: 'item', it: 'zzfuture' });
+    S.objs.push({ id: S.nid++, t: 'farm', x: 47, y: 50, b: 0, c: 'zzcrop', p: Date.now() }); return JSON.stringify(S); });
+  await ctxN.close();
+  const ctx = await browser.newContext(); await seed(ctx, raw); const p = await openPage(ctx);
+  const r = await p.evaluate(() => ({ modal: __s.modalCur && __s.modalCur.kind, stale: __s.TOWN.stale, unk: __g.S.unk.map(o => o.t), inv: __g.S.inv.zzfuture, saved: __s.save() }));
+  ok(r.modal === 'stale' && r.stale && r.unk.join() === 'zzfuture' && r.inv === 2 && r.saved === false && await p.evaluate(raw => localStorage.getItem('sunnytown.save.v1') === raw, raw), '#4 an older page keeps the newer town untouched and offers to update: ' + JSON.stringify(r));
+  ok(!(await sheetsOK(p)).length && !p.errs.length, '#4 its panels still open (the unknown items are hidden)');
+  // 更新: still unknown after the update (content taken out of the game) → it carries on and keeps them in the save
+  await Promise.all([p.waitForEvent('load'), p.click('[data-act=update]')]); await p.waitForFunction(() => window.__g && __g.S && (window.__stBoot || !__s.today));
+  const r2 = await p.evaluate(() => { __s.touch(); __s.save(); const d = JSON.parse(localStorage.getItem('sunnytown.save.v1')); return { modal: __s.modalCur && __s.modalCur.kind, unk: d.unk.map(o => o.t).join(), inv: d.inv.zzfuture, gift: d.gifts.some(g => g.it === 'zzfuture'), crop: d.objs.some(o => o.cx === 'zzcrop') }; });
+  ok(r2.modal !== 'stale' && r2.unk === 'zzfuture' && r2.inv === 2 && r2.gift && r2.crop, '#4 after updating it plays on and the save still holds them: ' + JSON.stringify(r2));
+  const saved = await p.evaluate(() => localStorage.getItem('sunnytown.save.v1')); await ctx.close();
+  // the newer version gets everything back
+  const ctx2 = await browser.newContext(); await ctx2.addInitScript(add); await seed(ctx2, saved); const p2 = await openPage(ctx2);
+  ok(await p2.evaluate(() => __g.S.objs.some(o => o.t === 'zzfuture') && !__g.S.unk.length && __g.S.objs.some(o => o.c === 'zzcrop') && !__s.TOWN.stale), '#4 a version that knows them puts them back on the map');
+  await ctx2.close();
+});
+// ---- #5 two tabs: only one saves; the other pauses and can take over without losing the first one's progress
+await scenario(async () => { const ctx = await browser.newContext(); const p1 = await openPage(ctx); await shut(p1);
+  await p1.waitForFunction(() => __s.TAB.writer);
+  await p1.evaluate(() => { __g.S.coins = 1000; __s.touch(); __s.save(); });
+  const p2 = await openPage(ctx); await p2.waitForFunction(() => __s.TAB.paused, null, { timeout: 5000 }).catch(() => {});
+  ok(await p2.evaluate(() => __s.TAB.paused && __s.modalCur.kind === 'tab' && !__s.save()), '#5 a second tab pauses and does not save');
+  await p1.evaluate(() => { __g.S.coins = 2000; __s.touch(); });   // not saved yet: the take-over asks the first tab to save
+  await p2.click('[data-act=tabHere]'); await p2.waitForFunction(() => __s.TAB.writer, null, { timeout: 5000 });
+  ok(await p2.evaluate(() => __g.S.coins) === 2000 && await p1.evaluate(() => __s.TAB.paused && __s.modalCur.kind === 'tab'), '#5 「在这里玩」: the first tab saves and pauses, this one carries on with its progress');
+  await p2.evaluate(() => { __g.S.coins = 424242; __g.S.level = 7; __s.touch(); __s.save(); });
+  await p2.close({ runBeforeUnload: true }); await p1.waitForTimeout(300); await p1.close({ runBeforeUnload: true });
+  const p3 = await openPage(ctx);
+  ok(await p3.evaluate(() => __g.S.coins + '/' + __g.S.level) === '424242/7', '#5 closing the older tab last no longer overwrites the newer progress');
+  await ctx.close();
+});
+// ---- #10 turning the device clock back and forth gives no extra daily rewards
+await scenario(async () => { const ctx = await browser.newContext(); await ctx.addInitScript(() => { const real = Date.now.bind(Date); window.__off = 0; Date.now = () => real() + window.__off; });
+  const p = await openPage(ctx); await shut(p);
+  const r = await p.evaluate(() => { const S = __g.S, D = 86400000; S.welcomed = true; S.gifts = []; S.giftDay = 0; const out = { spins: 0, free: 0, mats: 0, gifts: [] };
+    for (const off of [0, -D, 0, -D, 0, D, 0, D, 0]) { window.__off = off;
+      if (__s.wheelReady()) { __s.spinWheel(); out.spins++; }
+      if (__s.luckyFree() > 0) { __s.luckyDraw('free'); out.free++; }
+      const m = Object.values(S.mats).reduce((a, b) => a + b, 0); __s.matFree(); if (Object.values(S.mats).reduce((a, b) => a + b, 0) > m) out.mats++;
+      const g = S.gifts.length; __s.dailyGifts(); out.gifts.push(S.gifts.length - g); }
+    window.__off = 0; return out; });
+  ok(r.spins === 2 && r.free === 2 && r.mats === 2 && r.gifts.filter(Boolean).length === 2, '#10 nine clock flips: today\'s rewards once, tomorrow\'s once (taken early, not again): ' + JSON.stringify(r));
+  await ctx.close();
+});
+// ---- #9 storage that cannot be written: a banner, a toast when saving fails
+await scenario(async () => { const ctx = await browser.newContext(); await ctx.addInitScript(() => { Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; });
+  const p = await openPage(ctx); await shut(p);
+  const r = await p.evaluate(() => { __s.touch(); const ok = __s.save(); return { ok, banner: !document.getElementById('sbanner').hidden && document.getElementById('sbanner').textContent, toast: document.getElementById('toasts').textContent }; });
+  ok(r.ok === false && r.banner && r.banner.includes('存不了进度') && r.toast.includes('进度没能存进'), '#9 storage failure is shown: ' + JSON.stringify(r));
+  await ctx.close();
+});
+// ---- #11 a full collection set shows on the 收藏 button after a reload
+await scenario(async () => { const ctx = await browser.newContext(); const p = await openPage(ctx); await shut(p);
+  await p.evaluate(() => { const S = __g.S; for (const it in __g.COLLECTIONS.farm.items) S.col[it] = 1; S.welcomed = true; __s.save(); });
+  await p.reload(); await p.waitForFunction(() => window.__g && __g.S && (window.__stBoot || !__s.today));
+  ok(await p.evaluate(() => !document.getElementById('colBadge').hidden), '#11 the 收藏 badge is there after a reload');
+  await ctx.close();
+});
+// ---- #13 the thief waits while the player is in a friend's town
+await scenario(async () => { const ctx = await browser.newContext(); await ctx.addInitScript(() => { const rn = Date.now.bind(Date); let off = 0; Date.now = () => rn() + off; window.__adv = ms => { off += ms; }; });
+  const p = await openPage(ctx); await shut(p);
+  const r = await p.evaluate(() => { const g = __g, h = g.addObj('cabin', 44, 49, { b: g.TYPES.cabin.steps }); g.bootWorld(); g.spawnThief(1, g.HW.byId.get(h.id)); const c0 = g.S.coins = 5000, th = g.EV.thief;
+    if (!th) return null;
+    g.showTown(g.nbWorld(window.SUNNY_CONTENT.NEIGHBORS[0].id)); window.__adv(120000); g.tickEvents(); const away = g.S.coins === c0 && !th.gone;
+    g.goHome(); g.tickEvents(); const back = g.S.coins === c0 && !th.gone && th.until > Date.now();
+    window.__adv(th.until - Date.now() + 1000); g.tickEvents(); return { away, back, struck: g.S.coins < c0 }; });
+  ok(r && r.away && r.back && r.struck, '#13 the thief\'s time stops while visiting a friend (and runs on at home): ' + JSON.stringify(r));
+  await ctx.close();
+});
+// ---- #14 windows wait for each other instead of replacing one another
+await scenario(async () => { await ev(() => { __g.closeModal(); __g.closeSheet(); });
+  const r = await ev(() => { const g = __g, S = g.S, s = __s;
+    S.wheel = { d: 0, s: 0, shown: 0 }; s.openWheel(); S.xp = s.xpNeed(S.level) - 1; s.addXP(5);   // e.g. the wheel's xp prize
+    const a = { wheelStill: s.modalCur.kind === 'wheel', lvWaits: s.modalQ.some(e => e.kind === 'lv') };
+    s.closeModal(); a.lvNext = s.modalCur && s.modalCur.kind === 'lv' && document.getElementById('modal').textContent.includes(String(S.level)); s.closeModal();
+    // a set redeemed: the level-up and the rare building both show, one after the other
+    for (const it in g.COLLECTIONS.farm.items) S.col[it] = 1; S.xp = s.xpNeed(S.level) - 10; s.redeemSet('farm');
+    a.first = s.modalCur && s.modalCur.kind; s.closeModal(); a.second = document.getElementById('modal').hidden ? '' : document.getElementById('modal').textContent.slice(0, 8);
+    s.closeModal(); return a; });
+  ok(r.wheelStill && r.lvWaits && r.lvNext, '#14 a level-up from the wheel waits until the wheel is closed: ' + JSON.stringify(r));
+  ok(r.first === 'lv' && /集齐|稀有/.test(r.second), '#14 a set redeemed: level-up, then the rare building: ' + JSON.stringify(r));
+  await ev(() => { __g.setMode('select'); __g.closeModal(); });
+});
+// ---- polish: map keys while typing, gifts and prizes taken down go back to the store, save codes are shorter
+await scenario(async () => { const r = await ev(() => { __g.closeModal(); __g.closeSheet(); __s.openSheet('feedback'); const el = document.getElementById('fbContact'), z0 = __g.cam.z; el.focus();
+    for (const key of ['+', '-', '=']) el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return { zoom: __g.cam.z === z0, open: __g.sheetKind === 'feedback', blurred: document.activeElement !== el }; });
+  ok(r.zoom && r.open && r.blurred, 'typing + - or Esc in a text box does not zoom or close the panel: ' + JSON.stringify(r));
+  await ev(() => __g.closeSheet());
+  const d = await ev(() => { const g = __g, S = g.S; S.inv.fountain = 1; g.setMode('place', { t: 'fountain', inv: true }); let spot = null;
+    for (let y = 30; y < 62 && !spot; y++) for (let x = 30; x < 62 && !spot; x++) if (g.canPlace(g.HW, 'fountain', x, y)) spot = [x, y];
+    g.setGhost({ x: spot[0], y: spot[1] }); g.confirmPlace(); const o = S.objs[S.objs.length - 1], c0 = S.coins; g.demolish(o);
+    return { free: o.free, coins: S.coins - c0, back: S.inv.fountain, gone: !S.objs.includes(o) }; });
+  ok(d.free === 1 && d.coins === 0 && d.back === 1 && d.gone, 'a decoration placed from the store goes back to it when taken down, no coins: ' + JSON.stringify(d));
+  const z = await ev(async () => { const snap = JSON.stringify(__g.S), a = __s.encodeSave(), zp = __s.encodeSaveZ(), b = await zp, back = await __s.decodeSave(b), old = await __s.decodeSave(a);
+    return { a: a.length, b: b.length, same: JSON.stringify(back) === snap && JSON.stringify(old) === snap }; });
+  ok(z.same && z.b * 3 < z.a, 'save codes are compressed and old codes still read: ' + JSON.stringify(z));
+});
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);

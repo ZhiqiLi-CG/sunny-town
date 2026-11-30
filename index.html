@@ -13,6 +13,29 @@
 <meta name="apple-mobile-web-app-title" content="晴天小镇">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>晴天小镇</title>
+<script>
+// 启动保护：游戏没能启动（文件没下载全、新旧版本混在一起……）时不留白屏，给一个「重新加载」按钮和存档码。
+// 游戏启动成功后 window.__stBoot = 1，之后的错误不归这里管。
+(function(){
+  var shown=false;
+  function code(){ try { var t=localStorage.getItem('sunnytown.save.v1'); return t ? btoa(unescape(encodeURIComponent(t))) : ''; } catch(e){ return ''; } }
+  function show(){
+    if (shown || window.__stBoot) return; shown=true;
+    var c=code(), d=document.createElement('div');
+    d.id='bootFail'; d.style.cssText='position:fixed;inset:0;z-index:99;background:#BCE2F3;display:grid;place-items:center;padding:16px;font:16px/1.5 system-ui,sans-serif;color:#24342A';
+    d.innerHTML='<div style="background:#fff;border-radius:20px;padding:20px;max-width:360px;width:100%;text-align:center;display:grid;gap:10px">'+
+      '<b style="font-size:22px">游戏没有加载好</b><span>可能是网络断了一下，或者刚好赶上更新。点「重新加载」再试一次，存档还在这台设备上。</span>'+
+      '<button id="bootRetry" style="border:0;border-radius:12px;padding:10px;background:#4C9E44;color:#fff;font-weight:800;font-size:16px">重新加载</button>'+
+      (c?'<span style="font-size:13px;color:#5E7265">还是不行的话，把下面的存档码复制下来发给我们：</span><textarea readonly style="width:100%;height:70px;font-size:11px">'+c+'</textarea>':'')+'</div>';
+    document.body.appendChild(d);
+    document.getElementById('bootRetry').onclick=function(){
+      var f=['./','index.html','content.js','config.js'].map(function(u){ return fetch(u,{cache:'reload'}).catch(function(){}); });
+      Promise.all(f).then(function(){ location.reload(); });
+    };
+  }
+  window.addEventListener('error', function(){ if (window.__stBoot) return; if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); });
+})();
+</script>
 <script src="config.js"></script>
 <script src="content.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -165,6 +188,14 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .toasts{position:absolute;top:calc(var(--hud-h) + 18px);left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;z-index:30;pointer-events:none;width:calc(100% - 40px)}
 .toast{background:var(--ink);color:#fff;padding:8px 16px;border-radius:14px;font-weight:800;box-shadow:0 3px 0 rgba(0,0,0,.15);animation:pop .2s ease-out;text-align:center;max-width:100%}
 @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+/* storage warning, save/sync windows */
+.sbanner{position:absolute;top:calc(var(--hud-h) + 12px);left:50%;transform:translateX(-50%);width:max-content;max-width:min(560px,calc(100% - 20px));background:#FCE3DA;color:#8A2F12;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:800;line-height:1.4;box-shadow:0 3px 0 rgba(0,0,0,.12);z-index:7;text-align:center}
+.sbanner:not([hidden]) ~ .toasts{top:calc(var(--hud-h) + 70px)}
+.towns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.towns .tw{background:var(--panel2);border-radius:14px;padding:10px 8px;display:grid;gap:3px;justify-items:center;align-content:start;font-size:13px;color:var(--muted)}
+.towns .tw b{color:var(--ink);font-size:15px}.towns .tw .btn{margin-top:6px;justify-content:center;width:100%}
+.modal .note{font-size:13px;margin:0}.sheet .warn,.modal .warn{color:var(--brick);font-weight:800}
+.modal textarea{min-height:64px;height:64px}
 
 /* level up */
 .modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(36,52,42,.28);z-index:40;padding:16px}
@@ -328,6 +359,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
     <div class="tabs" id="sheetTabs"></div>
     <div class="sheet-body" id="sheetBody"></div>
   </section>
+  <div class="sbanner" id="sbanner" role="alert" hidden></div>
   <div class="toasts" id="toasts"></div>
   <div class="modal" id="modal" hidden></div>
 </div>
@@ -433,12 +465,21 @@ const BLOCK_LAND = new Int16Array(NB*NB), BLOCK_EAST = new Uint8Array(NB*NB);
 
 /* ================= state ================= */
 let S = null;
+// Days are whole days since 1970 in local time. A daily thing is granted only when today() is past the day stored for it,
+// so setting the device clock back and forth gives nothing extra. Online, "now" is the server's clock (srvClock).
+const dayNo = t => Math.floor((t - new Date(t).getTimezoneOffset()*60000)/86400000);
+const dayVal = v => { if (typeof v==='number') return isFinite(v) ? v : 0;   // older saves store days as 'YYYY-M-D'
+  const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(typeof v==='string'?v:''); return m ? dayNo(new Date(+m[1],m[2]-1,+m[3],12).getTime()) : 0; };
+let srvAt=0, srvPerf=0;   // a server timestamp and the performance.now() it arrived at (immune to the device clock)
+function srvClock(ms){ if (typeof ms==='number' && isFinite(ms) && ms>0){ srvAt=ms; srvPerf=performance.now(); } }
+const gameNow = () => srvAt ? srvAt+(performance.now()-srvPerf) : Date.now();
+const today = () => dayNo(gameNow());
+const newStats = () => ({roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,built:{}});
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
-    owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,built:{}},
-    q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false,
-    tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}, mats:{}, matDay:''};
+    owned:Array(NB*NB).fill(false), objs:[], nid:1, stats:newStats(),
+    q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:0,n:{}}, gifts:[], giftDay:0, nb:{day:0,d:{}}, gid:1, med:{day:0,n:0}, welcomed:false,
+    tickets:0, lucky:{d:0,n:0,pity:0}, wheel:{d:0,s:0,shown:0}, mats:{}, matDay:0, unk:[], ch:0, syncCh:0, inboxDone:[]};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
@@ -455,37 +496,120 @@ function newState(){
   }
   return s;
 }
+// Reads any save: older versions, save codes, the cloud, hand-edited or cut-off copies, and never throws. What it noticed
+// goes to MIG: broken (nothing readable), fit (what the terrain pushed out), unk (keys of a newer version's content).
+// Objects of a type this version does not know are kept aside in S.unk (not drawn, not simulated) and come back as soon as
+// a version that knows the type reads the save.
+const MIG = new WeakMap();
+const own = (o,k) => o!=null && Object.prototype.hasOwnProperty.call(o,k);
+const isObj = v => v!==null && typeof v==='object' && !Array.isArray(v);
+const num = (v,d) => typeof v==='number' && isFinite(v) ? v : d;
+function counts(o){ const r={}; if (isObj(o)) for (const k in o) if (own(o,k) && typeof o[k]==='number' && isFinite(o[k]) && o[k]>=0) r[k]=o[k]; return r; }
 function migrate(d){
-  const s = newState();
-  if (!d || !Array.isArray(d.objs) || !Array.isArray(d.owned)) return s;
-  const out = Object.assign(s, d);
-  out.stats = Object.assign(newState().stats, d.stats||{});
-  out.stats.built = Object.assign({}, (d.stats&&d.stats.built)||{});
-  out.objs = d.objs.filter(o => TYPES[o.t]);
-  for (const o of out.objs){ const T=TYPES[o.t]; if (!T.up) continue;   // police, clinics, hospitals: level 1 in saves from before levels
-    o.lv=clamp(Math.floor(o.lv)||1,1,facMax(T)); if (o.up!=null && !(o.up>=0 && o.lv<facMax(T))) delete o.up; }
-  if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
-  out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
-  out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
-  const mv=d.mapv||1; if (mv<MAPV){ const sh=MAP_SHIFT[mv]; for (const o of out.objs){ o.x+=sh; o.y+=sh; } out.owned=upgradeOwned(d.owned,sh); out.mapv=MAPV; }
-  fitTerrain(out); plantLuckyTree(out);
+  const info={unk:[]}; let s;
+  try { s=readSave(d,info); } catch(e){ console.warn('migrate:', e); s=newState(); info.broken=true; }
+  MIG.set(s,info); return s;
+}
+function readSave(d,info){
+  const s=newState(), dflt=s.owned.slice();
+  if (d==null) return s;
+  if (!isObj(d) || !Array.isArray(d.objs)){ info.broken=true; return s; }
+  const out=Object.assign(s,d), unkx=info.unk;
+  for (const [k,v] of [['coins',600],['goods',15],['energy',20],['xp',0],['exp',0],['tickets',0],['regAsk',0],['ch',0],['syncCh',0]]) out[k]=Math.max(0,num(d[k],v));
+  out.level=clamp(Math.floor(num(d.level,1)),1,MAX_LEVEL); out.q=Math.max(0,Math.floor(num(d.q,0))); out.eAt=num(d.eAt,Date.now()); out.welcomed=!!d.welcomed;
+  for (const k of ['ts','rev','cts']) if (!(typeof d[k]==='number' && isFinite(d[k]))) delete out[k];
+  for (const k of ['uid','pid']) if (typeof d[k]!=='string') delete out[k];
+  const st=isObj(d.stats)?d.stats:{}; out.stats=Object.assign(newStats(),st);
+  for (const k in newStats()) if (k!=='built' && !(typeof out.stats[k]==='number' && isFinite(out.stats[k]))) out.stats[k]=0;
+  out.stats.built=counts(st.built);
+  // objects: older maps were smaller (MAP_SHIFT); junk entries are dropped, broken or repeated ids renumbered
+  // map version: 1 (36x36), 2 (48x48), 3 (66x66); a save without a usable one is told by the size of its land list
+  const ol=Array.isArray(d.owned)?d.owned.length:0, mv=[1,2,3].includes(d.mapv) ? d.mapv : num(d.mapv,0)>MAPV ? Math.floor(d.mapv) : ol===NB*NB ? MAPV : ol===64 ? 2 : 1;
+  const sh=mv<MAPV?(MAP_SHIFT[mv]||0):0;
+  if (mv>MAPV) unkx.push('map:'+mv);
+  const objs=[], unk=[], back=new Set(), ids=new Set(), noId=[];
+  const add=(o0,wasUnk)=>{
+    if (!isObj(o0) || typeof o0.t!=='string' || !(typeof o0.x==='number' && isFinite(o0.x)) || !(typeof o0.y==='number' && isFinite(o0.y))) return;
+    const o={...o0, x:Math.floor(o0.x)+sh, y:Math.floor(o0.y)+sh}, id=Math.floor(num(o0.id,0));
+    if (id>0 && !ids.has(id)){ ids.add(id); o.id=id; } else noId.push(o);
+    if (!own(TYPES,o.t)) unk.push(o); else { objs.push(o); if (wasUnk) back.add(o); }
+  };
+  for (const o of d.objs) add(o,false);
+  if (Array.isArray(d.unk)) for (const o of d.unk) add(o,true);
+  let nid=Math.max(1,Math.floor(num(d.nid,1))); for (const id of ids) if (id>=nid) nid=id+1;
+  for (const o of noId) o.id=nid++;
+  out.nid=nid; out.objs=objs; out.unk=unk;
+  for (const o of objs){ const T=TYPES[o.t];
+    if (o.b!=null && typeof o.b!=='number') o.b=+o.b||0;
+    if (T.up){ o.lv=clamp(Math.floor(o.lv)||1,1,facMax(T)); if (o.up!=null && !(o.up>=0 && o.lv<facMax(T))) delete o.up; }   // police, clinics, hospitals: level 1 in saves from before levels
+    if (T.cat==='farm'){   // a crop this version does not know waits in o.cx
+      if (o.cx && !o.c && own(CROPS,o.cx)) o.c=o.cx;
+      if (o.c && !own(CROPS,o.c)){ o.cx=o.c; o.c=null; }
+      if (o.c && o.cx!=null) delete o.cx;
+      if (o.c && o.fs==null && typeof o.p!=='number') o.p=Date.now();
+    }
+    if (T.cat==='fixed') fixFacility(o,unkx);
+  }
+  // land: a cut-off save still owns the blocks under its own buildings
+  const owned = sh ? upgradeOwned(Array.isArray(d.owned)?d.owned:[], sh) : Array.from({length:NB*NB}, (_,i)=>!!(Array.isArray(d.owned) && d.owned[i]));
+  for (const o of objs){ const T=TYPES[o.t]; if (T.cat!=='wild' && T.cat!=='fixed' && inMap(o.x,o.y)) owned[Math.floor(o.y/BLK)*NB+Math.floor(o.x/BLK)]=true; }
+  out.owned=owned.some(Boolean) ? owned : dflt; out.mapv=Math.max(MAPV,mv);
+  if (!d.qv){ const i=out.q; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
+  const M=isObj(d.med)?d.med:{}; out.med={day:dayVal(M.day), n:Math.max(0,num(M.n,0))};
+  out.inv=counts(d.inv); out.col=counts(d.col); out.colDone=counts(d.colDone); out.mats=counts(d.mats);
+  const CD=isObj(d.colDay)?d.colDay:{}; out.colDay={d:dayVal(CD.d), n:counts(CD.n)};
+  const L=isObj(d.lucky)?d.lucky:{}; out.lucky={d:dayVal(L.d), n:Math.max(0,num(L.n,0)), pity:Math.max(0,Math.floor(num(L.pity,0)))};
+  const W=isObj(d.wheel)?d.wheel:{}; out.wheel={d:dayVal(W.d), s:clamp(Math.floor(num(W.s,0)),0,7), shown:dayVal(W.shown)};
+  out.giftDay=dayVal(d.giftDay); out.matDay=dayVal(d.matDay);
+  const NBd=isObj(d.nb)&&isObj(d.nb.d)?d.nb.d:{}, nbd={};
+  for (const k in NBd){ const h=NBd[k]; if (isObj(h) && typeof h.left==='number' && Array.isArray(h.targets) && Array.isArray(h.done)) nbd[k]=h; }
+  out.nb={day:dayVal(isObj(d.nb)?d.nb.day:0), d:nbd};
+  const gifts=[], gids=new Set(); let gid=Math.max(1,Math.floor(num(d.gid,1)));
+  for (const g of Array.isArray(d.gifts)?d.gifts:[]) if (isObj(g) && typeof g.k==='string') gifts.push({...g, at:num(g.at,Date.now())});
+  for (const g of gifts){ const id=Math.floor(num(g.id,0)); if (id>0 && !gids.has(id)){ gids.add(id); g.id=id; if (id>=gid) gid=id+1; } else g.id=0; }
+  for (const g of gifts) if (!g.id) g.id=gid++;
+  out.gifts=gifts; out.gid=gid;
+  out.inboxDone=Array.isArray(d.inboxDone)?d.inboxDone.filter(x=>typeof x==='number').slice(-500):[];
+  info.fit=fitTerrain(out,back); plantLuckyTree(out);
   return out;
+}
+// a facility's own state (trains, ships, oil orders) as this version understands it; a newer version's routes count as unknown
+function fixFacility(o,unkx){
+  const I=FACILITIES[o.t].init(), keep=(a,tab,tag)=>Array.isArray(a) ? a.map(v=>{ if (v==null) return null;
+    if (isObj(v) && own(tab,v.k) && typeof v.at==='number') return v; if (isObj(v) && typeof v.k==='string') unkx.push(tag+v.k); return null; }) : [];
+  for (const k in I) if (o[k]==null) o[k]=I[k];
+  o.open=!!o.open;
+  if ('trains' in I) o.trains=keep(o.trains,TRADES,'trade:');
+  if ('ships' in I) o.ships=keep(o.ships,ROUTES,'route:');
+  if ('docks' in I) o.docks=clamp(Math.floor(num(o.docks,1)),1,DOCK_BUY.length);
+  if ('lv' in I) o.lv=clamp(Math.floor(num(o.lv,1)),1,OIL_UP.length-1);
+  if ('job' in I && o.job!=null && !(isObj(o.job) && own(OIL_JOBS,o.job.k) && typeof o.job.at==='number')){ if (isObj(o.job) && typeof o.job.k==='string') unkx.push('oil:'+o.job.k); o.job=null; }
 }
 // Fixed facilities belong to the map, not to the save: whatever position a save (or a friend's town) has for one, it
 // stands at TYPES[k].fx (e.g. the oil rig moved out to sea).
 function placeFixed(objs){ for (const o of objs){ const T=TYPES[o.t]; if (T && T.cat==='fixed'){ o.x=T.fx[0]; o.y=T.fx[1]; } } return objs; }
 // land blocks owned on an older, smaller map: the old map becomes the coastal corner of the new one
 function upgradeOwned(old,shift){ const ow=Array(NB*NB).fill(false), ob=Math.round(Math.sqrt((old||[]).length))||6, d=shift/BLK;
-  for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx]) ow[(by+d)*NB+bx+d]=true; return ow; }
-function fitTerrain(s){
+  for (let by=0;by<ob;by++) for (let bx=0;bx<ob;bx++) if (old[by*ob+bx] && by+d<NB && bx+d<NB) ow[(by+d)*NB+bx+d]=true; return ow; }
+// Things standing on mountains, sea, rails or a fixed facility's spot are refunded (decorations go to the store). check: objects
+// whose type this version only now knows; they come back unless something was built on their spot meanwhile.
+// Returns what was moved out, so the player can be told.
+function fitTerrain(s,check){
+  const rep={n:0,coins:0,inv:0}, out=(o,T)=>{ rep.n++; if (T.cat==='decor'){ s.inv[o.t]=(s.inv[o.t]||0)+1; rep.inv++; } else if (T.cost){ s.coins+=T.cost; rep.coins+=T.cost; } return false; };
   for (const k of FIXED) if (!s.objs.some(o=>o.t===k)) s.objs.push({id:s.nid++, t:k, x:TYPES[k].fx[0], y:TYPES[k].fx[1], b:0, open:false, ...FACILITIES[k].init()});
   placeFixed(s.objs);
   const fx=new Set();
   for (const o of s.objs){ const T=TYPES[o.t]; if (T.cat==='fixed') for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) if (inMap(o.x+dx,o.y+dy)) fx.add((o.y+dy)*N+o.x+dx); }
   s.objs=s.objs.filter(o=>{ const T=TYPES[o.t]; if (T.cat==='fixed') return true;
     for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy;
-      if ((!buildable(X,Y) && !(o.t==='road' && TERR[Y*N+X]===2)) || fx.has(Y*N+X)){ if (T.cat==='decor') s.inv[o.t]=(s.inv[o.t]||0)+1; else if (T.cost) s.coins+=T.cost; return false; } }
+      if ((!buildable(X,Y) && !(o.t==='road' && TERR[Y*N+X]===2)) || fx.has(Y*N+X)) return out(o,T); }
     return true; });
+  if (check && check.size){
+    const occ=new Uint8Array(N*N), each=(o,f)=>{ const T=TYPES[o.t]; for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) if (inMap(o.x+dx,o.y+dy) && f((o.y+dy)*N+o.x+dx)) return true; return false; };
+    for (const o of s.objs) if (!check.has(o)) each(o,i=>{ occ[i]=1; });
+    s.objs=s.objs.filter(o=>{ if (!check.has(o)) return true; if (each(o,i=>occ[i])) return out(o,TYPES[o.t]); each(o,i=>{ occ[i]=1; }); return true; });
+  }
+  return rep;
 }
 // the lucky tree came later: an older town gets it on the free 3x3 spot of its own land nearest the town hall, else in the store
 function plantLuckyTree(s){
@@ -501,9 +625,56 @@ function plantLuckyTree(s){
   }
   if (best) s.objs.push({id:s.nid++, t:'luckytree', x:best[0], y:best[1], b:0}); else s.inv.luckytree=1;
 }
-function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
-function load(){ try{ const t = localStorage.getItem(SAVE_KEY); return t?JSON.parse(t):null; }catch(e){ return null; } }
-let dirty = false; const touch = () => { dirty = true; if (S) S.ts = Date.now(); };
+// ---- saving in this browser, backups, sync bookkeeping
+const BAK_KEY='sunnytown.save.bak', BROKEN_KEY='sunnytown.save.broken', TRIED_KEY='sunnytown.unk';
+let storeBad=false, storeSaid=false;
+// Writes the town to this browser. Not while another tab is the writer (TAB) or while this page is older than the town (TOWN).
+// A failure (private mode, blocked site data, full storage) shows the storage banner and a toast once.
+function save(){
+  if (!S || !TAB.writer || TOWN.stale) return false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); if (storeBad){ storeBad=false; storeBanner(); } return true; }
+  catch(e){ storeBad=true; storeBanner(); if (!storeSaid){ storeSaid=true; toast('进度没能存进这个浏览器'); } return false; }
+}
+function loadRaw(){ try { return localStorage.getItem(SAVE_KEY); } catch(e){ return null; } }
+function load(){ try { const t=loadRaw(); return t?JSON.parse(t):null; } catch(e){ return null; } }
+function storageOK(){ try { localStorage.setItem('sunnytown.probe','1'); localStorage.removeItem('sunnytown.probe'); return true; } catch(e){ return false; } }
+// One backup slot: the town last replaced on this device (by a cloud copy the player picked, a save code, a reset).
+// 设置 can swap it back. Routine syncing never writes it.
+const isFresh = s => (s.level||1)<=1 && (s.q||0)<=1;
+function backupTown(s,why){
+  if (!s || !TAB.writer || ((s.level||1)<=1 && !s.q && !s.xp)) return;
+  try { localStorage.setItem(BAK_KEY, JSON.stringify({at:Date.now(), why, save:s})); } catch(e){}
+}
+function readBackup(){ try { const b=JSON.parse(localStorage.getItem(BAK_KEY)||'null'); return isObj(b) && isObj(b.save) && Array.isArray(b.save.objs) ? b : null; } catch(e){ return null; } }
+// A page older than the town in it (a cached copy of the game meets a save from the new one) must not save or upload: it
+// would lose what it cannot read. TRIED_KEY holds the keys still unknown right after updating (content taken out of the
+// game), which then no longer stop it.
+const TOWN = {stale:false, keys:[], tried(keys){ try { return keys.join()===localStorage.getItem(TRIED_KEY); } catch(e){ return false; } }};
+const giftKnown = g => ['energy','coins','goods','ticket'].includes(g.k) ? typeof g.n==='number' : g.k==='mat' ? own(MATERIALS,g.it) : g.k==='item' && own(TYPES,g.it);
+function unknownKeys(s){
+  const u=new Set((MIG.get(s)||{}).unk||[]);
+  for (const o of s.unk||[]) u.add(o.t);
+  for (const k in s.inv) if (!own(TYPES,k)) u.add(k);
+  for (const g of s.gifts) if (!giftKnown(g)) u.add('gift:'+(g.it||g.k));
+  for (const o of s.objs) if (o.cx) u.add('crop:'+o.cx);
+  return [...u].sort();
+}
+// Has a been played somewhere b has not? Level, quests and every action counter only ever go up, so any one of them being
+// higher means a has progress that b lacks (both can be true: two copies that went separate ways).
+function playedMore(a,b){
+  if ((a.level||1)>(b.level||1) || (a.q||0)>(b.q||0)) return true;
+  const sa=a.stats||{}, sb=b.stats||{}, ba=sa.built||{}, bb=sb.built||{};
+  for (const k in sa) if (typeof sa[k]==='number' && sa[k]>(+sb[k]||0)) return true;
+  for (const k in ba) if ((+ba[k]||0)>(+bb[k]||0)) return true;
+  return false;
+}
+const rid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let dirty = false;
+// touch(): the player changed the town, which counts as progress to upload (S.ch). touchSoft(): daily housekeeping (the day's
+// gifts, the wheel popping up) that another device would redo by itself, so it never makes two copies of a town "different".
+const touch = () => { dirty = true; if (S){ S.ts = Date.now(); S.ch = (S.ch||0)+1; } };
+const touchSoft = () => { dirty = true; if (S) S.ts = Date.now(); };
+const changedHere = () => (S.ch||0)!==(S.syncCh||0);
 
 /* ================= worlds ================= */
 function makeWorld(objs, ownedFn, home){
@@ -8387,7 +8558,7 @@ function updatePeds(dt){
 /* ================= game actions ================= */
 /* ---- collections: items found while playing; a full set of 5 is exchanged for a rare building ---- */
 function maybeDrop(from,o){
-  const day=dayKey(); if (!S.colDay || S.colDay.d!==day) S.colDay={d:day,n:{}};
+  const day=today(); if (!S.colDay || !(dayVal(S.colDay.d)>=day)) S.colDay={d:day,n:{}};
   for (const k in COLLECTIONS){ const C=COLLECTIONS[k]; if (C.from!==from || (S.colDay.n[k]||0)>=(C.daily||2) || Math.random()>=C.p) continue;
     S.colDay.n[k]=(S.colDay.n[k]||0)+1; dropItem(k,o,'捡到');
   }
@@ -8413,13 +8584,13 @@ function redeemSet(k){
   if (sheetKind) renderSheet();
 }
 function rareModal(k,head,line){
-  showModal(`<img class="rare" alt="" src="${preview(k)}"><div class="big">${head}</div><p>${line}。它已经放进仓库。</p><div class="row2"><button class="btn sun" data-act="placeRare" data-v="${k}">现在就摆</button><button class="btn soft" data-act="closeModal">稍后再摆</button></div>`);
+  queueModal(`<img class="rare" alt="" src="${preview(k)}"><div class="big">${head}</div><p>${line}。它已经放进仓库。</p><div class="row2"><button class="btn sun" data-act="placeRare" data-v="${k}">现在就摆</button><button class="btn soft" data-act="closeModal">稍后再摆</button></div>`);
 }
 
 /* ---- lottery: the lucky blossom tree (a free draw a day, then tickets or coins) and the daily wheel ---- */
 const prizeN = p => typeof p.n==='function' ? p.n(S.level) : p.n;
 const PRIZE_NAME = {coins:'金币', energy:'体力', goods:'货物', xp:'经验', ticket:'抽奖券', col:'收藏品', decor:'装饰', rare:'稀有建筑'};
-const luckyFree = () => S.lucky.d===dayKey() ? Math.max(0, LUCKY.free-S.lucky.n) : LUCKY.free;
+const luckyFree = () => dayVal(S.lucky.d)>=today() ? Math.max(0, LUCKY.free-S.lucky.n) : LUCKY.free;
 const luckyCost = () => LUCKY.coins(S.level);
 const rarePool = () => { const p=LUCKY.prizes.find(p=>p.k==='rare'), ks=((p&&p.it)||[]).filter(k=>TYPES[k]); return ks.length ? ks : Object.keys(TYPES).filter(k=>TYPES[k].rare); };
 const decorPool = () => {   // festival decor first (any season), like a tree that keeps past festivals' pieces in its pool
@@ -8451,7 +8622,7 @@ function openLucky(o){ closeCard(); sheetTarget=o.id; openSheet('lucky'); }
 function luckyDraw(how){
   const o=S.objs.find(o=>o.t==='luckytree'); if (luckyBusy || !o) return;
   if (how==='auto') how = luckyFree()>0 ? 'free' : S.tickets>0 ? 'ticket' : 'coins';
-  if (how==='free'){ if (luckyFree()<=0) return; const d=dayKey(); if (S.lucky.d!==d){ S.lucky.d=d; S.lucky.n=0; } S.lucky.n++; }
+  if (how==='free'){ if (luckyFree()<=0) return; const d=today(); if (dayVal(S.lucky.d)<d){ S.lucky.d=d; S.lucky.n=0; } S.lucky.n++; }
   else if (how==='ticket'){ if (S.tickets<1){ toast('没有抽奖券了。每日转盘、升级和好友礼物都会送券'); return; } S.tickets--; }
   else { const c=luckyCost(); if (S.coins<c){ toast(`金币不够：抽一次要 ${fmtNum(c)} 金币`); return; } S.coins-=c; float(o,`-${fmtNum(c)}`,COL.bad); }
   const ri=LUCKY.prizes.findIndex(p=>p.k==='rare'), i = S.lucky.pity>=LUCKY.pity-1 ? ri : pickW(LUCKY.prizes);
@@ -8478,28 +8649,36 @@ function drawLucky(title,body){
     <p class="note lodds">概率：${ps.map(p=>`${PRIZE_NAME[p.k]} ${Math.round(p.w/sum*100)}%`).join(' · ')}</p>`;
 }
 // daily wheel: S.wheel = {d: day of the last spin, s: which day of the 7-day streak that was, shown: day it last popped up}
-const wheelReady = () => S.wheel.d!==dayKey();
-const streakNext = () => S.wheel.d===dayKey(Date.now()-86400000) ? S.wheel.s%7+1 : 1;
+const wheelReady = () => dayVal(S.wheel.d)<today();
+const streakNext = () => dayVal(S.wheel.d)===today()-1 ? S.wheel.s%7+1 : 1;
 let wheelRot=0, wheelBusy=false;
 function wheelBadge(){ const b=$('wheelBadge'); if (b) b.hidden=!wheelReady(); }
 function streakHTML(){
   const today = wheelReady() ? streakNext() : S.wheel.s, done = wheelReady() ? today-1 : today;
   return WHEEL.streak.map((b,i)=>`<i class="${i<done?'done':''}${i===today-1?' now':''}">${i+1}${b?`<svg class="ic"><use href="#i-ticket"/></svg>`:''}</i>`).join('');
 }
-function openWheel(){
-  S.wheel.shown=dayKey(); touch();
+function openWheel(){ showModal(wheelHTML(),'',{kind:'wheel'}); }
+// the day's first visit: the wheel pops up once the other windows are closed (skipped if it was spun meanwhile)
+let wheelSeen=false;   // the player closed the wheel that popped up: once per page is enough
+function maybeWheel(){
+  setTimeout(()=>{ if (wheelSeen || !S.welcomed || !wheelReady() || dayVal(S.wheel.shown)>=today() || modalOpen('wheel') || TAB.paused) return;
+    queueModal(wheelHTML,'',{kind:'wheel', skip:()=>!wheelReady()}); }, 900);
+}
+function wheelHTML(){
+  S.wheel.shown=Math.max(dayVal(S.wheel.shown),today()); touchSoft();
   const ps=WHEEL.prizes, seg=360/ps.length, ready=wheelReady();
   const grad=ps.map((p,i)=>`${p.col} ${i*seg}deg ${(i+1)*seg}deg`).join(',');
   const labels=ps.map((p,i)=>`<span style="transform:translate(-50%,-50%) rotate(${i*seg+seg/2}deg) translateY(-78px)">${prizeIcon(p)}<b>${prizeLabel(p)}</b></span>`).join('');
-  showModal(`<div class="big">每日转盘</div><p>每天免费转一次。连着每天来转，第 3 天和第 7 天还有抽奖券。</p>
+  return `<div class="big">每日转盘</div><p>每天免费转一次。连着每天来转，第 3 天和第 7 天还有抽奖券。</p>
     <div class="wheel"><div class="wd" id="wheelDisc" style="background:conic-gradient(${grad});transform:rotate(${wheelRot}deg)">${labels}</div><div class="wp"></div><button class="wgo" data-act="spinWheel" ${ready?'':'disabled'}>${ready?'转':'明天'}</button></div>
     <div class="streak" id="wheelStreak">${streakHTML()}</div><div class="wres" id="wheelRes">${ready?'':'今天已经转过了，明天再来'}</div>
-    <button class="btn soft" data-act="closeModal">关闭</button>`);
+    <button class="btn soft" data-act="closeModal">关闭</button>`;
 }
 function spinWheel(){
-  if (wheelBusy || !wheelReady()) return;
+  if (wheelBusy) return;
+  if (!wheelReady()){ if ($('wheelDisc')) showModal(wheelHTML(),'',{kind:'wheel'}); return; }   // e.g. the town was replaced by a copy that already spun today
   const ps=WHEEL.prizes, seg=360/ps.length, i=pickW(ps), day=streakNext(), B=WHEEL.streak[day-1];
-  S.wheel.d=dayKey(); S.wheel.s=day; S.stats.wheel++;
+  S.wheel.d=today(); S.wheel.s=day; S.stats.wheel++;
   const res=grantPrize(ps[i],null); let extra='';
   if (B){ extra=grantPrize(B,null).text; if (B.coins){ const c=B.coins(S.level); S.coins+=c; extra+=`、金币 +${fmtNum(c)}`; } }
   touch(); wheelBadge();
@@ -8531,9 +8710,13 @@ function onLevelUp(l){
   const bonus=50*l; S.coins+=bonus; S.tickets++; S.energy=Math.max(S.energy,maxEnergy());
   const un=[...Object.values(TYPES).filter(T=>T.lv===l).map(T=>T.name), ...Object.values(CROPS).filter(C=>C.lv===l).map(C=>C.name)];
   const remind=regRemind(l); if (remind) S.regAsk=(S.regAsk||0)+1;
-  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币和 1 张抽奖券，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}${remind?regBlock():''}<button class="btn${remind?' soft':''}" data-act="closeModal">继续经营</button>`);
+  // several levels at once, or while another window is open, make one level-up window
+  const e=[modalCur,...modalQ].find(x=>x && x.kind==='lv');
+  if (e){ const d=e.data; d.l=l; d.bonus+=bonus; d.tickets++; d.un.push(...un); d.remind=d.remind||remind; if (e===modalCur) paintModal(e); }
+  else { const d={l, bonus, tickets:1, un, remind}; queueModal(()=>lvHTML(d),'',{kind:'lv', data:d}); }
   burst();
 }
+const lvHTML = d => `<div class="lvb">${d.l}</div><div class="big">升级啦</div><p>奖励 <b>${fmtNum(d.bonus)}</b> 金币和 ${d.tickets} 张抽奖券，体力已回满。</p>${d.un.length?`<p>新解锁：<b>${d.un.join('、')}</b></p>`:''}${d.remind?regBlock():''}<button class="btn${d.remind?' soft':''}" data-act="closeModal">继续经营</button>`;
 function addEnergy(n){ S.energy = Math.max(S.energy, Math.min(S.energy+n, maxEnergy()*2)); }
 function spendEnergy(o){ if (S.energy<1){ toast('体力不足。体力每分钟恢复 1 点，也可以去好友家帮忙获得。'); return false; } S.energy--; float(o,'-1 体力',COL.energy,-18); return true; }
 function buildStep(o){
@@ -8606,7 +8789,7 @@ function paintRoad(tl){
 }
 function demolish(o){
   const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall' || T.keep) return;   // fixed facilities and the town hall stay
-  if (T.rare) return storeObj(o);   // rare buildings can't be bought back: they go to the store instead
+  if (T.rare || o.free) return storeObj(o);   // rare buildings can't be bought back, gifts and prizes weren't paid for: back to the store
   const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
   S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
   removeObj(o); touch(); toast(`拆除了${T.name}${back?`，返还 ${back} 金币`:''}`);
@@ -8717,9 +8900,9 @@ const matsWanted = () => { const out=[]; for (const o of S.objs){ const nd=TYPES
   for (const k in nd.mats) if ((S.mats[k]||0)<nd.mats[k]) out.push(k); } return out; };
 const matIc = k => `<svg class="ic mat"><use href="#m-${k}"/></svg>`;
 function matFree(){
-  if (S.matDay===dayKey()){ toast('今天的免费建材领过了，明天再来'); return; }
+  if (dayVal(S.matDay)>=today()){ toast('今天的免费建材领过了，明天再来'); return; }
   const want=matsWanted(), k=want.length ? pickOne(want) : pickOne(Object.keys(MATERIALS));
-  S.mats[k]=(S.mats[k]||0)+1; S.matDay=dayKey(); toast(`领到建材：${MATERIALS[k].name}`); touch(); if (sheetKind) renderSheet(); refreshCard();
+  S.mats[k]=(S.mats[k]||0)+1; S.matDay=today(); toast(`领到建材：${MATERIALS[k].name}`); touch(); if (sheetKind) renderSheet(); refreshCard();
 }
 function matBuy(k){
   const M=MATERIALS[k]; if (!M) return;
@@ -8729,7 +8912,7 @@ function matBuy(k){
 function drawMats(title,body){
   const o=HW.byId.get(sheetTarget), T=o&&TYPES[o.t], nd=T&&T.need; if (!o || o.open || !nd.mats){ closeSheet(); return; }
   title.textContent=`重建${T.name}`;
-  const own=fixedLand(o), lvOk=S.level>=nd.lv, miss=matsMissing(nd), free=S.matDay!==dayKey();
+  const own=fixedLand(o), lvOk=S.level>=nd.lv, miss=matsMissing(nd), free=dayVal(S.matDay)<today();
   body.innerHTML=`<p class="note">集齐下面的建材就能重建${T.name}。好友每天寄来的礼物里会有建材，每天也能免费领 1 件，急用的话直接花金币买。</p>
     <div class="mats">${Object.entries(nd.mats).map(([k,n])=>{ const have=S.mats[k]||0, M=MATERIALS[k];
       return `<div class="mtile${have>=n?' ok':''}">${matIc(k)}<b>${M.name}</b><span>${Math.min(have,n)}/${n}</span>${have>=n?'<i>齐了</i>':`<button class="btn soft" data-act="matBuy" data-v="${k}" ${S.coins>=M.coins?'':'disabled'}>${coinIc}${M.coins}</button>`}</div>`; }).join('')}</div>
@@ -8839,7 +9022,7 @@ const LV_COL = ['#4C9E44','#F08A24','#D23A3A'];
 const caseName = (kind,k) => `${k} 级${CASES[kind][k-1].name}`;
 const caseLive = p => !!p && !p.stop && !p.gone;
 function medCap(){ let n=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.beds && isBuilt(d)) n+=facStat(d,'beds'); } return n; }
-function medLeft(){ const d=dayKey(); if (S.med.day!==d) S.med={day:d,n:0}; return medCap()-S.med.n; }
+function medLeft(){ const d=today(); if (!(dayVal(S.med.day)>=d)) S.med={day:d,n:0}; return medCap()-S.med.n; }
 function pickCaseLevel(kind,ok){
   const L=CASES[kind], c=[]; let tot=0;
   for (let k=1;k<=L.length;k++) if (S.level>=L[k-1].from && ok(k)){ c.push(k); tot+=L[k-1].w; }
@@ -8847,13 +9030,13 @@ function pickCaseLevel(kind,ok){
 }
 function tickEvents(){
   const t=Date.now(), th=EV.thief, pa=EV.patient;
-  if (caseLive(th) && !document.hidden){
+  if (caseLive(th) && !evAwayAt){
     const o=HW.byId.get(th.home);
     if (!o) thiefLeaves(th,null);
     else if (svcLevel(o,'safety')>=th.k) thiefLeaves(th,`${caseName('thief',th.k)}看到派出所，吓跑了`);
     else if (t>th.until) thiefStrikes(th,o);
   }
-  if (caseLive(pa) && t>pa.until){ pa.stop=true; pa.life=pa.age+1; }   // went home on his own
+  if (caseLive(pa) && !evAwayAt && t>pa.until){ pa.stop=true; pa.life=pa.age+1; }   // went home on his own
   if (!EV.next){ EV.next=t+90000; return; }
   if (t<EV.next || document.hidden || !VW || !VW.home) return;
   EV.next=t+(240+Math.random()*360)*1000;
@@ -8929,10 +9112,15 @@ function healPatient(p){
   EV.patient=null; p.kind=null; p.L=p.base; p.sp=p.base.sp; p.life=p.age+18; if (pedWorld===HW) peds.push(p);   // better already: walks on, healthy
   toast(`把${caseName('patient',k)}的居民送到了${facLevel(fac)} 级${TYPES[fac.t].name}，康复了！今天还能救治 ${Math.max(0,medLeft())} 人`); touch();
 }
-// time spent hidden (another tab, phone locked) does not count against the player
-let evHiddenAt=0;
-document.addEventListener('visibilitychange',()=>{ if (document.hidden){ evHiddenAt=Date.now(); return; } if (!evHiddenAt) return; const d=Date.now()-evHiddenAt; evHiddenAt=0;
-  for (const p of [EV.thief,EV.patient]) if (p && p.until) p.until+=d; });
+// time away from the town (another tab, phone locked, visiting a friend) does not count against the player: the thief's and
+// the patient's clocks stop meanwhile
+let evAwayAt=0;
+function evAway(){
+  if (document.hidden || (VW && !VW.home)){ if (!evAwayAt) evAwayAt=Date.now(); return; }
+  if (!evAwayAt) return; const d=Date.now()-evAwayAt; evAwayAt=0;
+  for (const p of [EV.thief,EV.patient]) if (p && p.until) p.until+=d;
+}
+document.addEventListener('visibilitychange',evAway);
 // on the map: a bubble over the head (icon, level, time left) and, when the person is off screen, a marker at the edge
 function drawCaseBubble(p,t,now,bs){
   const [x,y]=pedXY(p), q=P(x,y), cy=q[1]-p.L.top_-6-16*bs+(reduceMotion?0:Math.sin(t*3)*1.6), s=p.kind==='thief'&&!reduceMotion?bs*(1.06+Math.sin(t*9)*0.06):bs;
@@ -9019,7 +9207,7 @@ function genTown(nb){
   const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
 }
 function nbWorld(id){ if (!nbWorlds[id]) nbWorlds[id]=genTown(NEIGHBORS.find(n=>n.id===id)); return nbWorlds[id]; }
-function resetNbDay(){ const d=dayKey(); if (S.nb.day!==d){ S.nb={day:d,d:{}}; touch(); } }
+function resetNbDay(){ const d=today(); if (!(dayVal(S.nb.day)>=d)){ S.nb={day:d,d:{}}; touchSoft(); } }
 function nbHelp(id){
   resetNbDay();
   if (!S.nb.d[id]){
@@ -9046,9 +9234,9 @@ function rewardHelp(nb,o,h){
   toast(`你帮${nb.name}${verb}`); touch(); renderVisit();
 }
 function dailyGifts(){
-  const d=dayKey(), t=Date.now();
+  const d=today(), t=Date.now();
   S.gifts=S.gifts.filter(g=>t-g.at<7*86400000);
-  if (S.giftDay===d) return;
+  if (dayVal(S.giftDay)>=d) return;
   S.giftDay=d;
   for (const nb of NEIGHBORS){
     const r=Math.random(), want=matsWanted(); let g;
@@ -9058,11 +9246,11 @@ function dailyGifts(){
     S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
     if (Math.random()<0.4){ const k=1+Math.floor(Math.random()*3); S.gifts.push({id:S.gid++,from:nb.id,at:t,k:'coins',n:k*(10+2*S.level),note:`帮你忙了 ${k} 次`}); }
   }
-  touch();
+  touchSoft();
 }
 function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:g.k==='ticket'?`抽奖券 +${g.n}`:g.k==='mat'?`建材：${MATERIALS[g.it].name} ×${g.n}`:`装饰：${TYPES[g.it].name}`; }
 function takeGift(id){
-  const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
+  const i=S.gifts.findIndex(g=>g.id===id); if (i<0 || !giftKnown(S.gifts[i])) return; const g=S.gifts[i];
   if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else if (g.k==='mat') S.mats[g.it]=(S.mats[g.it]||0)+g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
   S.gifts.splice(i,1); touch();
 }
@@ -9116,7 +9304,7 @@ function confirmPlace(){
   if (placing.inv){
     if (!(S.inv[placing.t]>0)){ setMode('select'); return; }
     S.inv[placing.t]--; if (!S.inv[placing.t]) delete S.inv[placing.t];
-    const o=addObj(placing.t,ghost.x,ghost.y); puff(o); touch();
+    const o=addObj(placing.t,ghost.x,ghost.y); o.free=1; puff(o); touch();   // from the store: taking it down puts it back there, no coins
     if (!(S.inv[placing.t]>0)) setMode('select'); else renderModebar();
     return;
   }
@@ -9198,7 +9386,8 @@ function tap(sx,sy,ptype){
   closeCard();
 }
 window.addEventListener('keydown',e=>{
-  if (e.target.tagName==='TEXTAREA') return;
+  const tg=e.target, typing=tg && (tg.tagName==='INPUT' || tg.tagName==='TEXTAREA' || tg.tagName==='SELECT' || tg.isContentEditable);
+  if (typing){ if (e.key==='Escape') tg.blur(); return; }   // keys typed into a box are text, not map shortcuts
   if (e.key==='Escape'){ if (!$('modal').hidden) closeModal(); else if (!$('sheet').hidden) closeSheet(); else if (mode!=='select') setMode('select'); else closeCard(); }
   else if (e.key==='+'||e.key==='=') zoomAt(W/2,H/2,cam.z*1.2);
   else if (e.key==='-') zoomAt(W/2,H/2,cam.z/1.2);
@@ -9247,10 +9436,10 @@ function drawSheet(){
   if (sheetKind==='shop'){
     title.textContent='建造';
     tabs.hidden=false;
-    const invCount=Object.values(S.inv).reduce((a,b)=>a+b,0);
+    const invKeys=Object.keys(S.inv).filter(k=>S.inv[k]>0 && own(TYPES,k)), invCount=invKeys.reduce((a,k)=>a+S.inv[k],0);   // a newer version's items wait unseen
     tabs.innerHTML=['house','shop','farm','public','decor','fest','inv'].map(k=>`<button data-tab="${k}" class="${k===shopTab?'on':''}">${CAT[k]}${k==='inv'&&invCount?` · ${invCount}`:''}${k==='fest'&&Object.keys(FESTIVALS).some(f=>feOn(f))?'<i class="dot"></i>':''}</button>`).join('');
     if (shopTab==='inv'){
-      const ks=Object.keys(S.inv).filter(k=>S.inv[k]>0);
+      const ks=invKeys;
       body.innerHTML = ks.length ? `<div class="grid">${ks.map(k=>`<button class="item" data-inv="${k}"><span class="cnt">×${S.inv[k]}</span><img alt="" src="${preview(k)}"><span class="nm">${TYPES[k].name}</span><span class="st">${statLine(k)}</span><span class="cost">免费放置</span></button>`).join('')}</div>`
         : `<div class="empty">仓库是空的。邻居送的装饰、收起来的装饰都会放在这里。</div>`;
       return;
@@ -9291,8 +9480,8 @@ function drawSheet(){
   } else if (sheetKind==='gifts'){
     title.textContent='礼物箱';
     dailyGifts();
-    const t=Date.now();
-    body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=g.name?{name:g.name,col:avaCol(g.from)}:(NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]); const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
+    const t=Date.now(), gifts=S.gifts.filter(giftKnown);
+    body.innerHTML = gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${gifts.map(g=>{ const nb=g.name?{name:g.name,col:avaCol(g.from)}:(NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]); const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
       return `<div class="row"><span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${esc(nb.name)}${g.note?` · ${esc(g.note)}`:''} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
       : `<div class="empty">今天的礼物都收完了。明天邻居们还会再寄。</div>`;
   } else if (sheetKind==='guide'){
@@ -9306,10 +9495,10 @@ function drawSheet(){
     body.innerHTML = `<h3>提建议</h3><p class="note">觉得哪里不好玩、遇到了问题，或者想要什么新东西，都可以告诉我们。右下角的「建议」按钮随时能打开。</p><button class="btn" data-act="openFb">写建议</button>
       <h3>怎么玩</h3><p class="note">第一次玩，或者忘了某个功能怎么用，就打开玩法指南看看。右下角的「玩法」按钮随时都能打开。</p><button class="btn" data-act="openGuide">打开玩法指南</button>
       ${installHTML()}${NET.settingsHTML()}
-      <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
+      <h3>存档码</h3><p class="note">进度自动存在这个浏览器里${NET.on?'，也会同步到云端':''}。换设备时也可以复制存档码，在另一边粘贴读取。</p>
       <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
-      <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>`;
-    $('saveCode').value=encodeSave();
+      <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>${backupHTML()}`;
+    const ta=$('saveCode'); encodeSaveZ().then(c=>{ if (ta.isConnected) ta.value=c; }).catch(()=>{ ta.value=encodeSave(); });
   }
 }
 function statLine(k){
@@ -9323,8 +9512,20 @@ function statLine(k){
   if (T.cat==='farm') return '种植作物，收获货物';
   return '';
 }
-function encodeSave(){ const b=new TextEncoder().encode(JSON.stringify(S)); let s=''; for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
-function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }
+// Save codes: 'Z1' + base64 of the gzipped town (about a quarter of the old length, easier to paste on a phone). Codes of the
+// old form (plain base64 of the JSON) still load.
+const b64 = u8 => { let s=''; for (let i=0;i<u8.length;i+=8192) s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192)); return btoa(s); };
+const unb64 = t => Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+function encodeSave(){ return b64(new TextEncoder().encode(JSON.stringify(S))); }
+async function encodeSaveZ(){
+  if (!window.CompressionStream) return encodeSave();
+  return 'Z1'+b64(new Uint8Array(await new Response(new Blob([JSON.stringify(S)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+}
+async function decodeSave(txt){
+  txt=String(txt||'').replace(/\s+/g,'');
+  if (txt.startsWith('Z1')) return JSON.parse(await new Response(new Blob([unb64(txt.slice(2))]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+  return JSON.parse(new TextDecoder().decode(unb64(txt)));
+}
 
 /* ================= welcome and sign-up ================= */
 // The first visit offers to register (bind an email to the guest account), to log in to a town made elsewhere,
@@ -9358,7 +9559,7 @@ async function regAct(kind, btn){
   const em=esc(String(email).trim());
   showModal(kind==='bind'
     ? `<div class="big">快好了</div><p>确认邮件已发到 <b>${em}</b>。点开邮件里的链接，注册就完成了。</p><p class="note">没收到的话看看垃圾邮件，也可以之后在「设置」里重发。</p><button class="btn" data-act="closeModal">开始经营</button>`
-    : `<div class="big">去收邮件吧</div><p>登录邮件已发到 <b>${em}</b>。在这台设备上点开邮件里的链接，就会读取你的小镇。</p><button class="btn soft" data-act="closeModal">好的</button>`);
+    : `<div class="big">去收邮件吧</div><p>登录邮件已发到 <b>${em}</b>。在这台设备上点开邮件里的链接，就会读取你的小镇。</p>${NET.codeHTML('regCode','regCode',String(email).trim())}<button class="btn soft" data-act="closeModal">好的</button>`);
 }
 
 /* ================= feedback ================= */
@@ -9494,7 +9695,7 @@ function renderCard(){
   } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
   if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
-  if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare && !T.keep){
+  if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare && !T.keep && !o.free){
     const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
     acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
   }
@@ -9516,7 +9717,7 @@ function updateHUD(){
   setHTML('energyT', S.energy<mx ? fmtClock((REGEN-(Date.now()-S.eAt))/1000) : '');
   setHTML('pop',`${ps.pop}/${ps.cap}`);
   const st=starsOf(ps.pop); setHTML('stars','★'.repeat(st)+`<span>${'★'.repeat(5-st)}</span>`);
-  const gc=S.gifts.length; const gb=$('giftBadge'); gb.hidden=!gc; setHTML('giftBadge',String(gc));
+  const gc=S.gifts.filter(giftKnown).length; const gb=$('giftBadge'); gb.hidden=!gc; setHTML('giftBadge',String(gc));
 }
 function fmtClock(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 let questMin=false;
@@ -9548,11 +9749,33 @@ function visit(id){
 }
 function showTown(w){
   closeSheet(); setMode('select'); VW=w; centerOn(HOME_X,HOME_Y); cam.z=Math.max(cam.z,0.8);
-  renderVisit(); renderQuest(); renderModebar();
+  renderVisit(); renderQuest(); renderModebar(); evAway();
 }
-function goHome(){ VW=HW; centerOn(HOME_X,HOME_Y); renderVisit(); renderQuest(); renderModebar(); }
-function showModal(html,cls){ const m=$('modal'); m.innerHTML=`<div class="box${cls?' '+cls:''}">${html}</div>`; m.hidden=false; }
-function closeModal(){ const m=$('modal'), v=m.querySelector('video'); if (v) v.pause(); m.hidden=true; }
+function goHome(){ VW=HW; centerOn(HOME_X,HOME_Y); renderVisit(); renderQuest(); renderModebar(); evAway(); }
+// One window at a time. showModal() replaces the open window (the player moved on inside it). queueModal() waits until the
+// open one is closed (a level-up during the wheel, a prize after a level-up). A locked window is a choice the player has to
+// make: Esc does not close it and it goes before the others; top puts it in front of everything (another tab took over).
+// html may be a function, called when the window is actually shown; skip() drops a queued window that no longer applies.
+let modalCur=null; const modalQ=[];
+function paintModal(e){ const m=$('modal'); m.innerHTML=`<div class="box${e.cls?' '+e.cls:''}">${typeof e.html==='function'?e.html():e.html}</div>`; m.hidden=false; modalCur=e; }
+function showModal(html,cls,opt){ if (modalCur && modalCur.lock && !$('modal').hidden && !(opt && (opt.lock||opt.top))) return queueModal(html,cls,opt); paintModal({html,cls,...opt}); }
+function queueModal(html,cls,opt){
+  const e={html,cls,...opt};
+  if (!modalCur || $('modal').hidden) return paintModal(e);
+  if (e.top || (e.lock && !modalCur.lock)){ modalQ.unshift(modalCur); return paintModal(e); }
+  if (e.lock){ const i=modalQ.findIndex(x=>!x.lock); modalQ.splice(i<0?modalQ.length:i,0,e); return; }
+  modalQ.push(e);
+}
+function closeModal(force){
+  if (modalCur && modalCur.lock && force!==true) return;
+  if (modalCur && modalCur.kind==='wheel') wheelSeen=true;
+  const m=$('modal'), v=m.querySelector('video'); if (v) v.pause();
+  m.hidden=true; modalCur=null;
+  while (modalQ.length){ const n=modalQ.shift(); if (n.skip && n.skip()) continue; paintModal(n); break; }
+}
+// a different town was put in place: windows about the old one go, choices the player still has to make stay
+function clearModals(){ for (let i=modalQ.length-1;i>=0;i--) if (!modalQ[i].lock) modalQ.splice(i,1); if (modalCur && !modalCur.lock){ const w=modalCur.kind==='wheel'; closeModal(); if (w) wheelSeen=false; } }
+const modalOpen = kind => [modalCur,...modalQ].some(e=>e && e.kind===kind);
 
 /* ================= install (PWA) ================= */
 let installEvt=null;
@@ -9574,42 +9797,72 @@ const avaCol = id => AVA[strHash(String(id))%AVA.length];
 const GIFT_ITEMS = ['tree','flowers','bench','sakura'];
 const NET_ERR = {code_not_found:'没有找到这个好友码', own_code:'这是你自己的好友码', too_many_friends:'好友已经满 100 人了',
   not_friend:'你们还不是好友', bad_name:'名字要 1 到 12 个字', bad_save:'存档太大，上传失败'};
+const isNetErr = e => e instanceof TypeError || /fetch|network|load failed|timed? ?out|offline|connection/i.test(String((e&&e.message)||e||''));
+// a function the backend does not have yet (supabase/migrations not run): PostgREST says PGRST202 / "Could not find the function"
+const noFn = e => /PGRST202|could not find the function|function .* does not exist/i.test(String((e&&e.code)||'')+' '+String((e&&e.message)||''));
 function loadScript(src){ return new Promise((ok,no)=>{ const el=document.createElement('script'); el.src=src; el.onload=ok; el.onerror=no; document.head.appendChild(el); }); }
-// Another player's save is untrusted: keep only known building types and plain numeric fields.
+// Another player's save is untrusted: keep only known building types and plain fields (what their town looks like).
 function cleanObjs(arr){
-  const out=[], seen=new Set();
+  const out=[], seen=new Set(), fin=v=>typeof v==='number' && isFinite(v);
+  const trips=(a,tab)=>Array.isArray(a) ? a.slice(0,12).map(v=>v && own(tab,v.k) && fin(v.at) ? {k:v.k, at:v.at, t0:fin(v.t0)?v.t0:v.at} : null) : undefined;
   if (!Array.isArray(arr)) return out;
   for (const o of arr){
-    if (!o || !Object.prototype.hasOwnProperty.call(TYPES,o.t)) continue;
+    if (!o || !own(TYPES,o.t)) continue;
     const id=o.id|0, x=o.x|0, y=o.y|0;
     if (id<=0 || seen.has(id) || (!inMap(x,y) && TYPES[o.t].cat!=='fixed')) continue;
     seen.add(id);
     const c={id, t:o.t, x, y, b:Number(o.b)||0};
-    for (const k of ['r','e','p','v','fs']) if (typeof o[k]==='number' && isFinite(o[k])) c[k]=o[k];
+    for (const k of ['r','e','p','v','fs','n']) if (fin(o[k])) c[k]=o[k];
+    for (const k of ['lv','up','docks']) if (fin(o[k])) c[k]=clamp(Math.floor(o[k]),0,9);   // shop stars, facility levels, docks
     if (o.s) c.s=1;
     if (o.open) c.open=true;
-    if (typeof o.c==='string' && Object.prototype.hasOwnProperty.call(CROPS,o.c)) c.c=o.c;
+    if (typeof o.c==='string' && own(CROPS,o.c)) c.c=o.c;
+    const tr=trips(o.trains,TRADES), sh=trips(o.ships,ROUTES); if (tr) c.trains=tr; if (sh) c.ships=sh;
+    if (o.job && own(OIL_JOBS,o.job.k) && fin(o.job.at)) c.job={k:o.job.k, at:o.job.at};
     out.push(c);
     if (out.length>=4000) break;
   }
   return out;
 }
+const agoText = (ms,now) => { const d=Math.max(0,(now||Date.now())-ms)/1000; if (!ms) return '还没有'; if (d<60) return '刚刚'; if (d<3600) return `${Math.floor(d/60)} 分钟前`; if (d<86400) return `${Math.floor(d/3600)} 小时前`;
+  const t=new Date(ms); return `${t.getMonth()+1}月${t.getDate()}日`; };
+function townPop(s){ let n=0; for (const o of s.objs||[]){ const T=own(TYPES,o.t)&&TYPES[o.t]; if (T && T.pop && (!T.steps || (o.b||0)>=T.steps)) n+=T.pop; } return n; }
+// Supabase sign-in errors in plain words
+function authErr(e,kind){
+  const m=String((e&&e.message)||e||''), c=String((e&&e.code)||''), st=e&&e.status;
+  if (st===429 || /rate.?limit|after \d+ seconds?|too many|over_email_send_rate_limit/i.test(m+' '+c)) return '发得太频繁了，请 1 分钟后再试';
+  if (isNetErr(e) || st===0) return '网络不太好，稍后再试';
+  if (kind==='code') return /expired|invalid|otp/i.test(m+' '+c) ? '验证码不对，或者已经过期了' : '登录没成功，稍后再试';
+  if (kind==='login' && /signups? not allowed|not found|otp_disabled|user_not_found|no user/i.test(m+' '+c)) return '这个邮箱还没有注册过小镇';
+  if (/already|registered|exists|email_exists/i.test(m+' '+c)) return '这个邮箱已经注册过别的小镇了，可以用它登录';
+  if (/invalid.*email|email.*invalid|validate|email_address_invalid/i.test(m+' '+c)) return '邮箱格式不对';
+  return '发送失败，稍后再试';
+}
 
 const NET = {
   cfg: window.SUNNY_CONFIG || {},
-  sb:null, user:null, me:null, friends:[], discover:[], state:'off', pushedTs:0, busy:false, timer:null,
+  sb:null, user:null, me:null, friends:[], discover:[], state:'off', busy:false, timer:null,
+  // The cloud save. mode 'rev': the backend keeps a revision number per save and only takes an upload made from the newest
+  // one (supabase/migrations/2026-11-30_sync_safety.sql). mode 'old': a backend from before that; the cloud save_ts then
+  // identifies a version. hold: two different towns, waiting for the player to pick one (nothing is uploaded meanwhile).
+  mode:'rev', hold:false, q:Promise.resolve(), pushedTs:-1, syncedAt:0, syncErr:'', saidBad:false, authBusy:false, loginMail:'',
   get on(){ return this.state==='on'; },
   configured(){ return !!(this.cfg.supabaseUrl && this.cfg.supabaseKey); },
-  async rpc(fn,args){ const {data,error}=await this.sb.rpc(fn,args||{}); if (error) throw error; return data; },
-  errText(e){ const m=String((e&&e.message)||''); for (const k in NET_ERR) if (m.includes(k)) return NET_ERR[k]; return '网络不太好，稍后再试'; },
+  // a call that hangs (a stalled connection) gives up after 20 s, so the sync steps queued behind it go on
+  async rpc(fn,args){ let t; const late=new Promise((_,no)=>{ t=setTimeout(()=>no(new Error('timeout: '+fn)),20000); });
+    try { const {data,error}=await Promise.race([this.sb.rpc(fn,args||{}), late]); if (error) throw error; return data; } finally { clearTimeout(t); } },
+  errText(e){ const m=String((e&&e.message)||''); for (const k in NET_ERR) if (m.includes(k)) return NET_ERR[k]; return isNetErr(e)?'网络不太好，稍后再试':'服务器出了点问题，稍后再试'; },
   refresh(){ if (sheetKind==='friends'||sheetKind==='settings'||sheetKind==='gifts') renderSheet(); if (VW && !VW.home) renderVisit(); },
+  // cloud-save steps (upload, check, adopt) run one after another, never two at once
+  run(f){ const p=this.q.then(()=>f()); this.q=p.catch(e=>console.warn('sync:',e)); return p; },
+  canSync(){ return !!this.me && (this.on || this.state==='connecting') && !this.hold && TAB.writer && !TOWN.stale && S.uid===this.me.id; },
 
   async boot(){
-    if (!this.configured() || this.state==='connecting' || this.on) return;
+    if (!this.configured() || this.state==='connecting' || this.on || !TAB.writer) return;
     this.state='connecting'; this.refresh();
     if (!this.timer){
       this.timer=setInterval(()=>this.tick(),30000);
-      document.addEventListener('visibilitychange',()=>{ if (!this.on) return; if (document.hidden) this.push(); else { this.pull(); this.loadFriends(); } });
+      document.addEventListener('visibilitychange',()=>{ if (!this.on || !TAB.writer) return; if (document.hidden) this.push(); else { this.poll(true); this.loadFriends(); } });
     }
     try {
       if (!window.supabase) await loadScript('vendor/supabase.js');
@@ -9617,7 +9870,7 @@ const NET = {
         this.sb=window.supabase.createClient(this.cfg.supabaseUrl, this.cfg.supabaseKey,
           {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true, storageKey:'sunnytown.auth'}});
         // Never await other auth calls inside this callback (supabase-js holds a lock); defer instead.
-        this.sb.auth.onAuthStateChange((ev,ses)=>{ const u=ses&&ses.user; if (!u || !this.user) return;
+        this.sb.auth.onAuthStateChange((ev,ses)=>{ const u=ses&&ses.user; if (!u || !this.user || !TAB.writer) return;   // a paused tab catches up when it takes over (resume)
           if (u.id!==this.user.id) setTimeout(()=>this.login(u).catch(e=>this.fail(e)),0);
           else { this.user=u; setTimeout(()=>this.refresh(),0); } });
       }
@@ -9627,38 +9880,123 @@ const NET = {
     } catch(e){ this.fail(e); }
   },
   fail(e){ console.warn('online:', e); this.state='error'; this.refresh(); },
-  tick(){ if (this.state==='error') return this.boot(); if (!this.on) return; this.push(); this.pull(); if (fbQueue().length) this.flushFeedback(); },
+  // this tab takes over from another one: same account as before? then just check the cloud; else log in again
+  async resume(){
+    if (!this.sb || !(this.on || this.state==='error')) return this.boot();
+    this.hold=false;
+    try { const {data:{session}}=await this.sb.auth.getSession(), u=session&&session.user;
+      if (u && (!this.user || u.id!==this.user.id)) return await this.login(u); } catch(e){ return this.fail(e); }
+    if (this.state==='error') return this.boot();
+    return this.poll(true);
+  },
+  tick(){ if (this.state==='error') return this.boot(); if (!this.on || !TAB.writer) return; this.push(); if (!document.hidden) this.poll(); if (fbQueue().length) this.flushFeedback(); },
 
   async login(u){
-    this.user=u; this.state='connecting';
-    const me=await this.rpc('st_me'); this.me=me;
-    const fresh = S.level<=1 && S.q<=1;
-    if (me.has_save && S.uid!==me.id){
-      if (fresh) await this.adopt('已读取云端的小镇');
-      else showModal(`<div class="big">云端有一座小镇</div><p>这个账号在云端有「${esc(me.town||'未命名')}」（${me.level} 级），这台设备上的小镇是 ${S.level} 级。要用哪一座？</p><p class="note">没选的那座会被覆盖。</p><div class="gpick"><button class="btn" data-act="useCloud">用云端的</button><button class="btn soft" data-act="useLocal">用这台设备的</button></div>`);
-    } else if (me.has_save && me.save_ts>(S.ts||0)) await this.adopt('已同步其他设备上的进度');
-    else { S.uid=me.id; if (!S.ts) S.ts=Date.now(); }
+    this.user=u; this.state='connecting'; this.hold=false; this.syncErr='';
+    for (let i=modalQ.length-1;i>=0;i--) if (modalQ[i].kind==='pick') modalQ.splice(i,1);   // a choice asked for another account no longer applies
+    if (modalCur && modalCur.kind==='pick') closeModal(true);
+    const me=await this.rpc('st_me'); this.me=me; srvClock(me.now);
+    this.mode = me.rev!=null ? 'rev' : 'old';
+    await this.run(()=>this.reconcile(me));
     this.state='on';
-    await Promise.all([this.loadFriends(), this.pull()]);
-    await this.push(true);
+    await Promise.all([this.loadFriends(), this.poll()]);
     if (fbQueue().length) this.flushFeedback();
+    this.refresh(); storeBanner();
+  },
+  base(t){ if (t.rev!=null) S.rev=t.rev; if (t.save_ts!=null) S.cts=t.save_ts; },
+  async town(){ try { return await this.rpc('st_town',{p_id:this.me.id}); } catch(e){ console.warn('town:', e); return null; } },
+  // Which town to keep when this device comes online. Device clocks are never compared: S.rev (S.cts on an old backend) is
+  // the cloud version this town was last synced with, and S.ch / S.syncCh count the changes made here since then.
+  async reconcile(me){
+    if (TOWN.stale) return;   // this page cannot read the town on this device: it waits for the update
+    if (!me.has_save){ S.uid=me.id; this.base(me); return this.push1(true); }
+    if (S.uid!==me.id){
+      if (isFresh(S)) return this.adopt(null,'已读取云端的小镇',false);
+      return this.ask(null,'这个账号在云端已经有一座小镇，这台设备上也有一座。');
+    }
+    if (this.mode==='rev' && S.rev==null && S.cts!=null && S.cts===me.save_ts) S.rev=me.rev;   // last synced while the backend was older
+    const mine=this.mode==='rev'?S.rev:S.cts, cur=this.mode==='rev'?me.rev:me.save_ts;
+    if (mine==null) return this.firstSync();
+    if (mine===cur) return changedHere() ? this.push1() : null;
+    return this.moved();
+  },
+  // A town saved by an older version of the game: no version to go by, so compare how far each copy has been played.
+  async firstSync(){
+    const t=await this.town(); if (!t || !t.save) return;
+    const c=migrate(t.save);
+    if (this.ours(t) || !playedMore(c,S)){ this.base(t); return this.push1(true); }
+    if (!playedMore(S,c)) return this.adopt(t,'已同步其他设备上的进度','同步之前这台设备上的小镇');
+    return this.ask(t,'这台设备上的小镇和云端的不一样。');
+  },
+  // the cloud copy was saved from somewhere else since this town was synced
+  async moved(t){
+    t=t||await this.town(); if (!t || !t.save) return;
+    if (this.ours(t)){ this.base(t); if (typeof t.save.ch==='number') S.syncCh=t.save.ch; return changedHere() ? this.push1() : null; }
+    if (!changedHere()) return this.adopt(t,'已同步其他设备上的进度',false);
+    return this.ask(t,'这台设备上有还没上传的进度，云端也被另一台设备更新过。');
+  },
+  // the cloud copy is this device's own last upload (its reply got lost, e.g. the page closed right after sending)
+  ours(t){ return !!(t.save && S.pid && t.save.pid===S.pid && t.save.uid===S.uid); },
+  async adopt(t,msg,bak){
+    t=t||await this.town();
+    if (!t || !t.save){ toast('没能读取云端的小镇，稍后再试'); return false; }
+    const ns=migrate(t.save), unk=unknownKeys(ns);
+    if (unk.length && !TOWN.tried(unk)){ this.hold=true; staleModal(unk); return 'stale'; }
+    ns.uid=this.me.id; ns.rev=t.rev; ns.cts=t.save_ts; ns.syncCh=ns.ch; ns.pid=rid();
+    if (ns.rev==null) delete ns.rev;
+    this.hold=false; swapTown(ns,msg,bak); this.pushedTs=S.ts; this.syncErr=''; this.syncedAt=Date.now();
+    if (S.inboxDone.length) this.ack(S.inboxDone.slice());
+    return true;
+  },
+  // Two different towns: show both and let the player pick. The one not picked is kept as this device's backup.
+  ask(t,why){
+    this.hold=true;
+    const me=this.me, c=t&&t.save?migrate(t.save):null, ps=popStats();
+    const cl={town:(t&&t.town)||me.town, lv:c?c.level:me.level, pop:c?townPop(c):me.pop, at:(t&&t.save_ts)||me.save_ts};
+    for (let i=modalQ.length-1;i>=0;i--) if (modalQ[i].kind==='pick') modalQ.splice(i,1);
+    (modalCur && modalCur.kind==='pick' ? showModal : queueModal)(`<div class="big">选一座小镇</div><p>${esc(why)}要接着玩哪一座？</p>
+      <div class="towns"><div class="tw"><b>云端</b>${cl.town?`<span>「${esc(cl.town)}」</span>`:''}<span>${cl.lv|0} 级 · 人口 ${fmtNum(cl.pop|0)}</span><small>最后保存：${agoText(cl.at,gameNow())}</small><button class="btn" data-act="useCloud">用云端的</button></div>
+      <div class="tw"><b>这台设备</b><span>${S.level} 级 · 人口 ${fmtNum(ps.pop)}</span><small>最后保存：${agoText(S.ts)}</small><button class="btn soft" data-act="useLocal">用这台设备的</button></div></div>
+      <p class="note">没选的那座会留一份备份，在「设置」里能换回来。</p>`,'',{lock:true, kind:'pick'});
     this.refresh();
   },
-  async adopt(msg){
-    const t=await this.rpc('st_town',{p_id:this.me.id});
-    if (!t || !t.save) return;
-    S=migrate(t.save); S.uid=this.me.id; S.ts=t.save_ts; this.pushedTs=S.ts;
-    bootWorld(); save(); toast(msg);
+  async pick(cloud){
+    if (!this.me) return;
+    if (cloud){ if (await this.adopt(null,'已读取云端的小镇','没选的那座（这台设备上的）')) closeModal(true); return; }   // ('stale': the update window comes next)
+    const t=await this.town(); if (!t){ toast('没连上云端，稍后再试'); return; }
+    if (t.save) backupTown(migrate(t.save),'没选的那座（云端的）');
+    S.uid=this.me.id; this.base(t); this.hold=false; touch(); closeModal(true);
+    if (await this.push1(true)) toast('已用这台设备上的小镇');
   },
-  async push(force){
-    if (!this.on || !this.me || S.uid!==this.me.id) return;
-    const ts=S.ts||Date.now();
-    if (!force && ts<=this.pushedTs) return;
-    const ps=popStats();
+  push(force){ return this.run(()=>this.push1(force)); },
+  async push1(force){
+    if (!this.canSync()) return false;
+    if (!force && S.ts===this.pushedTs && !changedHere()) return true;
+    if (!S.pid) S.pid=rid();
+    save();   // this device's copy is never older than what the cloud gets
+    const s0=S, ts0=S.ts, ch0=S.ch||0, inbox=S.inboxDone.slice(), body=JSON.parse(JSON.stringify(S)), ps=popStats();
+    const args={p_save:body, p_level:S.level, p_pop:ps.pop, p_stars:starsOf(ps.pop)};
+    let r=null;
     try {
-      const ok=await this.rpc('st_push',{p_save:S, p_ts:ts, p_level:S.level, p_pop:ps.pop, p_stars:starsOf(ps.pop)});
-      if (ok) this.pushedTs=ts; else await this.adopt('另一台设备上的进度更新，已同步过来');
-    } catch(e){ console.warn('push:', e); }
+      if (this.mode==='rev'){
+        try { r=await this.rpc('st_push_rev',{...args, p_base:S.rev==null?-1:S.rev}); }
+        catch(e){ if (!noFn(e)) throw e; this.mode='old'; return this.push1(force); }
+        srvClock(r&&r.now); if (!r || !r.ok) r=null;
+      } else {
+        const ts=Math.max(S.ts||0,(S.cts||0)+1);   // never behind the version it replaces, whatever this device's clock says
+        if (await this.rpc('st_push',{...args, p_ts:ts})) r={save_ts:ts};
+      }
+    } catch(e){
+      console.warn('push:', e); this.syncErr=this.errText(e);
+      if (/bad_save/.test(String(e&&e.message)) && !this.saidBad){ this.saidBad=true; toast('存档太大，没能存到云端'); }
+      this.refresh(); return false;
+    }
+    if (!r) return this.moved().then(()=>false);   // someone else saved first
+    this.base(r);   // (a town loaded here meanwhile, from a save code or a reset, is meant to replace this version too)
+    if (S===s0){ S.syncCh=ch0; S.pid=rid(); this.pushedTs=ts0; }
+    this.syncErr=''; this.syncedAt=Date.now(); save();
+    if (inbox.length) await this.ack(inbox);
+    this.refresh(); return true;
   },
   // player feedback waits in this browser (FB_KEY) until the server has it: offline, signed out, or an old backend
   async flushFeedback(){
@@ -9675,13 +10013,30 @@ const NET = {
     } catch(e){ console.warn('feedback:', e); res='queued'; }
     this.fbBusy=false; return res;
   },
-  async pull(){
-    if (!this.on) return;
-    let msgs;
-    try { msgs=await this.rpc('st_inbox'); } catch(e){ return; }
+  // Is the cloud copy still the one this town is based on? Then take the inbox (help and gifts from friends).
+  // mode 'rev': one st_poll call does both, and leaves the messages on the server until an upload has them (ack).
+  pull(){ return this.poll(); },
+  poll(vis){ return this.run(()=>this.poll1(vis)); },
+  async poll1(vis){
+    if (!this.canSync()) return;
+    if (this.mode==='rev'){
+      let r; try { r=await this.rpc('st_poll'); } catch(e){ if (noFn(e)){ this.mode='old'; return this.poll1(vis); } return; }
+      if (!r) return; srvClock(r.now);
+      if (S.rev==null) return this.firstSync();
+      if (r.rev!==S.rev) return this.moved();
+      if (!changedHere()) this.syncedAt=Date.now();
+      return this.inbox(r.inbox, true);
+    }
+    if (vis){ let me; try { me=await this.rpc('st_me'); } catch(e){ return; } if (me.has_save && me.save_ts!==S.cts) return S.cts==null ? this.firstSync() : this.moved(); }
+    let msgs; try { msgs=await this.rpc('st_inbox'); } catch(e){ return; }
+    return this.inbox(msgs, false);
+  },
+  inbox(msgs, keep){
     if (!Array.isArray(msgs) || !msgs.length) return;
+    const done=new Set(S.inboxDone), fresh=msgs.filter(m=>m && !done.has(m.id));
+    if (!fresh.length){ if (!changedHere()) this.ack(msgs.map(m=>m.id)); return; }   // already in the cloud copy
     const now=Date.now(), helps={};
-    for (const m of msgs){
+    for (const m of fresh){
       const from='u:'+m.from, name=m.mayor||'一位镇长', g=m.data||{};
       if (m.kind==='gift'){
         let gift=null;
@@ -9694,9 +10049,24 @@ const NET = {
     }
     for (const [from,h] of Object.entries(helps))
       S.gifts.push({id:S.gid++, from, name:h.name, at:now, k:'coins', n:h.n*(10+2*S.level), note:`帮你忙了 ${h.n} 次`});
+    if (keep) S.inboxDone=S.inboxDone.concat(fresh.map(m=>m.id)).slice(-500);
     touch(); save();
-    toast(`收到 ${msgs.length} 条邻居的消息，去礼物箱看看`);
+    toast(`收到 ${fresh.length} 条邻居的消息，去礼物箱看看`);
     if (sheetKind==='gifts') renderSheet();
+    if (keep) return this.push1();   // the server deletes them once the cloud copy has them
+  },
+  async ack(ids){
+    if (this.mode!=='rev' || !ids.length) return;
+    try { await this.rpc('st_inbox_ack',{p_ids:ids}); const gone=new Set(ids); S.inboxDone=S.inboxDone.filter(i=>!gone.has(i)); } catch(e){}
+  },
+  // 重新开始 → 换个新游客账号: the old town stays with the old (email) account, this device starts a new guest with a new town
+  async newGuest(){
+    if (!this.sb) return;
+    this.hold=true; backupTown(S,'换新账号之前的小镇');
+    try { await this.sb.auth.signOut({scope:'local'}); } catch(e){ console.warn('signOut:', e); }
+    this.user=null; this.me=null; this.friends=[]; this.discover=[]; this.state='off'; this.hold=false;
+    const ns=newState(); ns.welcomed=true; swapTown(ns,'新的小镇开张了',false); touch();
+    await this.boot();
   },
   async loadFriends(withDiscover){
     if (!this.on) return;
@@ -9777,20 +10147,49 @@ const NET = {
   isGuest(){ return this.on && !!this.user && !this.user.email; },
   async ready(ms){ const t=Date.now()+(ms||10000); if (this.configured() && !this.on && this.state!=='connecting') this.boot();
     while (!this.on && this.configured() && Date.now()<t) await new Promise(r=>setTimeout(r,200)); return this.on; },
-  async bindEmail(email){
-    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return false; }
-    if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
-    const {error}=await this.sb.auth.updateUser({email},{emailRedirectTo:this.redirect()});
-    if (error){ toast(/already|registered|exists/i.test(error.message)?'这个邮箱已经注册过别的小镇了，可以用它登录':'发送失败，稍后再试'); return false; }
-    toast('确认邮件已发出，点邮件里的链接就注册好了'); this.refresh(); return true;
+  // one sign-in request at a time; the buttons show it (authBusy) so a double tap does not send twice
+  async authCall(f){
+    if (this.authBusy) return false;
+    this.authBusy=true; this.refresh();
+    try { return await f(); } catch(e){ console.warn('auth:', e); toast(authErr(e)); return false; }
+    finally { this.authBusy=false; this.refresh(); }
   },
-  async emailLogin(email){
-    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return false; }
-    if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
-    const {error}=await this.sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:this.redirect()}});
-    toast(error?'这个邮箱还没有注册过小镇':'登录链接已发到邮箱，请在这台设备上打开它'); return !error;
+  bindEmail(email){
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return Promise.resolve(false); }
+    return this.authCall(async()=>{
+      if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
+      const {error}=await this.sb.auth.updateUser({email},{emailRedirectTo:this.redirect()});
+      if (error){ toast(authErr(error,'bind')); return false; }
+      toast('确认邮件已发出，点邮件里的链接就注册好了'); return true;
+    });
   },
-
+  emailLogin(email){
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return Promise.resolve(false); }
+    return this.authCall(async()=>{
+      if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
+      const {error}=await this.sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:this.redirect()}});
+      if (error){ toast(authErr(error,'login')); return false; }
+      this.loginMail=email; toast('登录邮件已发出，去收邮件吧'); return true;
+    });
+  },
+  // the code in the login mail: for when the link opens in another browser (WeChat, QQ, Safari instead of the installed app)
+  verifyCode(email,code){
+    email=String(email||this.loginMail||'').trim(); code=String(code||'').replace(/\D/g,'');
+    if (code.length<6){ toast('验证码是邮件里的 6 位数字'); return Promise.resolve(false); }
+    return this.authCall(async()=>{
+      const {error}=await this.sb.auth.verifyOtp({email, token:code, type:'email'});
+      if (error){ toast(authErr(error,'code')); return false; }
+      this.loginMail=''; toast('登录好了，正在读取你的小镇'); return true;
+    });
+  },
+  // the cloud save, one line for 设置
+  syncLine(){
+    if (TOWN.stale) return '云端存档：先更新游戏，才能接着同步';
+    if (this.hold) return '云端存档：等你选好用哪座小镇';
+    if (this.syncErr) return `云端存档：<span class="warn">未同步（${esc(this.syncErr)}）</span>，会自动重试`;
+    if (changedHere() || S.ts!==this.pushedTs) return `云端存档：有新进度，半分钟内上传${this.syncedAt?` · 上次同步 ${agoText(this.syncedAt)}`:''}`;
+    return `云端存档：已同步${this.syncedAt?` · ${agoText(this.syncedAt)}`:''}`;
+  },
   statusHTML(){
     if (this.state==='error') return `<p class="note">联机暂时连不上，会自动重试。<button class="lnk" data-act="netRetry">现在重试</button></p>`;
     return `<p class="note">正在连接联机服务…</p>`;
@@ -9817,22 +10216,104 @@ const NET = {
     const extra=f?`<button class="btn sun" data-sendgift="${esc(f.id)}" ${f.gifted?'disabled':''}>${f.gifted?'已送礼':'送礼'}</button>`:d?`<button class="btn sun" data-addcode="${esc(d.code)}">加好友</button>`:'';
     return `<span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${esc(nb.name)}的${esc(nb.town)}</div><div class="t2">${tip}</div></div>${extra}<button class="btn" data-act="goHome"><svg class="ic"><use href="#i-home"/></svg>回家</button>`;
   },
+  // the box for the 6-digit code from the login mail
+  codeHTML(id,act,v){ return `<p class="note">邮件里有 6 位验证码的话，也可以填在这里：</p><div class="frm"><input class="inp" id="${id}" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="验证码"><button class="btn" data-act="${act}" data-v="${esc(v||'')}" ${this.authBusy?'disabled':''}>登录</button></div>`; },
   settingsHTML(){
     if (!this.configured()) return `<h3>联机</h3><p class="note">这个版本没有开启联机，邻居都是小镇里的老居民。部署时按 README 配好 Supabase，就能和真实的朋友做邻居。</p>`;
     if (!this.on) return `<h3>联机</h3>${this.statusHTML()}`;
-    const me=this.me, u=this.user||{};
-    let h=`<h3>联机</h3><p class="note">好友码 <b>${esc(me.code)}</b>。在「好友」里加好友、去朋友家帮忙、互相送礼。</p>
+    const me=this.me, u=this.user||{}, dis=this.authBusy?'disabled':'';
+    let h=`<h3>联机</h3><p class="note">好友码 <b>${esc(me.code)}</b>。在「好友」里加好友、去朋友家帮忙、互相送礼。</p><p class="note" id="syncLine">${this.syncLine()}</p>
       <div class="frm"><input class="inp" id="nmMayor" maxlength="12" placeholder="镇长昵称" value="${esc(me.mayor)}"><input class="inp" id="nmTown" maxlength="12" placeholder="小镇名字" value="${esc(me.town)}"><button class="btn" data-act="saveName">保存名字</button></div>`;
     if (u.email) h+=`<p class="note">已绑定邮箱 ${esc(u.email)}。在别的设备上用这个邮箱登录，就能接着玩这座小镇。</p>`;
     else {
       h+=u.new_email ? `<p class="note">确认邮件已发到 ${esc(u.new_email)}，点邮件里的链接完成绑定。</p>`
         : `<p class="note">现在是游客身份，账号只存在这个浏览器里。用邮箱注册后，换设备、清理浏览器都能找回小镇和好友。</p>`;
-      h+=`<div class="frm"><input class="inp" id="emBind" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="bindEmail">绑定邮箱</button></div>
-        <p class="note">在别的设备上绑定过邮箱？用它登录：</p><div class="frm"><input class="inp" id="emLogin" type="email" placeholder="绑定过的邮箱" autocomplete="email"><button class="btn soft" data-act="emailLogin">发送登录链接</button></div>`;
+      h+=`<div class="frm"><input class="inp" id="emBind" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="bindEmail" ${dis}>绑定邮箱</button></div>
+        <p class="note">在别的设备上绑定过邮箱？用它登录：</p><div class="frm"><input class="inp" id="emLogin" type="email" placeholder="绑定过的邮箱" autocomplete="email"><button class="btn soft" data-act="emailLogin" ${dis}>${this.authBusy?'正在发送…':'发送登录邮件'}</button></div>`;
+      if (this.loginMail) h+=this.codeHTML('emCode','emailCode');
     }
     return h;
   },
 };
+
+/* ================= putting another town in place: cloud copies, save codes, reset, backup ================= */
+// bak: why the town being replaced goes to the backup slot (false: no backup, e.g. a routine sync with nothing new here).
+function swapTown(ns,msg,bak){
+  if (bak!==false) backupTown(S,bak||'被替换的小镇');
+  S=ns; clearModals(); closeSheet(); bootWorld(); dailyGifts(); resetNbDay(); wheelBadge(); save();
+  fitNote(S); if (msg) toast(msg); maybeWheel();
+}
+// A town the player loads here (save code, backup, a new start) keeps this device's account and cloud version, so it is
+// uploaded over the cloud copy instead of being undone by it on the next reload.
+function replaceTown(ns,msg,bak){
+  ns.uid=S.uid; ns.rev=S.rev; ns.cts=S.cts; ns.pid=rid(); ns.syncCh=-1; ns.welcomed=true;
+  for (const k of ['uid','rev','cts']) if (ns[k]==null) delete ns[k];
+  swapTown(ns,msg,bak); touch(); save(); NET.push(true);
+}
+// tell the player when an older town did not fit the current map (things on new mountains, sea or rails)
+function fitNote(s){
+  const m=MIG.get(s), f=m&&m.fit; if (!f || !f.n) return; m.fit=null;
+  toast(`地图变了，有 ${f.n} 样东西放不下了：${[f.inv?`${f.inv} 件装饰收进了仓库`:'', f.coins?`退回 ${fmtNum(f.coins)} 金币`:''].filter(Boolean).join('，')||'已经移走'}`);
+}
+let pendingTown=null;   // what 「读取 / 重新开始 / 换回来」 will put in place once the player confirms
+const curTown = () => `这座${NET.on&&NET.me&&NET.me.town?`「${esc(NET.me.town)}」`:''} ${S.level} 级的小镇`;
+async function askLoadCode(){
+  let d=null; try { d=await decodeSave(($('loadCode')||{}).value); } catch(e){}
+  if (!isObj(d) || !Array.isArray(d.objs)){ toast('存档码不对，请检查是否复制完整'); return; }
+  const ns=migrate(d), unk=unknownKeys(ns);
+  if (unk.length && !TOWN.tried(unk)){ toast('这个存档码是新版本存的，请先刷新页面，更新游戏'); return; }
+  pendingTown={ns, msg:'存档已读取', bak:'读取存档码之前的小镇'};
+  showModal(`<div class="big">读取存档？</div><p>存档码里是一座 <b>${ns.level} 级</b>的小镇（人口 ${fmtNum(townPop(ns))}），会替换现在${curTown()}${NET.on?'，云端的也会换成它':''}。</p>
+    <p class="note">现在的小镇会留一份备份，在「设置」里能换回来。</p><div class="gpick"><button class="btn" data-act="townOk">读取</button><button class="btn soft" data-act="closeModal">取消</button></div>`);
+}
+function askReset(){
+  const em=NET.on && NET.user && NET.user.email;
+  pendingTown={reset:true, msg:'新的小镇开张了', bak:'重新开始之前的小镇'};
+  showModal(`<div class="big">重新开始？</div><p>现在${curTown()}会换成一座新小镇${NET.on?'，云端的也会换掉':''}。</p><p class="note">旧的小镇会留一份备份，在「设置」里能换回来。</p>
+    <div class="gpick"><button class="btn red" data-act="townOk">重新开始</button><button class="btn soft" data-act="closeModal">取消</button></div>
+    ${em?`<button class="lnk" data-act="newGuest">换个新的游客账号开始：这座小镇留在 ${esc(em)} 里，以后用邮箱登录还能找回</button>`:''}`);
+}
+function askBackup(){
+  const b=readBackup(); if (!b) return;
+  const ns=migrate(b.save);
+  pendingTown={ns, msg:'已换回备份的小镇', bak:'换回备份之前的小镇'};
+  showModal(`<div class="big">换回备份？</div><p>备份里是一座 <b>${ns.level} 级</b>的小镇（${esc(b.why||'被替换的小镇')}），会替换现在${curTown()}${NET.on?'，云端的也会换成它':''}。</p>
+    <p class="note">现在的小镇会变成新的备份，随时能再换回来。</p><div class="gpick"><button class="btn" data-act="townOk">换回来</button><button class="btn soft" data-act="closeModal">取消</button></div>`);
+}
+function backupHTML(){
+  const b=readBackup(); if (!b) return '';
+  return `<h3>备份</h3><p class="note">${esc(b.why||'被替换的小镇')}：${b.save.level|0} 级，${agoText(b.at)}存下。</p><button class="btn soft" data-act="useBak">换回这座小镇</button>`;
+}
+// This page is older than the town it was handed: it stops saving and uploading and offers to update.
+function staleModal(keys){
+  TOWN.stale=true; TOWN.keys=keys;
+  queueModal(`<div class="big">有新版本</div><p>这座小镇里有新版本才有的东西，这个页面还是旧版本。更新一下就能接着玩，什么都不会丢。</p><button class="btn" data-act="update">更新</button>`,'',{lock:true, kind:'stale'});
+}
+async function updateGame(btn){
+  if (btn) btn.disabled=true;
+  try { await Promise.all(['./','index.html','content.js','sw.js'].map(u=>fetch(u,{cache:'reload'}))); }
+  catch(e){
+    showModal(`<div class="big">没连上网</div><p>联网以后再点「更新」。也可以先离线玩一会儿，新版本的东西会替你留着。</p><div class="gpick"><button class="btn" data-act="update">再试一次</button><button class="btn soft" data-act="offline">先离线玩</button></div>`,'',{lock:true, kind:'stale'});
+    return;
+  }
+  try { localStorage.setItem(TRIED_KEY, TOWN.keys.join()); } catch(e){}   // if they are still unknown after this, they were taken out of the game
+  try { const r=navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch(e){}
+  location.reload();
+}
+function brokenModal(raw){
+  let code=''; try { code=b64(new TextEncoder().encode(raw||'')); } catch(e){}
+  queueModal(`<div class="big">存档读不出来</div><p>这台设备上的存档坏了，游戏先开了一座新小镇。原来的存档另外存了一份，没有删。${NET.configured()?'之前存到过云端的话，联网后会自动读回来。':''}</p>
+    ${code?`<p class="note">这是原来存档的存档码，可以复制下来发给我们，帮你找回：</p><textarea readonly id="brokenCode">${esc(code)}</textarea><button class="btn soft" data-act="copyBroken">复制存档码</button>`:''}<button class="btn" data-act="closeModal">知道了</button>`);
+}
+function storeBanner(){
+  const b=$('sbanner'); if (!b) return; b.hidden=!storeBad;
+  if (storeBad) b.textContent='这个浏览器存不了进度（可能开着无痕模式、禁止了网站数据，或者空间满了）。关掉页面前，请在「设置」里复制存档码。';
+}
+function copyText(text,okMsg,el){
+  const sel=()=>{ if (el){ el.focus(); el.select(); } toast('已选中，按 Ctrl+C 复制'); };
+  try { navigator.clipboard.writeText(text).then(()=>toast(okMsg),sel); } catch(err){ sel(); }
+}
+async function busyBtn(b,p){ if (b) b.disabled=true; try { return await p; } finally { if (b && b.isConnected) b.disabled=false; } }
 
 /* ================= UI events ================= */
 document.addEventListener('click',e=>{
@@ -9910,20 +10391,82 @@ document.addEventListener('click',e=>{
     case 'saveName': return NET.setName(($('nmMayor')||{}).value, ($('nmTown')||{}).value);
     case 'bindEmail': return NET.bindEmail(($('emBind')||{}).value);
     case 'emailLogin': return NET.emailLogin(($('emLogin')||{}).value);
-    case 'useCloud': return NET.adopt('已读取云端的小镇').then(closeModal);
-    case 'useLocal': { closeModal(); S.uid=NET.me.id; touch(); return NET.push(true); }
+    case 'emailCode': return NET.verifyCode(NET.loginMail, ($('emCode')||{}).value);
+    case 'regCode': return NET.verifyCode(d.v, ($('regCode')||{}).value).then(ok=>{ if (ok) closeModal(); });
+    case 'useCloud': return busyBtn(b, NET.run(()=>NET.pick(true)));
+    case 'useLocal': return busyBtn(b, NET.run(()=>NET.pick(false)));
+    case 'tabHere': return TAB.claim();
+    case 'update': return updateGame(b);
+    case 'offline': TOWN.stale=false; return closeModal(true);
+    case 'copyBroken': { const ta=$('brokenCode'); return ta && copyText(ta.value,'存档码已复制',ta); }
+    case 'townOk': { const p=pendingTown; pendingTown=null; closeModal(); if (!p) return; closeSheet(); return replaceTown(p.reset?newState():p.ns, p.msg, p.bak); }
+    case 'newGuest': pendingTown=null; closeModal(); closeSheet(); return NET.newGuest();
+    case 'useBak': return askBackup();
     case 'netRetry': return NET.boot();
     case 'install': { if (!installEvt) return; installEvt.prompt(); installEvt.userChoice.finally(()=>{ installEvt=null; if (sheetKind==='settings') renderSheet(); }); return; }
-    case 'takeAll': { const n=S.gifts.length; while (S.gifts.length) takeGift(S.gifts[0].id); toast(`收下了 ${n} 份礼物`); return renderSheet(); }
-    case 'copySave': { const ta=$('saveCode'); ta.value=encodeSave(); const sel=()=>{ ta.focus(); ta.select(); toast('已选中存档码，按 Ctrl+C 复制'); }; try { navigator.clipboard.writeText(ta.value).then(()=>toast('存档码已复制'),sel); } catch(err){ sel(); } return; }
-    case 'loadSave': { try { const data=decodeSave($('loadCode').value); if (!data || !Array.isArray(data.objs)) throw 0; S=migrate(data); bootWorld(); save(); closeSheet(); toast('存档已读取'); } catch(err){ toast('存档码不对，请检查是否复制完整'); } return; }
-    case 'reset': {
-      if (b.dataset.armed!=='1'){ b.dataset.armed='1'; b.textContent='再点一次确认重新开始'; setTimeout(()=>{ if (b.isConnected){ b.dataset.armed=''; b.textContent='重新开始'; } },3500); return; }
-      S=newState(); bootWorld(); save(); closeSheet(); toast('新的小镇开张了'); return;
-    }
+    case 'takeAll': { const gs=S.gifts.filter(giftKnown); for (const g of gs) takeGift(g.id); toast(`收下了 ${gs.length} 份礼物`); return renderSheet(); }
+    case 'copySave': { const ta=$('saveCode'); return encodeSaveZ().then(c=>{ ta.value=c; copyText(c,'存档码已复制',ta); }); }
+    case 'loadSave': return askLoadCode();
+    case 'reset': return askReset();
   }
 });
 $('sheetClose').onclick=closeSheet;
+
+/* ================= one writer per browser ================= */
+// Two tabs or windows of this browser must not overwrite each other's progress: only the tab holding the writer lock saves
+// and syncs. Another tab pauses with a notice; 「在这里玩」 asks the first tab to save and step back, then carries on there.
+// A login link opened in a new tab takes over by itself. Without Web Locks (old browsers) every tab writes, as before.
+const TAB = {
+  writer:false, paused:false, release:null, bc:null, claiming:false, onHere:null, LOCK:'sunnytown.writer',
+  init(claim){
+    try { this.bc=new BroadcastChannel('sunnytown.tabs'); this.bc.onmessage=e=>this.msg(e.data||{}); } catch(e){}
+    window.addEventListener('storage',e=>{ if (e.key===SAVE_KEY && this.writer && e.newValue!=null) this.pause(false); });   // an older version of the game in another tab wrote
+    if (!(navigator.locks && navigator.locks.request)) return this.become(false);
+    if (claim) return this.claim();
+    navigator.locks.request(this.LOCK,{ifAvailable:true},lock=>lock ? this.hold() : this.ask()).catch(()=>this.pause(false));
+    setTimeout(()=>{ if (!this.writer && !this.paused && !this.claiming) this.become(false); }, 3000);   // a lock API that never answers must not stop saving
+  },
+  hold(){ this.become(false); return new Promise(r=>{ this.release=r; }); },
+  // the lock is taken: by a tab that answers (then wait here), or by one that is frozen or just closing (then take it)
+  ask(){
+    let alive=false; this.onHere=()=>{ alive=true; };
+    if (this.bc) this.bc.postMessage({t:'who'});
+    setTimeout(()=>{ this.onHere=null; if (alive) this.pause(false); else this.claim(true); }, 400);
+  },
+  msg(m){
+    if (m.t==='who' && this.writer) this.bc.postMessage({t:'here'});
+    else if (m.t==='here' && this.onHere) this.onHere();
+    else if (m.t==='yield' && this.writer) this.pause(true);
+  },
+  claim(steal){
+    if (this.claiming || this.writer) return; this.claiming=true;
+    if (!(navigator.locks && navigator.locks.request)){ if (this.bc) this.bc.postMessage({t:'yield'}); setTimeout(()=>this.become(true),300); return; }
+    let got=false; const ac=new AbortController(), take=()=>{ got=true; this.become(true); return new Promise(r=>{ this.release=r; }); };
+    const force=()=>{ if (got) return; ac.abort(); navigator.locks.request(this.LOCK,{steal:true},take).catch(()=>this.pause(false)); };
+    if (steal) return force();
+    if (this.bc) this.bc.postMessage({t:'yield'});   // the other tab saves, then lets go of the lock
+    navigator.locks.request(this.LOCK,{signal:ac.signal},take).catch(()=>{ if (got) this.pause(false); });
+    setTimeout(force,2500);
+  },
+  become(fresh){
+    this.writer=true; this.paused=false; this.claiming=false;
+    for (let i=modalQ.length-1;i>=0;i--) if (modalQ[i].kind==='tab') modalQ.splice(i,1);
+    if (modalCur && modalCur.kind==='tab') closeModal(true);
+    if (fresh || loadRaw()!==bootRaw){   // the other tab saved after this one read the save: carry on from there
+      for (let i=modalQ.length-1;i>=0;i--) if (['pick','stale'].includes(modalQ[i].kind)) modalQ.splice(i,1);
+      if (modalCur && ['pick','stale'].includes(modalCur.kind)) closeModal(true);
+      clearModals(); openTown();
+    }
+    NET.resume();
+  },
+  pause(saveFirst){
+    if (this.paused){ this.claiming=false; return; }   // (a take-over that failed: 「在这里玩」 can be tried again)
+    if (saveFirst) save();
+    this.writer=false; this.paused=true; this.claiming=false;
+    if (this.release){ const r=this.release; this.release=null; r(); }
+    queueModal(`<div class="big">小镇开在别的窗口里</div><p>这座小镇已经在另一个窗口或标签页里打开了。两边一起玩会互相覆盖进度，所以这里先暂停。</p><button class="btn" data-act="tabHere">在这里玩</button>`,'',{lock:true, top:true, kind:'tab'});
+  },
+};
 
 /* ================= loop ================= */
 function regen(){
@@ -9932,19 +10475,22 @@ function regen(){
   const n=Math.floor((t-S.eAt)/REGEN);
   if (n>0){ S.energy=Math.min(mx,S.energy+n); S.eAt+=n*REGEN; if (S.energy>=mx) S.eAt=t; }
 }
-let last=performance.now(), uiT=0, saveT=0, dayT=0;
+let last=performance.now(), uiT=0, saveT=0, dayT=0, frameErr=0;
 function frame(ts){
-  const dt=Math.min(0.1,(ts-last)/1000); last=ts;
-  regen();
-  if (!reduceMotion) for (const c of clouds){ c.x+=c.v*dt; if (c.x>W+80){ c.x=-80; c.y=40+Math.random()*Math.max(120,H*0.5); } }
-  updateCars(dt); updatePeds(dt);
-  render(ts/1000);
-  uiT+=dt; saveT+=dt; dayT+=dt;
-  if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
-  if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
-  if (uiT===0) tickEvents();
-  if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
   requestAnimationFrame(frame);
+  if (TAB.paused) return;   // another tab is playing this town
+  try {
+    const dt=Math.min(0.1,(ts-last)/1000); last=ts;
+    regen();
+    if (!reduceMotion) for (const c of clouds){ c.x+=c.v*dt; if (c.x>W+80){ c.x=-80; c.y=40+Math.random()*Math.max(120,H*0.5); } }
+    updateCars(dt); updatePeds(dt);
+    render(ts/1000);
+    uiT+=dt; saveT+=dt; dayT+=dt;
+    if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
+    if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
+    if (uiT===0) tickEvents();
+    if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
+  } catch(e){ if (frameErr++<3) console.error('frame:', e); }   // one bad frame must not stop the game (and its autosave)
 }
 let cardSig='';
 let cardHold=false;
@@ -9959,21 +10505,36 @@ function bootWorld(){
   groundGen++;
   HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
   cars=[]; carWorld=null; peds=[]; pedWorld=null; EV.thief=null; EV.patient=null; mode='select'; placing=null; ghost=null; closeCard();
-  centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD();
+  centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD(); colBadge(); evAway();
+}
+// Reads this browser's save and puts the town on screen. A save that cannot be read is kept aside (BROKEN_KEY), the game
+// starts a new town and shows the old save as a save code; a save from a newer version stops saving until updated.
+let bootRaw=null;
+function keepBroken(raw){ try { if (raw!=null && localStorage.getItem(BROKEN_KEY)!==raw) localStorage.setItem(BROKEN_KEY,raw); } catch(e){} }
+function openTown(){
+  const raw=loadRaw(); bootRaw=raw; let d=null, bad=false;
+  if (raw!=null){ try { d=JSON.parse(raw); } catch(e){ bad=true; } }
+  S=migrate(d); if ((MIG.get(S)||{}).broken) bad=true;
+  try { bootWorld(); } catch(e){ if (raw==null) throw e; console.warn('boot:', e); S=newState(); bootWorld(); bad=true; }
+  if (bad){ keepBroken(raw); S.welcomed=true; }
+  dailyGifts(); resetNbDay(); wheelBadge();
+  const unk=unknownKeys(S); TOWN.stale=false; if (unk.length && !TOWN.tried(unk)) staleModal(unk);
+  if (bad) brokenModal(raw); else fitNote(S);
 }
 function start(){
-  S = migrate(load());
   resize(); cam.z = W<600 ? 0.72 : 1;
-  bootWorld(); dailyGifts(); resetNbDay(); wheelBadge();
-  if (!S.welcomed){ S.welcomed=true; touch(); welcomeModal(); }
-  else if (wheelReady() && S.wheel.shown!==dayKey()) setTimeout(()=>{ if ($('modal').hidden && wheelReady()) openWheel(); }, 900);   // the day's first visit
+  openTown();
+  if (!storageOK()){ storeBad=true; storeBanner(); }
+  if (!S.welcomed){ S.welcomed=true; touchSoft(); welcomeModal(); }
+  else maybeWheel();   // the day's first visit
   window.addEventListener('resize',resize);
   if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(()=>{});
-  NET.boot();
   window.addEventListener('pagehide',save);
+  TAB.init(/[#&?](access_token|refresh_token|code|token_hash|error_description)=/.test(location.href));   // a login link: this tab takes over
   requestAnimationFrame(ts=>{ last=ts; frame(ts); });
+  window.__stBoot=1;
 }
 start();
 })();

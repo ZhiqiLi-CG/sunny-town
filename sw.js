@@ -24,10 +24,12 @@ self.addEventListener('fetch', e => {
   else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') e.respondWith(cacheFirst(req));
 });
 
+// 联网时每个文件都向服务器确认一次（no-cache：没变就是 304，很快）。GitHub Pages 给文件 10 分钟的浏览器缓存，
+// 不这样做的话，发布后的几分钟里 index.html 和 content.js 可能一新一旧。
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   try {
-    const res = await fetch(req);
+    const res = await fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-cache' }));
     if (res.ok) cache.put(req, res.clone());
     return res;
   } catch (err) {

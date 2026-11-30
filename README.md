@@ -66,9 +66,10 @@ python3 -m http.server 8000
 联机用的是 [Supabase](https://supabase.com)：它提供托管的 Postgres 数据库和登录服务，免费额度足够小游戏用，不用安装任何东西。
 
 1. 在 supabase.com 注册，可以直接用 GitHub 账号登录。新建一个组织（Free 方案），再新建一个项目。Region 选离玩家近的，国内玩家建议选 Tokyo 或 Singapore。
-2. 打开项目的 **SQL Editor**，把 [`supabase/schema.sql`](supabase/schema.sql) 的全部内容粘进去运行。重复运行也没关系。
+2. 打开项目的 **SQL Editor**，把 [`supabase/schema.sql`](supabase/schema.sql) 的全部内容粘进去运行。重复运行也没关系。已经在用的项目，以后更新时只要把 [`supabase/migrations/`](supabase/migrations) 里新加的文件按日期依次粘进去运行（也可以直接再运行一遍整个 `schema.sql`）。没运行之前，新版游戏照旧能用，只是用旧的同步方式。
 3. 打开 **Authentication → Sign In / Providers**，开启 **Allow anonymous sign-ins**。玩家第一次打开游戏时会自动以游客身份登录，不用注册。
 4. 打开 **Authentication → URL Configuration**，把 Site URL 和 Redirect URLs 都设成游戏地址，比如 `https://zhiqili-cg.github.io/sunny-town/`。绑定邮箱后，邮件里的链接会跳回这里。
+   - 建议在 **Authentication → Emails → Templates → Magic Link** 的邮件内容里加上验证码 `{{ .Token }}`（例如「验证码：{{ .Token }}」）。登录链接常常在微信、QQ 或别的浏览器里打开，玩家可以把验证码填回游戏里登录。
 5. 在 **Project Settings → API Keys** 里复制 Project URL 和 Publishable key（旧版界面叫 anon public key），填进 [`config.js`](config.js)，提交后推送。
 
 开启后可以：
@@ -86,11 +87,41 @@ python3 -m http.server 8000
 - 数据表都开启了行级安全，而且没有任何直接访问策略。浏览器只能调用 `schema.sql` 里的几个函数：玩家只能改自己的存档，帮忙次数和送礼次数在服务器端限制，别人的存档在显示前会被清洗，名字一律当纯文本显示。
 - 游戏规则在浏览器里执行，懂行的玩家可以改自己的金币。这对休闲游戏影响不大；如果要做排行榜，需要把结算挪到服务器。
 - Supabase 免费项目连续一周没人访问会暂停，需要到控制台点一下恢复。自带的邮件服务每小时只能发几封；玩家多了以后，要在 Authentication → Emails 里配置自己的 SMTP。
+- 游客登录（匿名登录）每个 IP 每小时有次数上限（默认约 30 次），在 Authentication → Rate Limits 里可以调。学校、公司这种很多人共用一个出口 IP 的地方容易碰到。
 - `config.js` 留空时，游戏完全离线运行，好友列表里只有人机。
 
 ## 存档
 
-进度自动保存在浏览器的 localStorage 里。开启联机后，存档还会同步到云端。不联机时想换设备，在「设置」里导出存档码，到新设备上导入就行。
+进度自动保存在浏览器的 localStorage 里。开启联机后，存档还会同步到云端，「设置」里能看到上次同步的时间。不联机时想换设备，在「设置」里导出存档码，到新设备上导入就行。
+
+- 云端存档有版本号：一台设备只能覆盖它读到过的那个版本。别的设备更新过云端、这台又没有新进度时，直接读取云端的；两边都有新进度时，游戏把两座小镇的名字、等级、人口和最后保存时间列出来，问玩家用哪一座。没选的那座留在这台设备上作备份，「设置 → 备份」能换回来。
+- 读取存档码、重新开始之前都会先问一次，原来的小镇同样留作备份。
+- 同一个浏览器开了两个标签页时，只有一个能保存，另一个会提示「小镇开在别的窗口里」。
+- 浏览器存不了数据（无痕模式、禁止网站数据、空间满了）时，屏幕上方会一直有提示。
+- 存档坏了读不出来时，游戏先开一座新小镇，原来的存档另存一份，并把它的存档码显示出来。
+
+### 帮玩家找回小镇（站长）
+
+每次上传前，服务器会把旧存档存进 `st_players.prev_save`；每位玩家每天第一次上传前的存档存进 `st_snapshots`（保留最近 7 天）。玩家报告进度丢了时，先让他在「好友」里看一下自己的好友码，然后在 SQL Editor 里：
+
+```sql
+-- 找到玩家，看看有哪些备份
+select id, level, save_ts, rev, (prev_save->>'level') as prev_level from public.st_players where code = 'ABC123';
+select day, level, rev from public.st_snapshots where id = '<上面查到的 id>' order by day desc;
+
+-- 换回某一天的备份。rev 加 1，玩家下次打开游戏就会读到它（他设备上还没上传的进度会让他自己选）
+update public.st_players p
+   set prev_save = p.save, prev_ts = p.save_ts, prev_rev = p.rev,
+       save = s.save, save_ts = (extract(epoch from now()) * 1000)::bigint, rev = p.rev + 1
+  from public.st_snapshots s
+ where p.id = '<id>' and s.id = p.id and s.day = '2026-11-29';
+
+-- 或者撤销最近一次上传（再运行一次就又换回来）
+update public.st_players p
+   set save = p.prev_save, save_ts = (extract(epoch from now()) * 1000)::bigint, rev = p.rev + 1,
+       prev_save = p.save, prev_ts = p.save_ts, prev_rev = p.rev
+ where p.id = '<id>' and p.prev_save is not null;
+```
 
 ## 文件说明
 
@@ -102,6 +133,7 @@ python3 -m http.server 8000
 | `tests/` | 自动测试（联机后端、两人联机、功能）和加速试玩机器人 |
 | `config.js` | 联机配置（Supabase 地址和公开 key），留空为单机 |
 | `supabase/schema.sql` | 联机后端：数据表、权限和所有接口函数 |
+| `supabase/migrations/` | 已上线项目的后端更新，按日期依次在 SQL Editor 里运行一次 |
 | `sw.js`、`manifest.webmanifest`、`icons/` | 安装到桌面和离线运行 |
 | `vendor/supabase.js` | [supabase-js](https://github.com/supabase/supabase-js) 2.119.0（MIT），只在开启联机时加载 |
 
