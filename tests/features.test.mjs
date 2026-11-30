@@ -571,7 +571,7 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     const n = g.HW.paths.length; __p.paintRoad({ x: 40, y: 50 }, { t: 'path', v: 0 }); const rail = g.HW.paths.length - n; return { relay, rail }; });
   ok(r.relay[0] === 2 && r.relay[1] === 4 && r.relay[2] === 1 && r.rail === 0, 'painting over a footpath relays it in the new style; none on the railway: ' + JSON.stringify(r));
   // the quest at the end of the list counts the footpath tiles that reach a road
-  r = await ev(() => { const q = __g.QUESTS[__g.QUESTS.length - 1]; return { t: q.t, p: q.p(__p.QG), n: __p.reach(__g.HW).paths.length }; });
+  r = await ev(() => { const q = __g.QUESTS.find(q => q.t === '铺一段人行道'); return { t: q.t, p: q.p(__p.QG), n: __p.reach(__g.HW).paths.length }; });   // by title: quests are appended after it
   ok(r.t === '铺一段人行道' && r.p === r.n && r.p >= 3, 'the footpath quest counts linked footpath tiles: ' + JSON.stringify(r));
   // road mode: the 马路 / 人行道 picker with prices, painting by dragging the mouse for both
   await ev(() => { __g.centerOn(49, 54.5); __g.cam.z = 1.6; __g.setMode('road'); }); await pg.waitForTimeout(150);
@@ -792,6 +792,9 @@ await scenario(async () => { const r = await ev(() => { const g = __g, s = __s;
       defLand: e.owned.filter(Boolean).length, wheelD: o.wheel.d === s.today() - 1, shown: o.wheel.shown === s.today(), luckyToday: o.lucky.d === s.today(), gift: o.giftDay === s.today(), nb: o.nb.day === s.today() }; });
   ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0' && r.defLand === 4, 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
   ok(r.wheelD && r.shown && r.luckyToday && r.gift && r.nb, 'days saved as text by older versions become day numbers: ' + JSON.stringify(r));
+  { const m = await ev(() => { const a = __g.migrate({ objs: [] }), b = __g.migrate({ objs: [], cart: { d: '2026-1-1', n: 'x' }, chase: { d: null, pts: -3, best: 1e3 } }), c = __g.migrate({ objs: [], cart: 5, chase: 'x' }); return [a.cart, a.chase, b.cart, b.chase, c.cart, c.chase]; });   // 收租车, 抓贼大作战
+    ok(JSON.stringify([m[0], m[1], m[4], m[5]]) === JSON.stringify([{ d: 0, n: 0 }, { d: 0, pts: 0, best: 0 }, { d: 0, n: 0 }, { d: 0, pts: 0, best: 0 }]) && m[2].n === 0 && m[2].d > 20000 && m[3].pts === 0 && m[3].best === 1000 && m[3].d === 0,
+      'cart and chase fields: start values in saves without them, junk cleaned, an old text day read: ' + JSON.stringify(m)); }
   const f = await ev(() => { const g = __g, base = JSON.parse(JSON.stringify(g.S)), junk = [null, 0, -5, 1e15, 'x', '', [], {}, [null], { a: 1 }, true, '2026-1-1', [[1]], { objs: 1 }];
     let seed = 7; const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; }, pick = a => a[rnd(a.length)];
     const bad = [];
@@ -1013,6 +1016,217 @@ await scenario(async () => { const r = await ev(() => { __g.closeModal(); __g.cl
   { const before = await hv(() => JSON.stringify(__h.S.hlp)); await hv(() => __h.save()); await hp.reload(); await hp.waitForFunction(() => window.__h && __h.S && __h.HW);
     const after = await hv(() => JSON.stringify(__h.S.hlp)); ok(before === after && after.length > 2, 'helps survive a reload: ' + after); }
   await hc.close();
+}
+// ---- 收租车 rent cart and 抓贼大作战 thief chase: their own page and town, a clock the test can turn, rAF counted
+// (the cart: the right buildings only, exactly what tapping them gives, friends' helps, daily uses, clock flips, a building
+// tapped before the cart gets there, an old save; the chase: start and end, scoring through real clicks and a swipe, the
+// boss, the daily reward cap and clock flips, no loop left after closing, the town's events wait, a phone)
+{
+  const CP = port(8828), D = 86400000;
+  const HOOK_C = 'window.__c={get S(){return S}, set S(v){S=v}, get HW(){return HW}, TYPES, CART, CATCH, QUESTS, addObj, canPlace, interact, migrate, bootWorld, save, closeModal, closeCard, openCard, centerOn, cam, P, setMode, get mode(){return mode}, cartMode, cartGo, cartEnd, cartTick, setCartSq, cartAnchor, cartLeft, cartUses, cartTargets, get cartRun(){return cartRun}, get cartPlan(){return cartPlan}, cartAt, cartDist, addHelp, chaseOpen, chaseStart, chaseClose, chaseStep, chaseLeft, get CHASE(){return CHASE}, get chaseFrames(){return chaseFrames}, today, EV, spawnThief, tickEvents, get modalCur(){return modalCur}, get W(){return W}, get H(){return H},'
+    + ' put(kind,k,x,lane){ const c=CHASE, L=kind==="ped"?PED_LOOKS[0]:kind==="boss"?LOOK_BOSS:LOOK_THIEF[k-1], a={kind,k,L,lane,x,dir:1,sp:0,hp:kind==="boss"?CATCH.bossHp:kind==="ped"?1:CATCH.thief[k-1].hp,walk:0,stun:0,hitT:0,sid:-1,hop:0}; c.actors.push(a); return c.actors.length-1; },'
+    + ' at(i){ const c=CHASE, a=c.actors[i], r=c.cv.getBoundingClientRect(), s=chaseScale(c,a); return [r.left+a.x*c.W, r.top+(a.ly!=null?a.ly:c.lane[a.lane])-7*s]; }};';
+  await serveGame(CP, { hook: HOOK_C });
+  const clockRaf = () => { const real = Date.now.bind(Date); window.__off = 0; Date.now = () => real() + window.__off;
+    const raf = window.requestAnimationFrame.bind(window); window.__raf = { n: 0, fns: new Set() }; window.requestAnimationFrame = f => { window.__raf.n++; window.__raf.fns.add(f); return raf(f); }; };
+  const cc = await browser.newContext({ viewport: { width: 1280, height: 800 } }); await cc.addInitScript(clockRaf);
+  const cp = await cc.newPage(); cp.on('pageerror', e => errs.push('cart: ' + e.message)); cp.on('console', m => { if (m.type() === 'error') errs.push('cart: ' + m.text()); });
+  await cp.goto(`http://localhost:${CP}/`); await cp.waitForFunction(() => window.__c && __c.S && __c.HW);
+  const cv = (f, a) => cp.evaluate(f, a);
+  const toasts = () => cv(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join(' | '));
+  // a town around an 8x8 square at (X,Y): a street through its middle (y = Y+3) and, around it, what the cart must and must not take
+  const B = await cv(() => { const g = __c, S = g.S, T = g.TYPES, now = Date.now(); g.closeModal();
+    Object.assign(S, { level: 8, coins: 100000, goods: 500, energy: 30, hlp: {} }); S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => T[o.t].cat !== 'wild'); g.bootWorld();
+    let X = 0, Y = 0;
+    find: for (let y = 20; y < 50; y++) for (let x = 20; x < 50; x++) { let free = true;
+      for (let dy = -1; dy < 10 && free; dy++) for (let dx = -3; dx < 13 && free; dx++) free = g.canPlace(g.HW, 'tree', x + dx, y + dy);
+      if (free) { X = x; Y = y; break find; } }
+    for (let x = X - 2; x < X + 12; x++) g.addObj('road', x, Y + 3);
+    const mk = (t, x, y, ex) => g.addObj(t, X + x, Y + y, { b: T[t].steps || 0, ...ex }).id;
+    const ids = { helped: mk('cabin', 0, 1, { r: 0 }), later: mk('cabin', 2, 1, { r: now + 3600e3 }), site: mk('cabin', 6, 1, { b: 0 }), outside: mk('cabin', 9, 1, { r: 0 }),
+      sold: mk('breakfast', 4, 4, { s: 1, e: 0 }), bare: mk('breakfast', 6, 4, { s: 0, e: 0 }), coop: mk('coop', 2, 4, { p: now - 2 * 900e3 - 5000 }),
+      noway: mk('cabin', 0, 6, { r: 0 }), ripe: mk('farm', 2, 6, { c: 'wheat', p: now - 700e3 }), saved: mk('farm', 4, 6, { c: 'wheat', p: now - 3 * 3600e3 }), dead: mk('farm', 6, 6, { c: 'wheat', p: now - 3 * 3600e3 }) };
+    const by = id => S.objs.find(o => o.id === id);
+    g.addHelp(by(ids.helped), 'lin', null); g.addHelp(by(ids.later), 'zhen', null); g.addHelp(by(ids.saved), 'mei', null);
+    return { X, Y, ids }; });
+  ok(B.X > 0 && Object.values(B.ids).every(Boolean), 'cart town built: ' + JSON.stringify(B));
+  const want = [B.ids.helped, B.ids.sold, B.ids.coop, B.ids.ripe, B.ids.saved].sort((a, b) => a - b);
+  // A: the cart. B: the same town, each of those buildings tapped by hand (a sold-out shop tapped twice: collect, restock)
+  let r = await cv(([B, want]) => { const g = __c, keep = Math.random; Math.random = () => 0.999;   // no collection drops, so both runs are comparable
+    const snap = JSON.stringify(g.S), pick = S => ({ coins: S.coins, goods: S.goods, energy: S.energy, xp: S.xp, stats: ['rent', 'shop', 'stock', 'harvest', 'make'].map(k => S.stats[k]).join(), hlp: Object.keys(S.hlp).join() });
+    g.setMode('cart'); g.setCartSq({ x: B.X, y: B.Y });
+    const plan = g.cartPlan.map(s => s.o.id).sort((a, b) => a - b), run = g.cartGo(), cost = run && run.cost; g.cartEnd(true);
+    const A = pick(g.S), uses = g.S.cart.n, objs = Object.fromEntries(Object.entries(B.ids).map(([k, id]) => { const o = g.S.objs.find(x => x.id === id); return [k, { r: o.r > Date.now(), s: o.s, c: o.c || null }]; }));
+    const again = g.cartTargets(B.X, B.Y).length;
+    g.S = g.migrate(JSON.parse(snap)); g.bootWorld();
+    for (const id of want) { const o = g.S.objs.find(x => x.id === id); g.interact(o); if (g.TYPES[o.t].cat === 'shop' && !o.s) g.interact(o); }
+    const Bt = pick(g.S); Math.random = keep;
+    return { plan, cost, A, B: Bt, uses, objs, again }; }, [B, want]);
+  ok(JSON.stringify(r.plan) === JSON.stringify(want), 'the cart picks exactly the ready, connected buildings in its square (a help saves a withered crop): ' + JSON.stringify({ plan: r.plan, want }));
+  ok(r.A.coins === r.B.coins && r.A.goods === r.B.goods && r.A.xp === r.B.xp && r.A.stats === r.B.stats && r.A.hlp === r.B.hlp,
+    'the cart gives exactly what tapping those buildings gives, helps and restocking included: ' + JSON.stringify({ A: r.A, B: r.B }));
+  ok(r.cost === 1 && r.A.energy === r.B.energy - 1 && r.uses === 1, `1 energy per ${5} buildings, one use counted: ` + JSON.stringify({ cost: r.cost, uses: r.uses }));
+  ok(r.objs.helped.r && r.objs.sold.s === 1 && !r.objs.ripe.c && !r.objs.saved.c && r.objs.dead.c === 'wheat' && !r.objs.later.r === false && r.objs.outside.r === false && r.objs.noway.r === false && r.again === 0,
+    'collected ones reset (shop restocked), the rest untouched, nothing left to collect twice: ' + JSON.stringify(r.objs));
+  ok(r.A.hlp === String(B.ids.later), 'the help on a house whose rent is not due yet stays: ' + r.A.hlp);
+  // through the real UI: the dock button, the square, 出发; the cart drives and the summary comes at the end
+  await cv(([B]) => { const g = __c, S = g.S, now = Date.now(); S.cart = { d: 0, n: 0 }; S.energy = 30; for (const o of S.objs) { if (g.TYPES[o.t].cat === 'house' && o.b >= 2) o.r = 0; if (o.t === 'breakfast') { o.s = 1; o.e = 0; } if (o.t === 'farm') { o.c = 'wheat'; o.p = now - 700e3; } }
+    g.closeCard(); g.centerOn(B.X + 4, B.Y + 4); g.cam.z = 1.3; }, [B]);
+  await cp.click('[data-dock=cart]');
+  ok(await cv(() => __c.mode) === 'cart' && (await cp.textContent('#modebar')).includes('方框里能收'), 'the 收租车 button opens the cart mode with its count: ' + await cp.textContent('#modebar'));
+  await cv(([B]) => __c.setCartSq({ x: B.X, y: B.Y }), [B]); await cp.waitForTimeout(200); await cp.screenshot({ path: `${OUT}/c0_cart_square.png` });
+  const n0 = await cv(() => __c.cartPlan.length);
+  { const [sx, sy] = await cv(([B]) => { const g = __c, p = g.P(B.X + 3.5, B.Y + 3.5); return [(p[0] - g.cam.x) * g.cam.z + g.W / 2, (p[1] - g.cam.y) * g.cam.z + g.H / 2]; }, [B]);
+    await cp.mouse.click(sx, sy); }   // a mouse click on the map sends it from where the pointer is (the square follows the mouse)
+  ok(await cv(() => !!__c.cartRun && __c.mode === 'select') && n0 >= 5, '出发: the cart is on its way: ' + n0);
+  await cp.waitForTimeout(1300); await cv(() => { const r = __c.cartRun; if (!r) return; const [x, y] = __c.cartAt(r, __c.cartDist(r)); __c.centerOn(x, y); __c.cam.z = 1.7; });
+  await cp.waitForTimeout(60); await cp.screenshot({ path: `${OUT}/c1_cart_running.png` });
+  await cp.waitForFunction(() => !__c.cartRun, null, { timeout: 12000 });
+  ok((await toasts()).includes(`收租车收了 ${n0} 座`), 'the summary toast at the end: ' + await toasts());
+  await cp.waitForTimeout(300); await cp.screenshot({ path: `${OUT}/c2_cart_done.png` });
+  // daily uses: 3 a day at level 8 (4 from 12), counted by day number; turning the clock back and forth gives nothing extra
+  r = await cv(([B]) => { const g = __c, S = g.S, ready = () => { for (const o of S.objs) if (g.TYPES[o.t].cat === 'house' && o.b >= 2) o.r = 0; };
+    const go = () => { ready(); g.setMode('cart'); g.setCartSq({ x: B.X, y: B.Y }); const run = g.cartGo(); if (run) g.cartEnd(true); g.setMode('select'); return !!run; };
+    S.level = 8; S.cart = { d: 0, n: 0 }; S.energy = 99; const out = { uses: g.cartUses(), ok: 0 };
+    while (go()) out.ok++;
+    out.left = g.cartLeft(); g.cartMode(); out.modeAfter = g.mode; S.level = 12; out.lv12 = g.cartLeft(); S.level = 8;
+    window.__off += 86400000; out.tomorrow = g.cartLeft(); window.__off = 0;
+    S.cart = { d: 0, n: 0 }; const flips = []; for (const off of [0, -86400000, 0, -86400000, 0, 86400000, 0, 86400000, 0]) { window.__off = off; let n = 0; while (go()) n++; flips.push(n); }
+    window.__off = 0; out.flips = flips; return out; }, [B]);
+  ok(r.uses === 3 && r.ok === 3 && r.left === 0 && r.modeAfter === 'select' && r.lv12 === 1 && r.tomorrow === 3, '3 uses a day at level 8, a 4th at level 12, new ones the next day: ' + JSON.stringify(r));
+  ok(r.flips.reduce((a, b) => a + b, 0) === 6 && r.flips[0] === 3 && r.flips[5] === 3, 'nine clock flips: today\'s 3 uses and tomorrow\'s 3 (taken early), no more: ' + JSON.stringify(r.flips));
+  // a building tapped by hand before the cart gets there: collected once; a run that finds nothing gives energy and the use back
+  r = await cv(([B]) => { const g = __c, S = g.S; window.__off = 2 * 86400000; S.energy = 20;
+    for (const o of S.objs) { const T = g.TYPES[o.t]; if (T.cat === 'house') o.r = Date.now() + 3600e3; if (T.cat === 'shop') o.s = 0; if (T.make) o.p = Date.now(); else if (T.cat === 'farm') o.c = null; }
+    const h = S.objs.find(o => o.id === B.ids.helped); h.r = 0;
+    g.setMode('cart'); g.setCartSq({ x: B.X, y: B.Y }); const c0 = S.coins, e0 = S.energy, run = g.cartGo(), n1 = S.cart.n, e1 = S.energy;
+    g.interact(h); const hand = S.coins - c0; g.cartEnd(true);
+    const res = { stops: run.stops.length, hand, total: S.coins - c0, e: [e0, e1, S.energy], n: [n1, S.cart.n] }; window.__off = 0; return res; }, [B]);
+  ok(r.stops === 1 && r.hand > 0 && r.total === r.hand && r.e[1] === r.e[0] - 1 && r.e[2] === r.e[0] && r.n[0] === 1 && r.n[1] === 0,
+    'tapped by hand first: no second collection, energy and the use given back: ' + JSON.stringify(r));
+  // ---- 抓贼大作战: from the police station's card
+  const pol = await cv(([B]) => { const g = __c; g.setMode('select'); let spot = null;
+    for (let y = B.Y - 6; y < B.Y + 14 && !spot; y++) for (let x = B.X - 6; x < B.X + 16 && !spot; x++) if (g.canPlace(g.HW, 'police', x, y)) spot = [x, y];
+    const o = g.addObj('police', spot[0], spot[1], { b: g.TYPES.police.steps }); g.closeCard(); g.openCard(o); return o.id; }, [B]);
+  ok(await cp.isVisible('#card [data-act=chase]') && (await cp.textContent('#card')).includes('今天还能领 3,000 分'), 'the police card offers 抓贼大作战 and the day\'s reward room');
+  await cp.click('#card [data-act=chase]'); await cp.waitForTimeout(250);
+  ok(await cv(() => !!document.getElementById('chase') && __c.CHASE.phase === 'intro' && document.getElementById('card').hidden), 'the game opens on its intro');
+  await cp.screenshot({ path: `${OUT}/g1_chase_intro.png` });
+  const c0 = await cv(() => __c.S.coins), lv0 = await cv(() => __c.S.level);
+  await cp.click('[data-act=chaseStart]');
+  ok(await cv(() => __c.CHASE.phase) === 'count', '开始: a countdown first');
+  await cp.waitForFunction(() => __c.CHASE.phase === 'play', null, { timeout: 6000 });
+  await cv(() => { window.__raf.fns = new Set(); __c.CHASE.spawnT = 1e9; __c.CHASE.actors = []; });
+  // scoring through real clicks: a pickpocket (1 hit), a burglar (2 hits, the 2nd catch in a row counts 10% more), a resident (-5 s)
+  const click = async i => { const [x, y] = await cv(i => __c.at(i), i); await cp.mouse.click(x, y); await cp.waitForTimeout(40); };
+  let i1 = await cv(() => __c.put('thief', 1, 0.3, 1)); await click(i1);
+  r = await cv(() => ({ s: __c.CHASE.score, c: __c.CHASE.caught.join(), combo: __c.CHASE.combo }));
+  ok(r.s === 10 && r.c === '1,0,0' && r.combo === 1, 'a pickpocket: one tap, 10 points: ' + JSON.stringify(r));
+  await cv(() => { __c.CHASE.actors = []; }); i1 = await cv(() => __c.put('thief', 2, 0.45, 2)); await click(i1);
+  const mid = await cv(() => ({ s: __c.CHASE.score, hp: __c.CHASE.actors[0].hp })); await click(i1);
+  r = await cv(() => ({ s: __c.CHASE.score, c: __c.CHASE.caught.join(), combo: __c.CHASE.combo }));
+  ok(mid.s === 10 && mid.hp === 1 && r.s === 10 + Math.round(25 * 1.1) && r.c === '1,1,0', 'a burglar takes two taps; the 2nd catch in a row: 25 × 1.1: ' + JSON.stringify({ mid, r }));
+  await cv(() => { __c.CHASE.actors = []; }); i1 = await cv(() => __c.put('ped', 0, 0.6, 1));
+  const tl0 = await cv(() => __c.CHASE.pen); await click(i1);
+  r = await cv(() => ({ pen: __c.CHASE.pen, combo: __c.CHASE.combo, s: __c.CHASE.score, miss: __c.CHASE.miss }));
+  ok(r.pen === tl0 + 5 && r.combo === 0 && r.s === 38 && r.miss === 1, 'tapping a resident costs 5 seconds and the run of catches: ' + JSON.stringify(r));
+  // one swipe through two pickpockets catches both
+  await cv(() => { __c.CHASE.actors = []; __c.put('thief', 1, 0.35, 1); __c.put('thief', 1, 0.55, 1); });
+  { const [x1, y1] = await cv(() => __c.at(0)), [x2] = await cv(() => __c.at(1));
+    await cp.mouse.move(x1 - 60, y1); await cp.mouse.down(); for (let k = 1; k <= 12; k++) await cp.mouse.move(x1 - 60 + (x2 + 60 - x1 + 60) * k / 12, y1); await cp.mouse.up(); }
+  r = await cv(() => ({ s: __c.CHASE.score, c: __c.CHASE.caught.join() }));
+  ok(r.s === 38 + 10 + 11 && r.c === '3,1,0', 'one swipe catches both pickpockets (10, then 11 for the 2nd in a row): ' + JSON.stringify(r));
+  // the boss: 12 hits, 5 points each and 300 for the catch
+  await cv(() => { __c.CHASE.actors = []; __c.put('boss', 3, 0.5, 0); });
+  for (let k = 0; k < 12; k++) await click(0);
+  r = await cv(() => ({ s: __c.CHASE.score, boss: __c.CHASE.bossCaught }));
+  ok(r.boss && r.s === 59 + 12 * 5 + 300, 'the boss: 12 taps, 5 a hit and 300 for the catch: ' + JSON.stringify(r));
+  await cv(() => { __c.CHASE.spawnT = 0; }); await cp.waitForTimeout(5000); await cp.screenshot({ path: `${OUT}/g2_chase_play.png` });
+  r = await cv(() => ({ fns: window.__raf.fns.size, frames: __c.chaseFrames }));
+  ok(r.fns === 1 && r.frames > 30, 'while the game runs there is still one animation loop (the town\'s frame): ' + JSON.stringify(r));
+  // the end: the score turns into coins and xp
+  const score1 = await cv(() => { const c = __c.CHASE; c.t = __c.CATCH.time - c.pen - 0.001; return c.score; });
+  await cp.waitForFunction(() => __c.CHASE.phase === 'end', null, { timeout: 4000 }); await cp.waitForTimeout(250);
+  r = await cv(c0 => { const S = __c.S; return { coins: S.coins - c0, chase: S.chase, played: S.stats.chase, panel: document.querySelector('#chase .cpanel').textContent }; }, c0);
+  const pay = s => Math.round(s * (0.6 + 0.06 * lv0));
+  ok(r.coins === pay(score1) && r.chase.pts === score1 && r.chase.best === score1 && r.played === 1 && r.panel.includes(String(score1)) && r.panel.includes('新纪录'),
+    'the round ends: coins for the points, the best score kept, the result window: ' + JSON.stringify({ r, score1 }));
+  await cp.screenshot({ path: `${OUT}/g3_chase_result.png` });
+  await cv(() => __c.closeModal());   // a level-up from the xp waits above the game
+  // the day's reward cap: 3000 points; the round that fills it gives a ticket; later rounds only count for the best score
+  const round = (s, off) => cv(([s, off]) => { const g = __c; window.__off = off; g.chaseStart(); const c = g.CHASE; c.phase = 'play'; c.spawnT = 1e9; c.actors = []; c.score = s;
+    const S = g.S, k0 = S.coins, t0 = S.tickets; c.t = g.CATCH.time - c.pen; g.chaseStep(0.01); g.closeModal(); return { coins: S.coins - k0, tk: S.tickets - t0, pts: S.chase.pts, best: S.chase.best, left: g.chaseLeft(), p: c.res.p }; }, [s, off]);
+  const a1 = await round(3000, 0), a2 = await round(500, 0);
+  ok(a1.p === 3000 - score1 && a1.tk === 1 && a1.pts === 3000 && a1.best === 3000 && a2.p === 0 && a2.coins === 0 && a2.tk === 0 && a2.best === 3000 && a2.left === 0,
+    'a round reaching 3000 points today gets a ticket; after that a round is just for fun: ' + JSON.stringify({ a1, a2 }));
+  ok((await cp.textContent('#chase .cpanel')).includes('领满'), 'the result window says today\'s rewards are full');
+  const flips = []; for (const off of [D, 0, -D, 0, D, 2 * D]) flips.push((await round(3000, off)).p);
+  await cv(() => { window.__off = 0; });
+  ok(JSON.stringify(flips) === JSON.stringify([3000, 0, 0, 0, 0, 3000]), 'clock flips: tomorrow\'s 3000 once (taken early), nothing more until the day after: ' + JSON.stringify(flips));
+  // closing: no overlay, no frames, still one loop; a round left half way gives nothing
+  await cv(() => __c.chaseStart()); await cv(() => { const c = __c.CHASE; c.phase = 'play'; c.score = 999; });
+  const k1 = await cv(() => [__c.S.coins, __c.S.stats.chase]);
+  await cp.click('#chase [data-act=chaseClose]'); await cp.waitForTimeout(100);
+  const f1 = await cv(() => __c.chaseFrames); await cv(() => { window.__raf.fns = new Set(); }); await cp.waitForTimeout(500);
+  r = await cv(f1 => ({ gone: !document.getElementById('chase') && !__c.CHASE, frames: __c.chaseFrames - f1, fns: window.__raf.fns.size, coins: __c.S.coins, played: __c.S.stats.chase }), f1);
+  ok(r.gone && r.frames === 0 && r.fns === 1 && r.coins === k1[0] && r.played === k1[1], 'closed half way: overlay gone, no frames left, one loop, no reward: ' + JSON.stringify(r));
+  // Esc closes it too; a thief in town waits while the game is open
+  await cv(id => __c.openCard(__c.HW.byId.get(id)), pol); await cp.click('#card [data-act=chase]'); await cp.keyboard.press('Escape');
+  ok(await cv(() => !__c.CHASE && !document.getElementById('chase')), 'Esc closes the game');
+  r = await cv(([B]) => { const g = __c, S = g.S, h = S.objs.find(o => o.id === B.ids.outside); S.objs = S.objs.filter(o => o.t !== 'police'); g.bootWorld();
+    if (!g.spawnThief(1, h)) return null; const th = g.EV.thief, c0 = S.coins = 5000; g.chaseOpen(); window.__off += 120000; g.tickEvents(); const during = S.coins === c0 && !th.gone;
+    g.chaseClose(); g.tickEvents(); const after = S.coins === c0 && th.until > Date.now(); window.__off = 0; g.EV.thief = null; return { during, after }; }, [B]);
+  ok(r && r.during && r.after, 'a thief in town waits while 抓贼大作战 is open: ' + JSON.stringify(r));
+  // the two new quests sit at the end of the list
+  r = await cv(() => { const Q = __c.QUESTS, S = __c.S, at = t => Q.findIndex(q => q.t === t), i = [at('铺一段人行道'), at('收租车'), at('抓贼大作战')];
+    return { i, p: i[2] > 0 ? [Q[i[1]].p({ S }), Q[i[2]].p({ S })] : [] }; });
+  ok(r.i[0] === 40 && r.i[1] > r.i[0] && r.i[2] === r.i[1] + 1 && r.p[0] >= 1 && r.p[1] === 3000, 'quests 收租车 and 抓贼大作战 appended after the old ones, progress from the save: ' + JSON.stringify(r));
+  // an old save (from before both): starts with nothing used, the cart works, the counts survive a reload
+  { const OLD = JSON.parse(fs.readFileSync(new URL('./fixtures/old_saves.json', import.meta.url), 'utf8')), [v, save] = Object.entries(OLD).pop();
+    const oc = await browser.newContext(); await oc.addInitScript(r => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sunnytown.save.v1', r); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(save));
+    const op = await oc.newPage(); op.on('pageerror', e => errs.push('old: ' + e.message));
+    await op.goto(`http://localhost:${CP}/`); await op.waitForFunction(() => window.__c && __c.S && __c.HW);
+    r = await op.evaluate(() => { const g = __c, S = g.S; g.closeModal(); const before = { cart: JSON.stringify(S.cart), chase: JSON.stringify(S.chase), left: g.cartLeft() };
+      let h = null;   // a new cabin by one of its roads, rent due (this old town's own houses have lost their way in on the bigger map)
+      for (const o of S.objs.filter(o => o.t === 'road')) { const at = [[o.x, o.y + 1], [o.x, o.y - 2], [o.x + 1, o.y], [o.x - 2, o.y]].find(([x, y]) => g.canPlace(g.HW, 'cabin', x, y)); if (at) { h = g.addObj('cabin', at[0], at[1], { b: 2, r: 0 }); break; } }
+      S.energy = Math.max(S.energy, 5); g.setMode('cart'); g.setCartSq(g.cartAnchor({ x: h.x, y: h.y })); const run = g.cartGo(); if (run) g.cartEnd(true); g.save();
+      return { before, ran: !!run && run.done > 0, n: S.cart.n }; });
+    await op.reload(); await op.waitForFunction(() => window.__c && __c.S && __c.HW);
+    const after = await op.evaluate(() => __c.S.cart.n);
+    ok(r.before.cart === '{"d":0,"n":0}' && r.before.chase === '{"d":0,"pts":0,"best":0}' && r.before.left === 4 && r.ran && r.n === 1 && after === 1,
+      `old save ${v}: nothing used yet, the cart works, the count survives a reload: ` + JSON.stringify({ r, after }));
+    await oc.close(); }
+  await cc.close();
+  // ---- a phone: the game fills the screen and a finger tap catches a thief
+  const pc = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }); await pc.addInitScript(clockRaf);
+  const pp = await pc.newPage(); pp.on('pageerror', e => errs.push('phone: ' + e.message));
+  await pp.goto(`http://localhost:${CP}/`); await pp.waitForFunction(() => window.__c && __c.S && __c.HW);
+  const PH = await pp.evaluate(() => { const g = __c, S = g.S; g.closeModal(); S.level = 10; S.energy = 30; S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => g.TYPES[o.t].cat !== 'wild'); g.bootWorld();
+    const road = S.objs.find(o => o.t === 'road'), y = road.y, xs = []; for (const x of [road.x, road.x + 2, road.x + 4]) if (g.canPlace(g.HW, 'cabin', x, y + 1)) xs.push(g.addObj('cabin', x, y + 1, { b: 2, r: 0 }).id);
+    let spot = null; for (let yy = 40; yy < 56 && !spot; yy++) for (let x = 40; x < 56 && !spot; x++) if (g.canPlace(g.HW, 'police', x, yy)) spot = [x, yy];
+    const o = g.addObj('police', spot[0], spot[1], { b: g.TYPES.police.steps }); return { pol: o.id, tile: [road.x + 1, y + 1], houses: xs.length }; });
+  // the cart with a finger: a tap moves the square, a second tap on the same spot sends it
+  await pp.evaluate(t => { __c.centerOn(t[0] + 2, t[1] + 1); __c.cam.z = 1.2; }, PH.tile); await pp.tap('[data-dock=cart]');
+  { const [sx, sy] = await pp.evaluate(t => { const g = __c, p = g.P(t[0] + 0.5, t[1] + 0.5); return [(p[0] - g.cam.x) * g.cam.z + g.W / 2, (p[1] - g.cam.y) * g.cam.z + g.H / 2]; }, PH.tile);
+    await pp.touchscreen.tap(sx, sy); await pp.waitForTimeout(80);
+    const moved = await pp.evaluate(() => ({ sq: __c.mode === 'cart' && !__c.cartRun, n: __c.cartPlan.length })); await pp.screenshot({ path: `${OUT}/c3_cart_phone_square.png` });
+    await pp.touchscreen.tap(sx, sy); await pp.waitForTimeout(1200); await pp.screenshot({ path: `${OUT}/c4_cart_phone_running.png` });
+    ok(moved.sq && moved.n === PH.houses && await pp.evaluate(() => !!__c.cartRun || __c.S.cart.n === 1), 'phone: a tap moves the square, a second tap on it sends the cart: ' + JSON.stringify({ moved, PH })); }
+  await pp.waitForFunction(() => !__c.cartRun, null, { timeout: 12000 });
+  await pp.evaluate(id => { __c.closeModal(); __c.openCard(__c.HW.byId.get(id)); }, PH.pol);
+  await pp.tap('#card [data-act=chase]'); await pp.tap('[data-act=chaseStart]');
+  await pp.waitForFunction(() => __c.CHASE.phase === 'play', null, { timeout: 6000 });
+  r = await pp.evaluate(() => { const b = document.querySelector('#chase .cbox').getBoundingClientRect(); return [b.width, b.height]; });
+  ok(r[0] === 390 && r[1] === 844, 'on a phone the game fills the screen: ' + JSON.stringify(r));
+  await pp.evaluate(() => { __c.CHASE.actors = []; __c.CHASE.spawnT = 1e9; __c.put('thief', 1, 0.5, 1); });
+  { const [x, y] = await pp.evaluate(() => __c.at(0)); await pp.touchscreen.tap(x, y); await pp.waitForTimeout(60); }
+  ok(await pp.evaluate(() => __c.CHASE.score) === 10, 'a finger tap catches a pickpocket');
+  await pp.evaluate(() => { __c.CHASE.spawnT = 0; }); await pp.waitForTimeout(5000); await pp.screenshot({ path: `${OUT}/g4_chase_phone.png` });
+  await pp.evaluate(() => { const c = __c.CHASE; c.t = __c.CATCH.time - c.pen; }); await pp.waitForFunction(() => __c.CHASE.phase === 'end', null, { timeout: 4000 }); await pp.waitForTimeout(250);
+  await pp.evaluate(() => __c.closeModal()); await pp.screenshot({ path: `${OUT}/g5_chase_phone_result.png` });
+  await pp.tap('#chase [data-act=chaseClose]');
+  ok(await pp.evaluate(() => !document.getElementById('chase')), 'phone: 回小镇 closes it');
+  await pc.close();
 }
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);

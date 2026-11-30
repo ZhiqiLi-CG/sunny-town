@@ -346,6 +346,27 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 .ava.alert{position:relative}
 .ava.alert::after{content:'!';position:absolute;right:-3px;top:-3px;width:17px;height:17px;border-radius:50%;background:var(--brick);border:2px solid #fff;color:#fff;font:900 11px/13px var(--f-body);text-align:center}
 .hlpc{color:#E8513E;font-weight:900;margin-right:3px}
+/* 收租车: the uses left on its dock button; 抓贼大作战: the overlay, its canvas and panels */
+.dock .badge.go{background:var(--leaf)}
+.dock button.off{opacity:.5}
+#cartBtn{padding:0;white-space:nowrap}
+.chase{position:absolute;inset:0;z-index:35;background:rgba(36,52,42,.5);display:grid;place-items:center;padding:16px;touch-action:none}
+.chase .cbox{position:relative;width:min(900px,100%);height:min(600px,100%);border-radius:22px;overflow:hidden;background:#E9DFCC;box-shadow:0 6px 0 rgba(36,52,42,.2),0 10px 40px rgba(0,0,0,.25)}
+.chase canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.chase .cx{position:absolute;top:max(10px,env(safe-area-inset-top,0px));right:max(10px,env(safe-area-inset-right,0px));z-index:3;box-shadow:0 2px 0 var(--shadow);background:var(--panel)}
+.cpanel{position:absolute;left:50%;transform:translateX(-50%);width:min(380px,calc(100% - 24px));background:var(--panel);border-radius:20px;padding:14px 16px 16px;box-shadow:0 5px 0 var(--shadow),0 8px 30px var(--shadow);display:grid;gap:7px;justify-items:center;text-align:center;z-index:2;animation:fadein .2s ease-out}
+.cpanel.top{top:max(12px,env(safe-area-inset-top,0px))}
+.cpanel.mid{top:50%;transform:translate(-50%,-50%)}
+.cpanel .ct{font-family:var(--f-display);font-size:26px;color:var(--brick-d);line-height:1.1}
+.cpanel p{margin:0;line-height:1.5;color:var(--muted);font-size:13px}
+.cpanel p b{color:var(--ink)}
+.cpanel .cl{font-size:12px;font-weight:800}
+.cpanel .cs{font-family:var(--f-display);font-size:20px;color:var(--ink)}
+.cpanel .cs b{font-size:40px;color:var(--leaf-d);font-weight:400;margin-right:4px}
+.cnew{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:var(--sun);color:var(--ink);font-family:var(--f-body);font-size:12px;font-weight:900;vertical-align:6px}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (max-width:600px){.chase{padding:0}.chase .cbox{width:100%;height:100%;border-radius:0}}
+@media (max-height:420px){.cpanel{padding:8px 12px 10px;gap:4px}.cpanel .ct{font-size:20px}.cpanel .cs b{font-size:30px}}
 </style>
 </head>
 <body>
@@ -373,6 +394,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
     <symbol id="m-container" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="1" fill="#E8733A"/><path d="M6 8v8M9.5 8v8M13 8v8M16.5 8v8" stroke="#B9531F" stroke-width="1.3"/><rect x="2.5" y="17.3" width="19" height="1.8" fill="#9C4518"/></symbol>
     <symbol id="m-chart" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#F3E3B8"/><path d="M9 4v14M15 6v14" stroke="#D9C38E" stroke-width="1"/><path d="M5.5 14c2-3 4 0 6-2.5s3.5-1.5 6-4" stroke="#3F7FA8" stroke-width="1.4" fill="none" stroke-dasharray="1.6 1.4"/><path d="M16 6.6l1.6 1.6M17.6 6.6L16 8.2" stroke="#E8513E" stroke-width="1.4"/></symbol>
     <symbol id="i-bp" viewBox="0 0 24 24"><path d="M8.2 13l-3 8 3.4-1.4 1.6 3 2.4-7.4zM15.8 13l3 8-3.4-1.4-1.6 3-2.4-7.4z" fill="#E8513E"/><circle cx="12" cy="9.5" r="7.2" fill="#F4B21F"/><circle cx="12" cy="9.5" r="5" fill="#FFD95A"/><path d="M12 6.2l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="#E0951A"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 5h2.5l2.2 10.5h10.6L20.5 8H7" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9.5" cy="19" r="1.8" fill="currentColor"/><circle cx="16.5" cy="19" r="1.8" fill="currentColor"/><circle cx="13.5" cy="10.7" r="2.2" fill="#F4B21F"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V20h11V9.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -395,6 +417,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 
   <nav class="dock" id="dock" aria-label="工具">
     <button class="main" data-dock="build"><svg class="ic"><use href="#i-build"/></svg>建造</button>
+    <button data-dock="cart" id="cartBtn"><svg class="ic"><use href="#i-cart"/></svg>收租车<span class="badge go" id="cartBadge" hidden>0</span></button>
     <button data-dock="road"><svg class="ic"><use href="#i-road"/></svg>道路</button>
     <button data-dock="move"><svg class="ic"><use href="#i-move"/></svg>移动</button>
     <button data-dock="demolish"><svg class="ic"><use href="#i-demo"/></svg>拆除</button>
@@ -436,6 +459,7 @@ function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math
 /* ================= content (content.js) ================= */
 const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, CASES} = window.SUNNY_CONTENT;
 const {BADGE_GROUPS={}, BADGES=[], BADGE_SHOP=[], BADGE_TITLES={}} = window.SUNNY_CONTENT;   // 徽章册 (empty with an older cached content.js)
+const {CART=null, CATCH=null} = window.SUNNY_CONTENT;   // 收租车, 抓贼大作战 (both off with an older cached content.js)
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -530,12 +554,13 @@ let srvAt=0, srvPerf=0;   // a server timestamp and the performance.now() it arr
 function srvClock(ms){ if (typeof ms==='number' && isFinite(ms) && ms>0){ srvAt=ms; srvPerf=performance.now(); } }
 const gameNow = () => srvAt ? srvAt+(performance.now()-srvPerf) : Date.now();
 const today = () => dayNo(gameNow());
-const newStats = () => ({roads:0,paths:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,make:0,built:{}});
+const newStats = () => ({roads:0,paths:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,make:0,cart:0,chase:0,built:{}});
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1, stats:newStats(),
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:0,n:{}}, gifts:[], giftDay:0, nb:{day:0,d:{}}, gid:1, med:{day:0,n:0}, welcomed:false,
-    tickets:0, lucky:{d:0,n:0,pity:0}, wheel:{d:0,s:0,shown:0}, mats:{}, matDay:0, unk:[], ch:0, syncCh:0, inboxDone:[]};
+    tickets:0, lucky:{d:0,n:0,pity:0}, wheel:{d:0,s:0,shown:0}, mats:{}, matDay:0, unk:[], ch:0, syncCh:0, inboxDone:[],
+    cart:{d:0,n:0}, chase:{d:0,pts:0,best:0}};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
@@ -618,6 +643,8 @@ function readSave(d,info){
   const L=isObj(d.lucky)?d.lucky:{}; out.lucky={d:dayVal(L.d), n:Math.max(0,num(L.n,0)), pity:Math.max(0,Math.floor(num(L.pity,0)))};
   const W=isObj(d.wheel)?d.wheel:{}; out.wheel={d:dayVal(W.d), s:clamp(Math.floor(num(W.s,0)),0,7), shown:dayVal(W.shown)};
   out.giftDay=dayVal(d.giftDay); out.matDay=dayVal(d.matDay);
+  const CA=isObj(d.cart)?d.cart:{}, CC=isObj(d.chase)?d.chase:{};   // 收租车 uses today, 抓贼大作战 points rewarded today and best score (saves from before: none)
+  out.cart={d:dayVal(CA.d), n:Math.max(0,Math.floor(num(CA.n,0)))}; out.chase={d:dayVal(CC.d), pts:Math.max(0,Math.floor(num(CC.pts,0))), best:Math.max(0,Math.floor(num(CC.best,0)))};
   const NBd=isObj(d.nb)&&isObj(d.nb.d)?d.nb.d:{}, nbd={};
   for (const k in NBd){ const h=NBd[k]; if (isObj(h) && typeof h.left==='number' && Array.isArray(h.targets) && Array.isArray(h.done)) nbd[k]=h; }
   out.nb={day:dayVal(isObj(d.nb)?d.nb.day:0), d:nbd};
@@ -896,6 +923,7 @@ function resize(){
   cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr);
   document.documentElement.style.setProperty('--hud-h', $('hud').offsetHeight+'px');
   clampCam();
+  if (CHASE) chaseLayout(CHASE);
 }
 const P = (x,y,z) => [(x-y)*TW/2, (x+y)*TH/2-(z||0)];
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.z+cam.x, y:(sy-H/2)/cam.z+cam.y}; }
@@ -9827,6 +9855,7 @@ function render(t){
     const col = !ghost.ok ? 'rgba(214,90,53,.5)' : ghost.warn ? 'rgba(244,178,31,.55)' : 'rgba(76,158,68,.5)';
     poly(topQ(ghost.x,ghost.y,ghost.x+T.w,ghost.y+T.h,0),col,'rgba(255,255,255,.9)',1.5);
   }
+  if (w.home && mode==='cart' && cartSq) drawCartSquare(false);
   // coverage of the selected service building
   if (w.home && cardId!=null){ const so=HW.byId.get(cardId), ST=so&&TYPES[so.t]; if (ST && ST.R) poly(topQ(so.x-ST.R,so.y-ST.R,so.x+ST.w+ST.R,so.y+ST.h+ST.R,0),'rgba(63,127,168,.14)','rgba(63,127,168,.75)',1.5); }
   // sortable items
@@ -9844,6 +9873,7 @@ function render(t){
   if (w.home) for (const o of w.objs){ if (o.t==='station' && o.open) pushTrains(items,o,nowMs); else if (o.t==='harbor' && o.open) pushShips(items,o,nowMs); }
   if (pedWorld===w) for (const p of peds) pushPed(items,p,wl,wr,wt,wb);
   if (w.home) for (const p of [EV.thief,EV.patient]) if (p) pushPed(items,p,wl,wr,wt,wb);
+  if (w.home && cartRun) pushCart(items);
   drawList = depthSort(items);
   for (const it of drawList){
     if (it.ped) drawPed(it.ped,t);
@@ -9854,8 +9884,10 @@ function render(t){
     else drawObj(it.o, t);
   }
   if (w.home) for (const p of [EV.thief,EV.patient]) if (caseLive(p)) drawPed(p,t,0.5);   // seen through the buildings in front
+  if (w.home && cartRun) cartGhost(t);
   // ghost object
   if (ghost){ ctx.globalAlpha=0.72; drawObj({id:0,t:ghost.t,x:ghost.x,y:ghost.y,b:TYPES[ghost.t].steps||0,c:ghost.t==='farm'?null:undefined,r:Infinity,s:1,e:Infinity},t); ctx.globalAlpha=1; }
+  if (w.home && mode==='cart' && cartSq) drawCartSquare(true);
   // bubbles
   const bs=clamp(1/Math.sqrt(z),0.85,1.5), help=w.home?null:nbHelp(w.nb.id);
   for (const it of drawList){
@@ -9870,11 +9902,11 @@ function render(t){
   if (w.home && mode==='expand'){
     for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){ const p=P(bx*BLK+BLK/2,by*BLK+BLK/2,26); drawBubble(p[0],p[1],'sale',bs*1.2); }
   }
-  // puffs & floats
-  for (let i=puffs.length-1;i>=0;i--){ const f=puffs[i], a=(nowMs-f.t0)/600; if (a>1){ puffs.splice(i,1); continue; } disc(f.x+f.vx*a*20,f.y+f.vy*a*12-a*8,4+a*6,`rgba(255,255,255,${(0.8*(1-a)).toFixed(2)})`); }
+  // puffs & floats (one from a later time, the clock turned back, just goes)
+  for (let i=puffs.length-1;i>=0;i--){ const f=puffs[i], a=(nowMs-f.t0)/600; if (a>1 || a<0){ puffs.splice(i,1); continue; } disc(f.x+f.vx*a*20,f.y+f.vy*a*12-a*8,4+a*6,`rgba(255,255,255,${(0.8*(1-a)).toFixed(2)})`); }
   ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.lineJoin='round';
   for (let i=floats.length-1;i>=0;i--){
-    const f=floats[i], a=(nowMs-f.t0)/(f.dur||1300); if (a>1){ floats.splice(i,1); continue; }
+    const f=floats[i], a=(nowMs-f.t0)/(f.dur||1300); if (a>1 || a<0){ floats.splice(i,1); continue; }
     ctx.globalAlpha=a<0.75?1:(1-a)*4;
     ctx.font=`900 ${15*bs}px Nunito, 'Noto Sans SC', sans-serif`;
     const yy=f.y-a*34*bs;
@@ -10901,7 +10933,7 @@ function cropIconURL(k){
   if (f) f([48,49],2.55); else { disc(48,48,30,C.col); ctx.fillStyle='#FFFFFF'; ctx.font='900 36px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(C.name[0],48,50); }
   ctx=keep; return iconURLs[key]=c.toDataURL();
 }
-function toast(msg){ const el=document.createElement('div'); el.className='toast'; el.textContent=msg; const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),2600); }
+function toast(msg){ if (toastHold){ toastHold.push(msg); return; } const el=document.createElement('div'); el.className='toast'; el.textContent=msg; const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),2600); }
 function addXP(n){
   if (!n) return; S.xp+=n;
   while (S.level<MAX_LEVEL && S.xp>=xpNeed(S.level)){ S.xp-=xpNeed(S.level); S.level++; onLevelUp(S.level); }
@@ -11258,7 +11290,7 @@ function tickEvents(){
   }
   if (caseLive(pa) && !evAwayAt && t>pa.until){ pa.stop=true; pa.life=pa.age+1; }   // went home on his own
   if (!EV.next){ EV.next=t+90000; return; }
-  if (t<EV.next || document.hidden || !VW || !VW.home) return;
+  if (t<EV.next || document.hidden || !VW || !VW.home || CHASE) return;
   EV.next=t+(240+Math.random()*360)*1000;
   if (!HW.roads.length) return;
   const live=S.objs.filter(o=>(TYPES[o.t].cat==='house'||TYPES[o.t].cat==='shop') && isBuilt(o) && connected(HW,o));
@@ -11320,7 +11352,7 @@ function catchThief(p){
   pedFloat(p,`抓住${C.name} +${amt}`,COL.coin); pedPuff(p);
   p.stop=true; p.kind=null; p.path=null; p.goal=null; p.life=p.age+1.1; p.gone=true;
   if (pol && pedWorld===HW){ const c=newPed(HW,LOOK_OFFICER,p.x,p.y,p.c); c.life=24; peds.push(c); }
-  toast(k===1&&!pol?'抓住了扒手！建派出所能让附近的建筑更安全':`抓住了${caseName('thief',k)}！${pol?`${TYPES[pol.t].name}的警察把他带走了`:''}`); touch();
+  toast(k===1&&!pol?'抓住了扒手！建派出所能让附近的建筑更安全':`抓住了${caseName('thief',k)}！${pol?`${TYPES[pol.t].name}的警察把他带走了`:''}${pol&&CATCH&&!S.stats.chase?'。点开派出所，还能玩「抓贼大作战」':''}`); touch();
 }
 function healPatient(p){
   const k=p.k, C=CASES.patient[k-1], [x,y]=pedXY(p);
@@ -11337,7 +11369,7 @@ function healPatient(p){
 // the patient's clocks stop meanwhile
 let evAwayAt=0;
 function evAway(){
-  if (document.hidden || (VW && !VW.home)){ if (!evAwayAt) evAwayAt=Date.now(); return; }
+  if (document.hidden || (VW && !VW.home) || CHASE){ if (!evAwayAt) evAwayAt=Date.now(); return; }
   if (!evAwayAt) return; const d=Date.now()-evAwayAt; evAwayAt=0;
   for (const p of [EV.thief,EV.patient]) if (p && p.until) p.until+=d;
 }
@@ -11380,6 +11412,296 @@ function caseAt(sx,sy){
   return null;
 }
 function lookAtCase(p){ const [x,y]=pedXY(p); centerOn(x,y); cam.z=Math.max(cam.z,0.9); }
+
+/* ================= 抓贼大作战 thief chase =================
+   A mini-game opened from the police station's card: CATCH.time seconds on a pedestrian street, in an overlay with its
+   own canvas. Thieves of three levels (the street thieves' looks) and residents (PED_LOOKS, drawn by drawFigure) walk
+   across three lanes. A tap hits the person in front under the finger, a swipe everyone it passes over (each once per
+   stroke). A thief is caught after CATCH.thief[k-1].hp hits and scores pts, more for catches in a row; hitting a resident
+   costs CATCH.miss seconds and the run of catches. With CATCH.boss seconds left the boss comes out and paces the street
+   until caught (bossHp hits) or the time is up. Rewards: the first CATCH.daily points of a day turn into coins and xp,
+   counted by day number in S.chase = {d, pts, best} (the clock turned back and forth gives nothing extra); the round
+   that fills the day's points also gives a lottery ticket. After that, rounds are for fun and the best score.
+   There is no second animation loop: while it is open the main frame() calls chaseStep() instead of drawing the town
+   (the town's thieves and patients wait, see evAway), and closing removes the overlay, so nothing of it is left running. */
+let CHASE=null, chaseFrames=0;
+const LOOK_BOSS={...LOOK_THIEF[2], id:'boss', top:'#1E1F27', bottom:'#1E1F27', cape:'#3B2366', hatC:'#121318'};
+LOOK_BOSS.top_=pedTop(LOOK_BOSS);
+const chaseLeft = () => Math.max(0, CATCH.daily-(dayVal(S.chase.d)>=today() ? S.chase.pts : 0));
+const chaseTime = c => Math.max(0, CATCH.time-c.t-c.pen);
+function chaseOpen(){
+  if (!CATCH || CHASE || VW!==HW) return;
+  closeCard(); closeSheet(); if (mode!=='select') setMode('select');
+  const el=document.createElement('div'); el.className='chase'; el.id='chase';
+  el.innerHTML='<div class="cbox"><canvas aria-label="抓贼大作战"></canvas><button class="x cx" data-act="chaseClose" aria-label="关闭">✕</button><div class="cpanel" hidden></div></div>';
+  $('app').appendChild(el);
+  const c=CHASE={el, box:el.firstChild, cv:el.querySelector('canvas'), panel:el.querySelector('.cpanel'), phase:'intro', dirty:true, sid:0, down:null};
+  c.cx=c.cv.getContext('2d');
+  c.cv.addEventListener('pointerdown',e=>chasePointer(e,0));
+  c.cv.addEventListener('pointermove',e=>chasePointer(e,1));
+  c.cv.addEventListener('pointerup',e=>chasePointer(e,2));
+  c.cv.addEventListener('pointercancel',e=>chasePointer(e,2));
+  chaseLayout(c); chasePanel(c); evAway();
+}
+function chaseClose(){
+  const c=CHASE; if (!c) return;
+  c.el.remove(); CHASE=null; evAway();   // a round left half way gives nothing
+}
+// sizes from the box: the street starts at c.top, three lanes (feet at c.lane[i], people scaled c.ls[i]), u = px per figure unit
+function chaseLayout(c){
+  const r=c.box.getBoundingClientRect(), W=Math.max(200,r.width), H=Math.max(200,r.height), dpr=Math.min(2,window.devicePixelRatio||1);
+  c.W=W; c.H=H; c.dpr=dpr; c.cv.width=Math.round(W*dpr); c.cv.height=Math.round(H*dpr);
+  c.top=H*(H>W*1.1?0.34:0.42);
+  c.lane=[0.25,0.57,0.89].map(f=>c.top+(H-c.top)*f); c.ls=[0.84,1,1.16];
+  c.u=Math.min((H-c.top)*0.25/16, W*0.12/8);
+  c.bg=chaseScene(c); c.dirty=true;
+}
+function chaseScale(c,a){ return c.u*(a.ly!=null?chaseLaneScale(c,a.ly):c.ls[a.lane])*(a.kind==='boss'?1.55:1); }
+const chaseLaneScale = (c,y) => { const f=(y-c.lane[0])/(c.lane[2]-c.lane[0]); return c.ls[0]+(c.ls[2]-c.ls[0])*clamp(f,0,1); };
+// ---- the street, drawn once per size into its own canvas
+function chaseScene(c){
+  const W=c.W, H=c.H, top=c.top, bg=document.createElement('canvas'); bg.width=c.cv.width; bg.height=c.cv.height;
+  const keep=ctx; ctx=bg.getContext('2d'); ctx.setTransform(c.dpr,0,0,c.dpr,0,0); ctx.lineJoin='round';
+  try {
+    let g=ctx.createLinearGradient(0,0,0,top); g.addColorStop(0,'#A9DAF0'); g.addColorStop(1,'#E6F5FB'); ctx.fillStyle=g; ctx.fillRect(0,0,W,top);
+    for (const [x,y,s] of [[0.12,0.1,1],[0.58,0.06,0.8],[0.86,0.16,0.9]]){ ctx.globalAlpha=0.8; const cx=x*W, cy=y*top+14; disc(cx,cy,14*s,'#FFF'); disc(cx+15*s,cy+3*s,11*s,'#FFF'); disc(cx-15*s,cy+4*s,10*s,'#FFF'); ctx.globalAlpha=1; }
+    // shop fronts along the back of the street
+    const r=mulberry32(5150), pal=['#F4E9D8','#FBE0D2','#DDEEF6','#F6E7B8','#E3F0D9','#F2DCEB'], roofs=['#D65A35','#3F7FA8','#4C9E44','#7A5BD6','#C98E10','#B0485A'];
+    const awn=[['#E8513E','#FFF'],['#4C9E44','#FFF'],['#3F7FA8','#FFF'],['#F4B21F','#FFF'],['#F06C9B','#FFF']];
+    const unit=Math.max(70,Math.min(130,W/6.5)), base=top+4;
+    for (let x=-r()*40, i=0; x<W; i++){
+      const w=unit*(0.8+r()*0.5), h=top*(0.55+r()*0.33), wall=pal[i%pal.length], y0=base-h, a=awn[Math.floor(r()*awn.length)];
+      ctx.fillStyle=wall; ctx.fillRect(x,y0,w,h);
+      ctx.fillStyle=roofs[Math.floor(r()*roofs.length)]; ctx.fillRect(x-3,y0-7,w+6,9);
+      ctx.fillStyle='rgba(0,0,0,.06)'; ctx.fillRect(x+w-5,y0,5,h);
+      const rows=Math.max(1,Math.floor((h-top*0.32)/26)), cols=Math.max(2,Math.floor(w/34));
+      for (let ry=0;ry<rows;ry++) for (let cx=0;cx<cols;cx++){ const wx=x+(cx+0.5)*w/cols-7, wy=y0+12+ry*26; ctx.fillStyle='#FFFFFF'; ctx.fillRect(wx-2,wy-2,18,20); ctx.fillStyle='#9FD3EA'; ctx.fillRect(wx,wy,14,16); ctx.fillStyle='rgba(255,255,255,.55)'; ctx.fillRect(wx+2,wy+2,4,12); }
+      // ground floor: a shop window and door under a striped awning
+      const sy=base-top*0.3; ctx.fillStyle=shade(wall,-0.08); ctx.fillRect(x,sy,w,base-sy);
+      ctx.fillStyle='#BFE3F2'; ctx.fillRect(x+8,sy+12,w*0.55,base-sy-16); ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fillRect(x+12,sy+15,6,base-sy-24);
+      ctx.fillStyle='#8B5A2F'; ctx.fillRect(x+w*0.68,sy+10,w*0.22,base-sy-10); disc(x+w*0.72,sy+(base-sy)*0.6,1.4,'#F4C542');
+      const n=Math.max(4,Math.round(w/16)); for (let k=0;k<n;k++){ ctx.fillStyle=a[k&1]; ctx.beginPath(); ctx.moveTo(x+k*w/n,sy-2); ctx.lineTo(x+(k+1)*w/n,sy-2); ctx.lineTo(x+(k+1)*w/n,sy+8); ctx.quadraticCurveTo(x+(k+0.5)*w/n,sy+14,x+k*w/n,sy+8); ctx.fill(); }
+      x+=w+2+r()*6;
+    }
+    // the street: paving in three bands, kerb, lamps and trees between the shops and the first lane
+    g=ctx.createLinearGradient(0,top,0,H); g.addColorStop(0,'#E9DFCC'); g.addColorStop(1,'#F3ECDD'); ctx.fillStyle=g; ctx.fillRect(0,top,W,H-top);
+    ctx.fillStyle='#CDBFA6'; ctx.fillRect(0,top,W,5);
+    for (let i=0;i<3;i++){ const y=c.lane[i]; ctx.fillStyle=i===1?'rgba(214,90,53,.07)':'rgba(63,127,168,.05)'; ctx.fillRect(0,y-(H-top)*0.13,W,(H-top)*0.2); }
+    ctx.beginPath();
+    for (let y=top+14, k=0; y<H; y+=16+k*1.2, k++){ ctx.moveTo(0,y); ctx.lineTo(W,y); for (let x=(k%2)*14; x<W; x+=28+k*1.5){ ctx.moveTo(x,y); ctx.lineTo(x,y+16+k*1.2); } }
+    ctx.strokeStyle='rgba(140,120,90,.18)'; ctx.lineWidth=1; ctx.stroke();
+    for (let x=W*0.08; x<W; x+=Math.max(150,W/4)){
+      const y=top+(c.lane[0]-top)*0.35;
+      ell(x,y+2,10,3,'rgba(60,50,30,.18)'); ctx.fillStyle='#5E6B72'; ctx.fillRect(x-1.5,y-60,3,62); ctx.fillRect(x-1.5,y-60,12,3); disc(x+11,y-55,4.5,'#FFE9A6'); disc(x+11,y-55,2.5,'#FFFFFF');
+      const tx=x+Math.max(70,W/8); ell(tx,y+2,12,3.5,'rgba(60,50,30,.18)'); ctx.fillStyle='#8B5A2F'; ctx.fillRect(tx-2,y-22,4,24);
+      disc(tx,y-30,13,'#5DAA4A'); disc(tx-8,y-24,9,'#4E9E43'); disc(tx+8,y-25,9,'#4E9E43'); disc(tx-3,y-35,6,'#7CC46A');
+    }
+    // flower boxes along the front edge, below the front lane
+    const fy=H-Math.max(10,(H-c.lane[2])*0.45), fl=['#F06C9B','#F4B21F','#E8513E','#FFFFFF','#9B6CE0'];
+    for (let x=12, i=0; x<W; x+=Math.max(90,W/7), i++){
+      const w=Math.min(64,W/9); ctx.fillStyle='#B98A5E'; ctx.fillRect(x,fy,w,H-fy); ctx.fillStyle='#9C6B45'; ctx.fillRect(x,fy,w,4);
+      for (let k=0;k<6;k++){ const bx=x+6+k*(w-12)/5, by=fy-2-((k*7+i*3)%5); disc(bx,by,6,'#4E9E43'); disc(bx,by-3,3.4,fl[(k+i)%fl.length]); disc(bx,by-3,1.3,'#FFF6C8'); }
+    }
+  } finally { ctx=keep; }
+  return bg;
+}
+// ---- the round
+function chaseStart(){
+  const c=CHASE; if (!c) return;
+  Object.assign(c,{phase:'count', cnt:2.8, t:0, pen:0, score:0, combo:0, bestCombo:0, caught:[0,0,0], miss:0, boss:null, bossOut:false, bossCaught:false,
+    actors:[], fx:[], spawnT:0.2, flash:0, res:null, dirty:true});
+  c.looks=[]; const pool=PED_LOOKS.slice(); for (let i=0;i<10 && pool.length;i++) c.looks.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+  c.panel.hidden=true;
+}
+function chaseSpawn(c){
+  const f=c.t/CATCH.time, live=c.actors.filter(a=>!a.out && a.kind!=='boss').length;
+  c.spawnT=(1.05-0.45*f)*(0.7+Math.random()*0.6);
+  if (live>=(c.H>c.W*1.1?7:9)) return;
+  const thief=Math.random()<(c.bossOut?0.45:0.56), lane=Math.floor(Math.random()*3), dir=Math.random()<0.5?1:-1;
+  if (c.actors.some(a=>a.lane===lane && a.dir===dir && !a.out && (dir>0?a.x<0.12:a.x>0.88))) return;   // not on top of someone just setting off
+  let k=0;
+  if (thief){ const w=[6-3*f,3+f,1+2.5*f]; let q=Math.random()*(w[0]+w[1]+w[2]); k=q<w[0]?1:q<w[0]+w[1]?2:3; }
+  const T=thief?CATCH.thief[k-1]:null;
+  c.actors.push({kind:thief?'thief':'ped', k, L:thief?LOOK_THIEF[k-1]:c.looks[Math.floor(Math.random()*c.looks.length)], lane, x:dir>0?-0.06:1.06, dir,
+    sp:(thief?T.sp:CATCH.pedSp)*(0.9+Math.random()*0.2), hp:thief?T.hp:1, walk:Math.random()*4, stun:0, hitT:0, sid:-1, hop:0});
+}
+function chaseBossIn(c){
+  c.bossOut=true;
+  c.boss={kind:'boss', k:3, L:LOOK_BOSS, lane:1, x:1.08, dir:-1, sp:0.13, hp:CATCH.bossHp, walk:0, stun:0, hitT:0, sid:-1, hop:0, inside:false};
+  c.actors.push(c.boss); chaseFx(c,'text',c.W/2,c.top+(c.lane[0]-c.top)*0.2,`大盗头子「${CATCH.bossName}」来了！`,'#7A2E9E',1.8,1.3);
+}
+function chaseUpdate(c,dt){
+  c.t+=dt; c.flash=Math.max(0,c.flash-dt);
+  if (!c.bossOut && chaseTime(c)<=CATCH.boss) chaseBossIn(c);
+  if ((c.spawnT-=dt)<=0) chaseSpawn(c);
+  for (let i=c.actors.length-1;i>=0;i--){ const a=c.actors[i];
+    a.hitT=Math.max(0,a.hitT-dt); a.hop=Math.max(0,a.hop-dt);
+    if (a.out!=null){ if ((a.out-=dt)<=0) c.actors.splice(i,1); continue; }
+    if (a.stun>0){ a.stun-=dt; continue; }
+    a.x+=a.dir*a.sp*dt; a.walk+=dt*a.sp*c.W/(c.u*4.5);
+    if (a.to!=null){ const ty=c.lane[a.to], y=a.ly; a.ly=y+(ty-y)*Math.min(1,dt*6); if (Math.abs(a.ly-ty)<1){ a.lane=a.to; a.to=null; a.ly=null; } }
+    else if (a.kind==='thief' && a.k===3 && Math.random()<dt*0.35){ const to=clamp(a.lane+(Math.random()<0.5?-1:1),0,2); if (to!==a.lane){ a.to=to; a.ly=c.lane[a.lane]; } }
+    if (a.kind==='boss'){
+      if (!a.inside && a.x<0.85) a.inside=true;
+      if (a.inside && (a.x<0.1 && a.dir<0 || a.x>0.9 && a.dir>0)) a.dir=-a.dir;
+      if (a.inside && Math.random()<dt*0.4) a.dir=-a.dir;
+      continue;
+    }
+    if (a.x<-0.1 || a.x>1.1){
+      c.actors.splice(i,1);
+      if (a.kind==='thief'){ c.combo=0; chaseFx(c,'text',a.x<0?28:c.W-28,c.lane[a.lane]-c.u*20,'跑掉了','#8A8F94',0.9,0.8); }
+    }
+  }
+  for (let i=c.fx.length-1;i>=0;i--) if (c.t-c.fx[i].t0>c.fx[i].dur) c.fx.splice(i,1);
+  if (chaseTime(c)<=0) chaseEnd(c);
+}
+// ---- hits. A stroke is one finger (or mouse) from down to up; c.sid numbers them.
+function chasePointer(e,kind){
+  const c=CHASE; if (!c) return;
+  const r=c.cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+  if (kind===0){ if (c.phase!=='play') return; try { c.cv.setPointerCapture(e.pointerId); } catch(err){}
+    c.sid++; c.down={id:e.pointerId, x, y, sx:x, sy:y, far:false}; const a=chasePick(c,x,y,true)[0]; if (a) chaseHit(c,a,x,y); return; }
+  const d=c.down; if (!d || d.id!==e.pointerId) return;
+  if (kind===2 || c.phase!=='play'){ c.down=null; return; }
+  if (!d.far && Math.hypot(x-d.sx,y-d.sy)<14) return;   // a tap that wobbles is still a tap
+  d.far=true;
+  const n=Math.max(1,Math.ceil(Math.hypot(x-d.x,y-d.y)/8));
+  for (let i=1;i<=n;i++){ const px=d.x+(x-d.x)*i/n, py=d.y+(y-d.y)*i/n; for (const a of chasePick(c,px,py,false)) chaseHit(c,a,px,py); }
+  d.x=x; d.y=y;
+}
+// who is under (x,y): front lanes first; a tap gets one, a swipe all it touches this stroke
+function chasePick(c,x,y,one){
+  const out=[];
+  for (const a of c.actors){ if (a.out!=null || a.sid===c.sid) continue;
+    const s=chaseScale(c,a), fx=a.x*c.W, fy=a.ly!=null?a.ly:c.lane[a.lane], pad=8;
+    if (x<fx-6*s-pad || x>fx+6*s+pad || y<fy-(a.L.top_+2)*s-pad || y>fy+2*s+pad) continue;
+    out.push(a); }
+  out.sort((a,b)=>(b.ly!=null?b.ly:c.lane[b.lane])-(a.ly!=null?a.ly:c.lane[a.lane]));
+  return one ? out.slice(0,1) : out;
+}
+function chaseHit(c,a,x,y){
+  a.sid=c.sid; a.hitT=0.18;
+  if (a.kind==='ped'){
+    c.pen+=CATCH.miss; c.combo=0; c.miss++; c.flash=0.45; a.hop=0.35; a.sp*=1.9; a.stun=0;
+    chaseFx(c,'text',x,y-14,`-${CATCH.miss} 秒`,'#D23A3A',1.1,1.25); chaseFx(c,'text',a.x*c.W,(c.lane[a.lane])-chaseScale(c,a)*(a.L.top_+4),'哎呀！','#5E7265',0.8,0.85);
+    return;
+  }
+  a.hp--; chaseFx(c,'star',x,y,'', '#FFD45C',0.3,1);
+  if (a.kind==='boss'){
+    c.score+=5; chaseFx(c,'text',x,y-12,'+5','#C98E10',0.6,0.9);
+    a.stun=0.2; a.sp=Math.min(0.3,a.sp+0.012); if (Math.random()<0.5) a.dir=-a.dir;
+    if (a.hp>0 && a.hp%3===0 && a.to==null){ const to=(a.lane+1+Math.floor(Math.random()*2))%3; a.to=to; a.ly=c.lane[a.lane]; }
+    if (a.hp>0) return;
+    c.bossCaught=true; c.score+=CATCH.bossPts; a.out=0.9; c.boss=null;
+    chaseFx(c,'poof',a.x*c.W,(a.ly!=null?a.ly:c.lane[a.lane])-chaseScale(c,a)*8,'','#FFFFFF',0.7,2);
+    chaseFx(c,'text',c.W/2,c.top+(c.lane[0]-c.top)*0.2,`抓住「${CATCH.bossName}」！+${CATCH.bossPts}`,'#7A2E9E',2,1.4);
+    return;
+  }
+  if (a.hp>0){ a.stun=0.25; a.sp*=1.3; chaseFx(c,'text',x,y-12,'啪','#E8813A',0.5,1); return; }
+  c.combo++; c.bestCombo=Math.max(c.bestCombo,c.combo); c.caught[a.k-1]++;
+  const pts=Math.round(CATCH.thief[a.k-1].pts*(1+Math.min(c.combo-1,10)*0.1)); c.score+=pts; a.out=0.5;
+  const hy=(a.ly!=null?a.ly:c.lane[a.lane])-chaseScale(c,a)*(a.L.top_+4);
+  chaseFx(c,'poof',a.x*c.W,hy+chaseScale(c,a)*8,'','#FFFFFF',0.5,1);
+  chaseFx(c,'text',a.x*c.W,hy,`+${pts}`,'#C98E10',0.9,1.2);
+  if (c.combo>=3) chaseFx(c,'text',a.x*c.W,hy-20,`连抓 ${c.combo}`,'#E8513E',0.9,0.9);
+}
+function chaseFx(c,kind,x,y,text,col,dur,size){ c.fx.push({kind,x,y,text,col,dur,size,t0:c.t}); }
+// ---- the end: rewards for the day's first CATCH.daily points
+function chaseEnd(c){
+  c.phase='end'; c.down=null; c.fx=[];
+  const Z=S.chase, d=today(); if (!(dayVal(Z.d)>=d)){ Z.d=d; Z.pts=0; }
+  const sc=c.score, p=Math.min(sc, Math.max(0,CATCH.daily-Z.pts)), top=sc>Z.best && sc>0;
+  Z.pts+=p; Z.best=Math.max(Z.best,sc); S.stats.chase++;
+  const coins=Math.round(p*CATCH.coins(S.level)), xp=Math.floor(p/CATCH.xp), tk=p>0 && Z.pts>=CATCH.daily ? CATCH.ticket : 0;
+  S.coins+=coins; S.tickets+=tk; touch();
+  c.res={sc, p, coins, xp, tk, left:CATCH.daily-Z.pts, best:Z.best, top};
+  chasePanel(c); c.dirty=true;
+  addXP(xp);   // a level-up waits in the window queue and shows above the game
+}
+function chasePanel(c){
+  const P=c.panel, Z=S.chase;
+  if (c.phase==='intro'){
+    const left=chaseLeft();
+    P.className='cpanel top';
+    P.innerHTML=`<div class="ct">抓贼大作战</div><p>点一下或用手指划过<b>小偷</b>抓住他，别拍到<b>路人</b>（扣 ${CATCH.miss} 秒）。一局 ${CATCH.time} 秒，最后 ${CATCH.boss} 秒大盗头子出场。</p>
+      <p class="cl">${left>0?`今天还能领 <b>${fmtNum(left)}</b> 分的奖励`:'今天的奖励领满了，玩着开心'}${Z.best?` · 最高 <b>${fmtNum(Z.best)}</b> 分`:''}</p>
+      <button class="btn sun" data-act="chaseStart">开始</button>`;
+  } else if (c.phase==='end' && c.res){
+    const R=c.res, cnt=CATCH.thief.map((T,i)=>c.caught[i]?`${T.name} ×${c.caught[i]}`:'').filter(Boolean).join(' · ')||'一个也没抓到';
+    const rw = R.p>0 ? `奖励 <b>+${fmtNum(R.coins)}</b> 金币${R.xp?` · <b>+${R.xp}</b> 经验`:''}${R.tk?` · <b>+${R.tk}</b> 张抽奖券`:''}` : R.sc>0 ? '今天的奖励已经领满了，这局只算分数' : '';
+    P.className='cpanel mid';
+    P.innerHTML=`<div class="ct">${c.bossCaught?`抓住「${CATCH.bossName}」！`:'时间到！'}</div>
+      <div class="cs"><b>${fmtNum(R.sc)}</b> 分${R.top?'<span class="cnew">新纪录</span>':''}</div>
+      <p>${cnt}${c.bossCaught?` · 大盗头子 ✓`:''}${c.miss?` · 拍到路人 ×${c.miss}`:''}${c.bestCombo>=3?` · 最多连抓 ${c.bestCombo}`:''}</p>
+      ${rw?`<p>${rw}</p>`:''}<p class="cl">${R.left>0?`今天还能领 ${fmtNum(R.left)} 分的奖励`:R.tk?`今天的 ${fmtNum(CATCH.daily)} 分攒满了，送你抽奖券`:'今天的奖励领满了，明天再来'} · 最高 ${fmtNum(R.best)} 分</p>
+      <div class="row2"><button class="btn sun" data-act="chaseStart">再来一局</button><button class="btn soft" data-act="chaseClose">回小镇</button></div>`;
+  }
+  P.hidden=false;
+}
+// ---- each frame while open (from frame(): no loop of its own). Nothing is drawn again while nothing moves.
+function chaseStep(dt){
+  const c=CHASE; chaseFrames++;
+  if (c.phase==='count'){ c.cnt-=dt; if (c.cnt<=0) c.phase='play'; c.dirty=true; }
+  else if (c.phase==='play'){ chaseUpdate(c,dt); c.dirty=true; }
+  if (!c.dirty) return;
+  c.dirty=false; chaseDraw(c);
+}
+function chaseDraw(c){
+  const keep=ctx; ctx=c.cx;
+  try {
+    ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(c.bg,0,0); ctx.setTransform(c.dpr,0,0,c.dpr,0,0); ctx.lineCap='round'; ctx.lineJoin='round';
+    const W=c.W, now=c.t||0;
+    if (c.phase==='intro'){   // the cast, standing on the street with what they are worth
+      const cast=[[LOOK_THIEF[0],`扒手 1 下`,`${CATCH.thief[0].pts} 分`,LV_COL[0]],[LOOK_THIEF[1],`窃贼 2 下`,`${CATCH.thief[1].pts} 分`,LV_COL[1]],[LOOK_THIEF[2],`大盗 3 下`,`${CATCH.thief[2].pts} 分`,LV_COL[2]],
+        [PED_LOOKS[4],'路人','-5 秒','#8A8F94'],[LOOK_BOSS,`头子 ${CATCH.bossHp} 下`,`${CATCH.bossPts} 分`,'#7A2E9E']];
+      const narrow=W<560, at=narrow?[[0.18,0],[0.5,0],[0.82,0],[0.27,2],[0.7,2]]:[0.12,0.31,0.5,0.69,0.88].map(x=>[x,1]);   // narrow: thieves at the back, the others in front
+      cast.forEach(([L,a,b,col],i)=>{ const boss=L===LOOK_BOSS, s=c.u*(boss?1.3:1.05), x=W*at[i][0], y=c.lane[at[i][1]];
+        chaseFig(L,1,false,x,y,s,1); chaseTag(x,y-(L.top_+5)*s,a,b,col); });
+    } else {
+      const list=c.actors.slice().sort((a,b)=>(a.ly!=null?a.ly:c.lane[a.lane])-(b.ly!=null?b.ly:c.lane[b.lane]));
+      for (const a of list){ const s=chaseScale(c,a), x=a.x*W, y=(a.ly!=null?a.ly:c.lane[a.lane])-(a.hop>0?Math.sin(a.hop/0.35*Math.PI)*8:0);
+        const al=a.out!=null?clamp(a.out/0.5,0,1):1, f=a.stun>0||a.out!=null?1:Math.floor(a.walk)&3;
+        chaseFig(a.L,f,a.dir<0,x+(a.hitT>0?Math.sin(a.hitT*90)*2.5:0),y,s,al);
+        if (a.out==null && a.kind!=='ped'){ const hy=y-(a.L.top_+3)*s;   // hits still needed: dots over thieves, a bar over the boss
+          if (a.kind==='boss'){ const bw=s*14; pill(x-bw/2-2,hy-9,bw+4,10,'#FFFFFF'); pill(x-bw/2,hy-7,Math.max(6,bw*a.hp/CATCH.bossHp),6,'#7A2E9E'); }
+          else { const n=CATCH.thief[a.k-1].hp; if (n>1) for (let i=0;i<n;i++) disc(x+(i-(n-1)/2)*8,hy-3,3.2,i<a.hp?LV_COL[a.k-1]:'rgba(255,255,255,.85)'); } }
+        if (a.out!=null && a.kind!=='ped'){ const q=1-al; ctx.globalAlpha=al; chaseCuffs(x,y-(a.L.top_+8)*s-q*14,s); ctx.globalAlpha=1; } }
+      for (const f of c.fx){ const k=clamp((now-f.t0)/f.dur,0,1);
+        if (f.kind==='text'){ ctx.globalAlpha=k<0.7?1:(1-k)/0.3; ctx.font=`900 ${Math.round(15*f.size*Math.max(0.85,Math.min(1.25,c.u/4.5)))}px Nunito, 'Noto Sans SC', sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+          ctx.lineWidth=4; ctx.strokeStyle='#FFFFFF'; ctx.strokeText(f.text,f.x,f.y-k*26); ctx.fillStyle=f.col; ctx.fillText(f.text,f.x,f.y-k*26); }
+        else if (f.kind==='star'){ ctx.globalAlpha=1-k; ctx.strokeStyle=f.col; ctx.lineWidth=3; for (let i=0;i<8;i++){ const an=i*Math.PI/4, r0=6+k*10, r1=12+k*16; ctx.beginPath(); ctx.moveTo(f.x+Math.cos(an)*r0,f.y+Math.sin(an)*r0); ctx.lineTo(f.x+Math.cos(an)*r1,f.y+Math.sin(an)*r1); ctx.stroke(); } }
+        else { ctx.globalAlpha=(1-k)*0.85; for (let i=0;i<7;i++){ const an=i*Math.PI*2/7; disc(f.x+Math.cos(an)*k*22*f.size,f.y+Math.sin(an)*k*12*f.size,(5+k*7)*f.size,'#FFFFFF'); } }
+        ctx.globalAlpha=1; }
+      if (c.phase==='end'){ ctx.fillStyle='rgba(255,255,255,.4)'; ctx.fillRect(0,0,W,c.H); }   // the street steps back behind the result
+      chaseHUD(c);
+    }
+  } finally { ctx=keep; }
+}
+function chaseFig(L,f,left,x,y,s,alpha){
+  ctx.save(); ctx.translate(x,y); ctx.scale(left?-s:s,s); if (alpha<1) ctx.globalAlpha=alpha;
+  drawFigure(L,f,false); ctx.restore();
+}
+function chaseTag(x,y,a,b,col){
+  ctx.font="900 12px Nunito, 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=Math.max(ctx.measureText(a).width,ctx.measureText(b).width)+16;
+  pill(x-w/2,y-30,w,34,'#FFFFFF'); ctx.fillStyle=col; ctx.fillText(a,x,y-21); ctx.fillStyle='#24342A'; ctx.fillText(b,x,y-6);
+}
+function chaseCuffs(x,y,s){ ctx.strokeStyle='#8A96A0'; ctx.lineWidth=Math.max(2,s*0.7); for (const d of [-1,1]){ ctx.beginPath(); ctx.arc(x+d*s*2.2,y,s*1.6,0,Math.PI*2); ctx.stroke(); } line([x-s*0.6,y],[x+s*0.6,y],'#8A96A0',Math.max(1.5,s*0.5)); }
+function chaseHUD(c){
+  const W=c.W, tl=chaseTime(c), sec=Math.ceil(tl), low=tl<=10 && c.phase==='play';
+  if (c.flash>0){ ctx.fillStyle=`rgba(210,58,58,${(c.flash*0.5).toFixed(2)})`; ctx.fillRect(0,0,W,c.H); }
+  ctx.textBaseline='middle'; ctx.font="900 20px Nunito, 'Noto Sans SC', sans-serif";
+  const st=`${fmtNum(c.score)} 分`; ctx.textAlign='left'; const sw=ctx.measureText(st).width+24;
+  pill(10,10,sw,34,'rgba(255,255,255,.92)'); ctx.fillStyle='#24342A'; ctx.fillText(st,22,28);
+  const bw=Math.min(240,W*0.36), bx=W/2-bw/2;
+  pill(bx-4,10,bw+8,34,'rgba(255,255,255,.92)'); pill(bx+40,22,bw-48,10,'#E3EBE0');
+  if (tl>0) pill(bx+40,22,Math.max(10,(bw-48)*tl/CATCH.time),10,low?'#E8513E':'#4C9E44');
+  ctx.textAlign='center'; ctx.fillStyle=low?'#D23A3A':'#24342A'; ctx.fillText(String(sec),bx+18,28);
+  if (c.combo>=2){ ctx.font="900 15px Nunito, 'Noto Sans SC', sans-serif"; const t=`连抓 ${c.combo}`, w=ctx.measureText(t).width+20; pill(W/2-w/2,50,w,26,'#E8513E'); ctx.fillStyle='#FFFFFF'; ctx.fillText(t,W/2,64); }
+  if (c.phase==='count'){ const n=Math.ceil(c.cnt/0.7)-1, k=1-((c.cnt/0.7)%1);
+    ctx.globalAlpha=Math.min(1,1.6-k); ctx.font=`900 ${Math.round(64+k*20)}px Nunito, 'Noto Sans SC', sans-serif`; ctx.lineWidth=8; ctx.strokeStyle='#FFFFFF';
+    const t=n>0?String(n):'开始！'; ctx.strokeText(t,W/2,c.H*0.5); ctx.fillStyle='#E8513E'; ctx.fillText(t,W/2,c.H*0.5); ctx.globalAlpha=1; }
+}
 
 /* ---- upgrading police stations, clinics and hospitals ---- */
 function startUpgrade(o){
@@ -11619,10 +11941,205 @@ function needHTML(left,h,f){
   return chips ? `<div class="needs">${chips}</div>` : '';
 }
 
+/* ================= 收租车 rent cart =================
+   A dock tool (mode 'cart'). The player places a CART.size square on the map like a building: a tap moves it there, a tap
+   on the same spot or 出发 sends the cart. The cart collects what a tap would collect, with the functions a tap uses:
+   houses with rent due and shops sold out (both need their way in), ripe crops and farm buildings with goods ready. A
+   friend's help waiting on one of them is used as a tap would use it (a withered crop with a help is saved), and a shop it
+   collects is restocked when there are goods for it. CART.uses a day by level, counted by day number in S.cart = {d, n}, so
+   turning the clock back and forth gives nothing extra; 1 energy per CART.per buildings, paid when it sets off (energy for
+   buildings the player collected by hand before the cart got there goes back).
+   The cart drives the streets from stop to stop (cartRun) and collects each building when it gets there, looking again
+   then, so nothing is collected twice. Leaving the town (a visit, the page hidden or closed) finishes the run at once. */
+let cartSq=null, cartPlan=null, cartRun=null, toastHold=null;
+const cartOn = () => !!CART && S.level>=CART.lv;
+function cartUses(){ let n=0; if (CART) for (const [lv,k] of CART.uses) if (S.level>=lv) n=k; return n; }
+const cartLeft = () => Math.max(0, cartUses()-(dayVal(S.cart.d)>=today() ? S.cart.n : 0));
+const cartCost = n => Math.ceil(n/CART.per);
+// what the cart does at o at time t: 'rent', 'shop', 'make', 'crop', 'save' (a withered crop a friend's help saves), or ''
+function cartJob(o,t){
+  const T=TYPES[o.t]; if (!isBuilt(o)) return '';
+  if (T.cat==='house') return t>=o.r && connected(HW,o) ? 'rent' : '';
+  if (T.cat==='shop') return o.s && t>=o.e && connected(HW,o) ? 'shop' : '';
+  if (T.make) return makeReady(o,t)>0 ? 'make' : '';
+  if (T.cat==='farm'){ const s=cropState(o,t); return s==='ripe' ? 'crop' : s==='wither' && S.hlp && S.hlp[o.id] ? 'save' : ''; }
+  return '';
+}
+// the square whose tile (CART.size/2-1, CART.size/2-1) is tl, kept on the map
+function cartAnchor(tl){ const k=CART.size, h=(k>>1)-1; return {x:clamp(tl.x-h,0,N-k), y:clamp(tl.y-h,0,N-k)}; }
+// the buildings overlapping the square at (x,y) the cart would collect now, each {o, j: job}
+function cartTargets(x,y){
+  const k=CART.size, t=Date.now(), out=[];
+  for (const o of S.objs){ const T=TYPES[o.t];
+    if (o.x>=x+k || o.y>=y+k || o.x+T.w<=x || o.y+T.h<=y) continue;
+    const j=cartJob(o,t); if (j) out.push({o,j}); }
+  return out;
+}
+function setCartSq(a){
+  if (cartSq && cartSq.x===a.x && cartSq.y===a.y) return;
+  cartSq=a; cartPlan=cartTargets(a.x,a.y); renderModebar();
+}
+// the plan goes stale as rent falls due: looked at again with the HUD (4 times a second), the bar redrawn only on a change
+function cartRefresh(){
+  if (mode!=='cart' || !cartSq) return;
+  const p=cartTargets(cartSq.x,cartSq.y), sig=q=>q.map(s=>s.o.id+s.j).join();
+  if (sig(p)!==sig(cartPlan||[])){ cartPlan=p; renderModebar(); }
+}
+function cartMode(){
+  if (!CART){ toast('刷新一下页面就能用收租车了'); return; }
+  if (S.level<CART.lv){ toast(`收租车 ${CART.lv} 级解锁：一次收齐一片房子、商店和庄稼`); return; }
+  if (!cartLeft()){ const nx=CART.uses.find(([lv])=>lv>S.level); toast(`今天的 ${cartUses()} 次收租车都用完了，明天再来${nx?`（${nx[0]} 级起每天 ${nx[1]} 次）`:''}`); return; }
+  setMode('cart'); setCartSq(cartAnchor(worldToTile(cam.x,cam.y)));
+}
+function cartText(){
+  const list=cartPlan||[], n=list.length, cap=S.energy*CART.per, m=Math.min(n,cap), c={rent:0,shop:0,farm:0};
+  for (const s of list) c[s.j==='rent'||s.j==='shop'?s.j:'farm']++;
+  const what=[c.rent?`住宅 ${c.rent}`:'', c.shop?`商店 ${c.shop}`:'', c.farm?`农田 ${c.farm}`:''].filter(Boolean).join('、');
+  const now = !n ? '方框里现在没有能收的' : S.energy<1 ? `方框里能收 <b>${n}</b> 座，可是没有体力了` :
+    `方框里能收 <b>${n}</b> 座（${what}）· 花 ${cartCost(m)} 体力${m<n?`，体力只够收 ${m} 座`:''}`;
+  return `收租车<small>${now} · 今天还能用 ${cartLeft()} 次<br>点地图挪方框，点「出发」小车就去收</small>`;
+}
+// greedy route: from the stop nearest the back corner, always on to the nearest next one. A building's stop is its door
+// tile (a road or a linked footpath beside it, on the side facing the viewer when it has one there) nearest the cart,
+// or its middle when it has none (fields, farm buildings).
+function cartOrder(list){
+  const rest=list.map(s=>{ const T=TYPES[s.o.t], d=frontDoors(HW,s.o); s.cand=d.length?d.map(([x,y])=>[x+0.5,y+0.5]):[[s.o.x+T.w/2,s.o.y+T.h/2]]; return s; });
+  const out=[]; let at=null;
+  while (rest.length){
+    let bi=0, bd=Infinity, bp=null;
+    for (let i=0;i<rest.length;i++) for (const p of rest[i].cand){ const d=at?Math.abs(p[0]-at[0])+Math.abs(p[1]-at[1]):p[0]+p[1]; if (d<bd){ bd=d; bi=i; bp=p; } }
+    const s=rest.splice(bi,1)[0]; s.at=bp; delete s.cand; out.push(s); at=bp;
+  }
+  return out;
+}
+// tile centres from a to b over roads and linked footpaths inside the box (breadth first); null when there is no way
+function cartWay(A,a,b,bx){
+  const ax=Math.floor(a[0])-bx.x, ay=Math.floor(a[1])-bx.y, tx=Math.floor(b[0])-bx.x, ty=Math.floor(b[1])-bx.y, w=bx.w, h=bx.h;
+  if (ax<0||ay<0||ax>=w||ay>=h||tx<0||ty<0||tx>=w||ty>=h) return null;
+  const s=ay*w+ax, goal=ty*w+tx, prev=new Int16Array(w*h).fill(-1), q=[s]; prev[s]=s;
+  for (let i=0;i<q.length;i++){ const k=q[i];
+    if (k===goal){ const out=[]; for (let j=prev[k]; j!==s; j=prev[j]){ const jx=j%w; out.push([jx+bx.x+0.5,(j-jx)/w+bx.y+0.5]); } return out.reverse(); }
+    const x=k%w, y=(k-x)/w;
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X=x+dx, Y=y+dy; if (X<0||Y<0||X>=w||Y>=h) continue;
+      const kk=Y*w+X; if (prev[kk]<0 && reachAt(A,X+bx.x,Y+bx.y)){ prev[kk]=k; q.push(kk); } } }
+  return null;
+}
+// the cart's way through the stops: along the streets where both ends are on them, straight across otherwise.
+// pts: the corners, cum: the distance to each, L: the length; each stop gets its distance d.
+function cartPath(stops,sq){
+  const A=reach(HW).map, on=p=>reachAt(A,Math.floor(p[0]),Math.floor(p[1])), k=CART.size;
+  const x0=Math.max(0,sq.x-4), y0=Math.max(0,sq.y-4), bx={x:x0, y:y0, w:Math.min(N,sq.x+k+4)-x0, h:Math.min(N,sq.y+k+4)-y0};
+  const pts=[], cum=[]; let L=0;
+  const add=p=>{ if (pts.length){ const q=pts[pts.length-1]; L+=Math.hypot(p[0]-q[0],p[1]-q[1]); } pts.push(p); cum.push(L); };
+  for (const s of stops){
+    const q=pts[pts.length-1];
+    if (q && on(q) && on(s.at)){ const way=cartWay(A,q,s.at,bx); if (way) for (const p of way) add(p); }
+    add(s.at); s.d=L;
+  }
+  return {pts, cum, L};
+}
+function cartGo(){
+  if (!cartSq || !cartOn() || VW!==HW) return null;
+  if (!cartLeft()){ cartMode(); return null; }
+  const list=cartTargets(cartSq.x,cartSq.y);
+  if (!list.length){ toast('方框里现在没有能收的，把方框挪到冒金币的房子那边'); return null; }
+  if (S.energy<1){ toast(`体力不足：收租车每收 ${CART.per} 座花 1 点体力。体力每分钟恢复 1 点`); return null; }
+  if (cartRun) cartEnd(true);
+  const stops=cartOrder(list).slice(0, S.energy*CART.per), cost=cartCost(stops.length), sq=cartSq;
+  const d=today(); if (!(dayVal(S.cart.d)>=d)) S.cart={d,n:0};
+  S.cart.n++; S.stats.cart++; S.energy-=cost; touch(); setMode('select');
+  const run={stops, ...cartPath(stops,sq), t0:Date.now(), next:0, cost, more:list.length-stops.length, done:0, coins:0, goods:0, spent:0, helps:0, stocked:0, short:0, held:[]};
+  run.dur=Math.min(6.5,Math.max(1.5,run.L/4.5))*1000;
+  const a=stops[0].at, p=P(a[0],a[1],12); floats.push({x:p[0],y:p[1]-12,text:`-${cost} 体力`,col:COL.energy,t0:Date.now()});
+  cartRun=run; if (reduceMotion) cartEnd(true);
+  return run;
+}
+// the cart reaches st: collect it if it still has something (the player may have tapped it meanwhile); quiet: no floats
+function cartVisit(run,st,quiet){
+  const o=st.o, t=Date.now(); if (HW.byId.get(o.id)!==o) return;   // taken down meanwhile
+  const j=cartJob(o,t); if (!j) return;
+  const c0=S.coins, g0=S.goods, f0=floats.length; toastHold=run.held;   // the taps' own messages are summed up at the end
+  try {
+    if (S.hlp && S.hlp[o.id] && helpUse(o,t)){ useHelp(o); run.helps++; }   // the bonus, as a tap would
+    else if (j==='rent') collectRent(o); else if (j==='shop') collectShop(o); else if (j==='make') collectMake(o); else harvest(o);
+    if (j==='shop' && !o.s){ const g=TYPES[o.t].goods; if (S.goods>=g){ stockShop(o); run.stocked++; run.spent+=g; } else run.short++; }
+  } finally { toastHold=null; }
+  run.done++; run.coins+=S.coins-c0; run.goods+=S.goods-g0;
+  if (quiet) floats.length=f0; else for (let i=f0+1;i<floats.length;i++) floats[i].y-=17*(i-f0);   // collect and restock: one above the other
+}
+// where the cart is after s tiles of its way: [x, y, dx, dy]
+function cartAt(run,s){
+  const {pts,cum}=run; if (pts.length<2) return [pts[0][0],pts[0][1],1,0];
+  let i=1; while (i<pts.length-1 && cum[i]<s) i++;
+  const a=pts[i-1], b=pts[i], seg=cum[i]-cum[i-1], k=seg>0?clamp((s-cum[i-1])/seg,0,1):1;
+  return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k, Math.sign(b[0]-a[0]), Math.sign(b[1]-a[1])];
+}
+const cartDist = run => run.L*Math.min(1,(Date.now()-run.t0)/run.dur);
+// each frame before drawing: collect the buildings the cart has reached
+function cartTick(){
+  const run=cartRun; if (!run) return;
+  if (VW!==HW) return cartEnd(false);   // went visiting: the rest at once, no floats over a friend's town
+  const s=cartDist(run);
+  while (run.next<run.stops.length && run.stops[run.next].d<=s+1e-6) cartVisit(run,run.stops[run.next++],false);
+  if (s>=run.L) cartEnd(true);
+}
+// finish the run: the stops left are collected now; energy for buildings it found already collected goes back
+function cartEnd(show){
+  const run=cartRun; if (!run) return; cartRun=null;
+  while (run.next<run.stops.length) cartVisit(run,run.stops[run.next++],!show);
+  const back=run.cost-cartCost(run.done); if (back>0) S.energy+=back;
+  if (!run.done && dayVal(S.cart.d)>=today()) S.cart.n=Math.max(0,S.cart.n-1);   // found nothing at all: the use is not counted either
+  touch();
+  if (!run.done){ toast('这些你已经自己收过了，收租车这次不算'); return; }
+  const goods=run.goods+run.spent, sum=[run.coins?`+${fmtNum(run.coins)} 金币`:'', goods?`+${fmtNum(goods)} 货物`:''].filter(Boolean).join('  ');
+  if (show && sum){ const e=run.stops[run.stops.length-1].at, p=P(e[0],e[1],34); floats.push({x:p[0],y:p[1]-10,text:sum,col:run.coins?COL.coin:COL.goods,t0:Date.now(),dur:2600}); }
+  toast(`收租车收了 ${run.done} 座${sum?'：'+sum.replace('  ','、'):''}${run.helps?`（用上 ${run.helps} 份好友帮忙）`:''}${run.stocked?` · 给 ${run.stocked} 家店补了货`:''}${run.short?` · ${run.short} 家店货物不够，没补货`:''} · 花了 ${cartCost(run.done)} 体力，今天还能用 ${cartLeft()} 次${run.more>0?` · 体力不够，还有 ${run.more} 座没收`:''}`);
+  for (const m of run.held.filter(m=>/收藏品|星了/.test(m)).slice(-2)) toast(m);   // a collection item found, a shop's new star
+}
+// the page hidden or closed in the middle of a run: finish it before the save (these run before start()'s own handlers)
+document.addEventListener('visibilitychange',()=>{ if (document.hidden && cartRun) cartEnd(false); });
+window.addEventListener('pagehide',()=>{ if (cartRun) cartEnd(false); });
+// the cart in the depth-sorted list, like the cars; drawn once more, faintly, over the buildings in front of it (as the thieves are)
+function pushCart(items){
+  const run=cartRun, s=cartDist(run), [x,y,dx,dy]=cartAt(run,s), p=P(x,y);
+  items.push({paint:t=>drawCart(run,s,x,y,dx,dy,t), x:x-0.3, y:y-0.3, w:0.6, h:0.6, l:p[0]-22, r:p[0]+22, t:p[1]-34, b:p[1]+10});
+}
+function cartGhost(t){ const run=cartRun, s=cartDist(run), [x,y,dx,dy]=cartAt(run,s); ctx.globalAlpha=0.42; drawCart(run,s,x,y,dx,dy,t); ctx.globalAlpha=1; }
+// a little yellow cart with a red canopy and a sack of coins, on the right of the road, a few gold sparks behind it
+function drawCart(run,s,x,y,dx,dy,t){
+  if (!dx && !dy) dx=1;
+  const ox=-dy*0.17, oy=dx*0.17, cx=x+ox, cy=y+oy, ax=dx!==0, L=ax?0.3:0.17, Wd=ax?0.17:0.3, hop=reduceMotion?0:Math.abs(Math.sin(t*16))*0.8;
+  for (let i=1;i<=3;i++){ const [sx,sy]=cartAt(run,Math.max(0,s-i*0.3)), q=P(sx+ox,sy+oy,6+i*2.5+Math.sin(t*9+i)*1.5); disc(q[0],q[1],2.6-i*0.5,`rgba(255,206,60,${(0.9-i*0.22).toFixed(2)})`); }
+  const g=P(cx,cy); ell(g[0],g[1]+1.5,15,6,'rgba(40,60,30,.22)');
+  const wheel=(u,v)=>{ const q=P(cx+u*L*0.72,cy+v*Wd*0.72,2.8); disc(q[0],q[1],2.9,'#3B3F45'); disc(q[0],q[1],1.2,'#C9D0D5'); };
+  wheel(-1,-1); box(cx-L,cy-Wd,cx+L,cy+Wd,3+hop,9+hop,'#F4B21F'); wheel(1,-1); wheel(-1,1); wheel(1,1);
+  poly(topQ(cx-L*0.7,cy-Wd*0.7,cx+L*0.7,cy+Wd*0.7,9.05+hop),'#E09F14');
+  const sk=P(cx-dx*L*0.42,cy-dy*Wd*0.42,13.5+hop);   // the sack in the back, a coin on it
+  ell(sk[0],sk[1],5.4,4.6,'#C9A574'); ell(sk[0]-1.5,sk[1]-1.4,1.9,1.5,'rgba(255,255,255,.28)'); disc(sk[0]+0.8,sk[1]-4.2,2.5,'#FFD45C'); disc(sk[0]+0.8,sk[1]-4.2,1.4,'#E0A92A');
+  const hd=P(cx+dx*L*0.38,cy+dy*Wd*0.38,15+hop);   // the driver in a red cap
+  disc(hd[0],hd[1]+3.8,3.3,'#3F7FA8'); disc(hd[0],hd[1],2.9,'#F3CBA5'); ctx.beginPath(); ctx.arc(hd[0],hd[1]-0.5,3,Math.PI,0); ctx.fillStyle='#E8513E'; ctx.fill();
+  for (const [u,v] of [[1,1],[-1,1],[1,-1]]){ const a=P(cx+u*L*0.86,cy+v*Wd*0.86,9+hop); line(a,[a[0],a[1]-11],'#8A8F94',1.1); }
+  box(cx-L*0.98,cy-Wd*0.98,cx+L*0.98,cy+Wd*0.98,20+hop,21.8+hop,'#E8513E');
+  poly(topQ(cx-L*0.5,cy-Wd*0.98,cx+L*0.5,cy+Wd*0.98,21.85+hop),'#FFFFFF');
+}
+// cart mode: the square (filled on the ground, its dashed edge drawn again over the buildings) and the buildings it would collect
+function drawCartSquare(top){
+  const k=CART.size, q=topQ(cartSq.x,cartSq.y,cartSq.x+k,cartSq.y+k,0);
+  if (top){
+    ctx.setLineDash([10,7]); poly(q,null,'rgba(201,142,16,.85)',2.6); ctx.setLineDash([]);
+    const n=(cartPlan||[]).length, p=P(cartSq.x+k,cartSq.y+k), txt=n?`能收 ${n} 座`:'没有能收的';
+    ctx.font="900 13px Nunito, 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const w=ctx.measureText(txt).width+22; pill(p[0]-w/2,p[1]+6,w,24,n?'#4C9E44':'#8A8F94'); ctx.fillStyle='#FFFFFF'; ctx.fillText(txt,p[0],p[1]+18.5);
+    return;
+  }
+  poly(q,'rgba(255,214,80,.18)');
+  for (const s of cartPlan||[]){ const o=s.o, T=TYPES[o.t]; poly(topQ(o.x+0.06,o.y+0.06,o.x+T.w-0.06,o.y+T.h-0.06,0),'rgba(76,158,68,.4)','rgba(255,255,255,.9)',1.4); }
+}
+
 /* ================= modes ================= */
 let mode='select', placing=null;
 function setMode(m, opts){
-  mode=m; placing=null; ghost=null; roadHover=null; closeCard();
+  mode=m; placing=null; ghost=null; roadHover=null; cartSq=null; cartPlan=null; closeCard();
   if (m==='place') placing=opts;
   cv.classList.toggle('placing', m!=='select');
   renderModebar();
@@ -11647,6 +12164,7 @@ function renderModebar(){
   }
   else if (mode==='move'){ txt=`移动<small>点选要搬家的建筑</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
   else if (mode==='demolish'){ txt=`拆除<small>点选要拆的建筑，返还一半造价</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
+  else if (mode==='cart'){ const n=(cartPlan||[]).length; txt=cartText(); acts=`<button class="btn sun" data-act="cartGo" ${n&&cartLeft()&&S.energy>=1?'':'disabled'}>出发</button><button class="btn soft" data-act="cancelMode">取消</button>`; }
   else if (mode==='expand'){ const c=expandCost(); txt=`扩地<small>点击发光的地块 · 这一块需要 ${fmtNum(c.coins)} 金币、人口 ${c.pop}</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
   $('modeText').innerHTML=txt; $('modeActs').innerHTML=acts;
   const pv=$('modePave'); pv.innerHTML=pave; pv.hidden=!pave; mb.classList.toggle('wrap',!!pave);
@@ -11735,6 +12253,7 @@ cv.addEventListener('pointermove',e=>{
     else if (drag.moved){ cam.x=drag.cx-dx/cam.z; cam.y=drag.cy-dy/cam.z; clampCam(); cv.style.cursor='grabbing'; }
   } else if (e.pointerType==='mouse' && mode==='place'){ setGhost(tileAtScreen(p.x,p.y)); }
   else if (e.pointerType==='mouse' && mode==='road'){ roadHover=tileAtScreen(p.x,p.y); }
+  else if (e.pointerType==='mouse' && mode==='cart'){ setCartSq(cartAnchor(tileAtScreen(p.x,p.y))); }
 });
 function endPointer(e,cancel){
   pointers.delete(e.pointerId); cv.style.cursor='';
@@ -11758,6 +12277,7 @@ function tap(sx,sy,ptype){
   }
   if (mode==='road'){ paintRoad(tl); return; }
   if (mode==='expand'){ expandTap(tl); return; }
+  if (mode==='cart'){ const a=cartAnchor(tl), same=cartSq && a.x===cartSq.x && a.y===cartSq.y; setCartSq(a); if (ptype==='mouse' || same) cartGo(); return; }
   if (mode==='select'){ const h=caseAt(sx,sy); if (h){ if (h.edge) lookAtCase(h.p); else tapCase(h.p); return; } }
   const o=pickObj(w.x,w.y);
   if (mode==='move'){ if (o) startMove(o); return; }
@@ -11769,7 +12289,7 @@ function tap(sx,sy,ptype){
 window.addEventListener('keydown',e=>{
   const tg=e.target, typing=tg && (tg.tagName==='INPUT' || tg.tagName==='TEXTAREA' || tg.tagName==='SELECT' || tg.isContentEditable);
   if (typing){ if (e.key==='Escape') tg.blur(); return; }   // keys typed into a box are text, not map shortcuts
-  if (e.key==='Escape'){ if (!$('modal').hidden) closeModal(); else if (!$('sheet').hidden) closeSheet(); else if (mode!=='select') setMode('select'); else closeCard(); }
+  if (e.key==='Escape'){ if (!$('modal').hidden) closeModal(); else if (CHASE) chaseClose(); else if (!$('sheet').hidden) closeSheet(); else if (mode!=='select') setMode('select'); else closeCard(); }
   else if (e.key==='+'||e.key==='=') zoomAt(W/2,H/2,cam.z*1.2);
   else if (e.key==='-') zoomAt(W/2,H/2,cam.z/1.2);
 });
@@ -12094,6 +12614,7 @@ function renderCard(){
     lines.push(`人口上限 <b>+${facStat(o,'cap')}</b>`);
     if (T.svc) lines.push(`覆盖周围 <b>${svcR(o)}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?`；${l} 级以下的小偷不敢来`:''}${T.beds?`；每天能救治 <b>${facStat(o,'beds')}</b> 位病人（全镇今天还剩 ${Math.max(0,medLeft())} 位）`:''}`);
     if (T.up) facUpgradeUI(o,lines,acts);
+    if (T.svc==='safety' && built && CATCH){ const left=chaseLeft(); lines.push(`<b>抓贼大作战</b>：${left>0?`今天还能领 ${fmtNum(left)} 分的奖励`:'今天的奖励领满了，还能接着玩'}${S.chase.best?` · 最高 ${fmtNum(S.chase.best)} 分`:''}`); acts.push(`<button class="btn sun" data-act="chase">抓贼大作战</button>`); }
     if (T.cat==='special') lines.push('小镇的中心');
   } else if (T.cat==='fixed'){
     const F=FACILITIES[o.t]; lines.push(F.desc);
@@ -12147,6 +12668,7 @@ function updateHUD(){
   setHTML('pop',`${ps.pop}/${ps.cap}`);
   const st=starsOf(ps.pop); setHTML('stars','★'.repeat(st)+`<span>${'★'.repeat(5-st)}</span>`);
   const gc=S.gifts.filter(giftKnown).length; const gb=$('giftBadge'); gb.hidden=!gc; setHTML('giftBadge',String(gc));
+  const cn=cartOn()?cartLeft():0, off=!cartOn(); $('cartBadge').hidden=!cn; setHTML('cartBadge',String(cn)); if (hudCache.cartOff!==off){ hudCache.cartOff=off; $('cartBtn').classList.toggle('off',off); }   // 收租车 uses left today
 }
 function fmtClock(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 let questMin=false;
@@ -12765,6 +13287,7 @@ document.addEventListener('click',e=>{
     if (k==='move') return setMode('move');
     if (k==='demolish') return setMode('demolish');
     if (k==='expand') return setMode('expand');
+    if (k==='cart') return cartMode();
   }
   if (d.pave){ const [t,v]=d.pave.split(':'); paveSel={t:t==='path'?'path':'road', v:+v||0}; roadHover=null; renderModebar(); return; }
   if (d.gtab){ guideTab=d.gtab; renderSheet(); $('sheetBody').scrollTop=0; return; }
@@ -12807,6 +13330,10 @@ document.addEventListener('click',e=>{
     case 'spinWheel': return spinWheel();
     case 'placeRare': closeModal(); closeSheet(); if (S.inv[d.v]>0) setMode('place',{t:d.v,inv:true}); return;
     case 'cancelMode': return setMode('select');
+    case 'cartGo': return cartGo();
+    case 'chase': return chaseOpen();
+    case 'chaseStart': return chaseStart();
+    case 'chaseClose': return chaseClose();
     case 'confirmPlace': return confirmPlace();
     case 'build': return o && buildStep(o);
     case 'upgrade': return o && startUpgrade(o);
@@ -12905,6 +13432,7 @@ const TAB = {
   },
   pause(saveFirst){
     if (this.paused){ this.claiming=false; return; }   // (a take-over that failed: 「在这里玩」 can be tried again)
+    if (cartRun) cartEnd(false);   // a rent cart on its way collects the rest now, before the town is handed over
     if (saveFirst) save();
     this.writer=false; this.paused=true; this.claiming=false;
     if (this.release){ const r=this.release; this.release=null; r(); }
@@ -12927,10 +13455,10 @@ function frame(ts){
     const dt=Math.min(0.1,(ts-last)/1000); last=ts;
     regen();
     if (!reduceMotion) for (const c of clouds){ c.x+=c.v*dt; if (c.x>W+80){ c.x=-80; c.y=40+Math.random()*Math.max(120,H*0.5); } }
-    updateCars(dt); updatePeds(dt);
-    render(ts/1000);
+    if (CHASE) chaseStep(dt);   // 抓贼大作战 open: its street instead of the town, in this same loop
+    else { updateCars(dt); updatePeds(dt); if (cartRun) cartTick(); render(ts/1000); }
     uiT+=dt; saveT+=dt; dayT+=dt;
-    if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
+    if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); if (mode==='cart') cartRefresh(); }
     if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
     if ((badgeT+=dt)>2){ badgeT=0; badgeTick(); }   // 徽章册: throttled, never per frame
     if (uiT===0) tickEvents();
@@ -12949,7 +13477,7 @@ function renderCardLive(){ // re-render only when the countdown text would chang
 function bootWorld(){
   groundGen++;
   HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
-  cars=[]; carWorld=null; peds=[]; pedWorld=null; EV.thief=null; EV.patient=null; mode='select'; placing=null; ghost=null; closeCard();
+  cars=[]; carWorld=null; peds=[]; pedWorld=null; EV.thief=null; EV.patient=null; mode='select'; placing=null; ghost=null; cartRun=null; chaseClose(); closeCard();
   centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD(); colBadge(); evAway();
 }
 // Reads this browser's save and puts the town on screen. A save that cannot be read is kept aside (BROKEN_KEY), the game
