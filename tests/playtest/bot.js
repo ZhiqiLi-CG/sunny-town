@@ -3,7 +3,7 @@
   const G = window.__g, T = G.TYPES, CR = G.CROPS, N = G.N, CX = G.HOME_X || 18, CY = G.HOME_Y || 18;
   const S = () => G.S;
   const byCost = cat => Object.keys(T).filter(k => T[k].cat === cat && T[k].cost).sort((a, b) => T[a].cost - T[b].cost);
-  const HOUSES = byCost('house'), SHOPS = byCost('shop'), PUBS = byCost('public'), DECOR = byCost('decor');
+  const HOUSES = byCost('house'), SHOPS = byCost('shop'), PUBS = byCost('public'), DECOR = byCost('decor'), MAKERS = byCost('farm').filter(k => T[k].make);
   const unlocked = list => list.filter(k => T[k].lv <= S().level);
   const isRoadRow = y => y % 4 === 2;               // street grid: a road every 4th row, 3-row building strips between
   const objAt = (x, y) => { const id = G.HW.grid[y * N + x]; return id ? G.HW.byId.get(id) : null; };
@@ -32,7 +32,7 @@
       if (needRoad && !adjRoad(t, x, y)) continue;
       if (D.cat === 'house' && !!D.low !== lowZone(t, x, y) && S().level >= 4) continue;
       const dist = Math.abs(x + D.w / 2 - CX) + Math.abs(y + D.h / 2 - CY);
-      const sc = (t === 'farm' || T[t].up ? -dist : dist) + bl.length * 4 - (D.low && view(t, x, y) ? 30 : 0);
+      const sc = (D.cat === 'farm' || T[t].up ? -dist : dist) + bl.length * 4 - (D.low && view(t, x, y) ? 30 : 0);
       if (sc < bs) { bs = sc; best = { x, y, wild: bl }; } }
     return best; }
   function canAfford(t) { const D = T[t];
@@ -56,13 +56,14 @@
     for (const o of S().objs.slice()) { const D = T[o.t]; if (!built(o)) continue;
       if (D.cat === 'house' && t >= o.r && G.connected(G.HW, o)) G.collectRent(o);
       else if (D.cat === 'shop' && o.s && t >= o.e) G.collectShop(o);
+      else if (D.make) { if (G.makeReady && G.makeReady(o, t)) { G.collectMake(o); log.make = (log.make || 0) + 1; } }
       else if (D.cat === 'farm') { const s = G.cropState(o, t); if (s === 'ripe') G.harvest(o); else if (s === 'wither') { G.plow(o); log.witherPlow++; } } } }
   function stockShops() {
     const shops = S().objs.filter(o => T[o.t].cat === 'shop' && built(o) && !o.s && G.connected(G.HW, o))
       .sort((a, b) => T[b.t].income / T[b.t].goods - T[a.t].income / T[a.t].goods);
     for (const o of shops) if (S().goods >= T[o.t].goods) G.stockShop(o); }
   function construct() {
-    const rank = { public: 0, house: 1, shop: 2 };
+    const rank = { public: 0, house: 1, shop: 2, farm: 3 };
     const todo = S().objs.filter(o => !built(o)).sort((a, b) => rank[T[a.t].cat] - rank[T[b.t].cat]);
     for (const o of todo) while (!built(o) && S().energy >= 1) G.buildStep(o);
     if (G.upgradeStep) for (const o of S().objs.filter(o => o.up != null)) while (o.up != null && S().energy >= 1) G.upgradeStep(o); }
@@ -84,6 +85,11 @@
     for (const k of ['thief', 'patient']) { const p = G.EV[k]; if (!p || !p.kind) continue;
       const seen = log.seen || (log.seen = {}); seen[k + p.k] = (seen[k + p.k] || 0) + 1;
       G.tapCase(p); if (p.kind) { const m = log.cantHandle || (log.cantHandle = {}); m[k + p.k] = (m[k + p.k] || 0) + 1; } } }
+  // farm buildings: one of each kind as it unlocks, once there are coins to spare and free land (collected in collectAll)
+  function ranch() {
+    const k = unlocked(MAKERS).find(k => !S().objs.some(o => o.t === k));
+    if (!k || S().coins < T[k].cost * 3 || freeTiles() < 30) return false;
+    if (place(k)) { log.makers = (log.makers || 0) + 1; return true; } return false; }
   function claim() { let q = -1; while (S().q !== q) { q = S().q; G.claimQuest(); } }
   // crop choice: R = minutes left in this session (incl. now), gap = minutes until the next session starts after this one ends
   function plantAll(R, gap) {
@@ -180,6 +186,7 @@
       const demand = S().objs.filter(o => T[o.t].cat === 'shop').reduce((a, o) => a + T[o.t].goods, 0);
       let did = services();
       if (!did && farms < 2 || (farms < 60 && S().goods < demand && farms * 1.2 < shops + 2)) did = place('farm');
+      if (!did) did = ranch();
       if (!did && ps.cap - ps.planned < T[topHouse].pop) did = chooseTop(PUBS) || upgrade(PUBS) || consolidate(PUBS);
       if (!did && shops * 2 < houses) did = chooseTop(SHOPS);
       if (!did) did = chooseHouse();

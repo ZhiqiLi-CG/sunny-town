@@ -440,7 +440,7 @@ let S = null;
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,built:{}},
+    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,make:0,built:{}},
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false,
     tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}, mats:{}, matDay:''};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
@@ -466,7 +466,7 @@ function migrate(d){
   out.stats = Object.assign(newState().stats, d.stats||{});
   out.stats.built = Object.assign({}, (d.stats&&d.stats.built)||{});
   out.objs = d.objs.filter(o => TYPES[o.t]);
-  for (const o of out.objs){ const T=TYPES[o.t]; if (!T.up) continue;   // police, clinics, hospitals: level 1 in saves from before levels
+  for (const o of out.objs){ const T=TYPES[o.t]; if (T.make && !(o.p>0) && isBuilt(o)) o.p=Date.now(); if (!T.up) continue;   // farm buildings keep a clock; police, clinics, hospitals: level 1 in saves from before levels
     o.lv=clamp(Math.floor(o.lv)||1,1,facMax(T)); if (o.up!=null && !(o.up>=0 && o.lv<facMax(T))) delete o.up; }
   if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
   out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
@@ -8530,6 +8530,397 @@ function drawFarm(o,t){
   const st=cropStage(o,t), w=cropState(o,t)==='wither';
   for (let s=0;s<=6;s++) for (let i=0;i<4;i++){ const j=s-i; if (j<0||j>3) continue; drawPlant(o.c, st, x+0.28+i*0.48, y+0.28+j*0.48, w); }
 }
+/* ================= 农产建筑 countryside production buildings =================
+   TYPES with make (cat 'farm', content.js) produce `make` goods every `every` seconds on their own, without seeds, and keep
+   at most `hold` batches; a full building just waits (nothing spoils) and starts again when collected. o.p is when the
+   oldest batch still inside started; collecting from a building that was not full keeps the part-made batch going.
+   Painters RANCH[k] = {st(x,y,ready), lv(x,y,t)} get the footprint's top-left tile. st is cached as a sprite per type, look
+   (ready: the produce set out) and zoom step; lv draws the few moving bits every frame (hens, bees, ducks, the cows' heads
+   and tails, fireflies, a glint on the glass) and is baked into the sprite instead under reduceMotion. Helpers: rn*. */
+const makeReady = (o,t) => { const T=TYPES[o.t]; return o.p>0 ? clamp(Math.floor(((t||Date.now())-o.p)/1000/T.every),0,T.hold) : 0; };
+const RANCH = {};
+function rnDraw(o,t){
+  const T=TYPES[o.t], f=RANCH[T.draw], rd=o.pv||!(o.p>0)||makeReady(o)>0?1:0;
+  if (!o.id || o.pv){ f.st(o.x,o.y,rd); f.lv(o.x,o.y,reduceMotion?0:t); return; }   // ghost and previews: draw directly
+  const S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key='rn|'+o.t+'|'+rd+'|'+S;
+  let sp=SPRITES.get(key);
+  if (!sp){
+    if (SPRITES.size>900) SPRITES.clear();
+    const l=-T.h*TW/2-30, r=T.w*TW/2+30, tp=-(T.hz+44), bt=(T.w+T.h)*TH/2+16;
+    const c=document.createElement('canvas'); c.width=Math.ceil((r-l)*S); c.height=Math.ceil((bt-tp)*S);
+    const keep=ctx; ctx=c.getContext('2d'); ctx.setTransform(S,0,0,S,-l*S,-tp*S); ctx.lineJoin='round';
+    f.st(0,0,rd); if (reduceMotion) f.lv(0,0,0); ctx=keep; sp={c,l,tp,w:r-l,h:bt-tp}; SPRITES.set(key,sp);
+  }
+  const [ox,oy]=P(o.x,o.y); ctx.drawImage(sp.c,ox+sp.l,oy+sp.tp,sp.w,sp.h);
+  if (!reduceMotion) f.lv(o.x,o.y,t);
+}
+// ---- shared rn* helpers (static unless noted) ----
+function rnPatch(x0,y0,x1,y1,col){   // soft-edged patch of ground (sand, gravel, moss, grass) with a darker rim
+  const pts=feOval((x0+x1)/2,(y0+y1)/2,(x1-x0)/2,(y1-y0)/2,0.3,40,0.3);
+  poly(pts,shade(col,-0.14)); ctx.save(); ctx.translate(0,-0.8); poly(pts,col); ctx.restore();
+}
+function rnDots(x,y,w,h,n,seed,cols,r){   // small things strewn over a patch (flowers, leaf litter, grain): one path per colour
+  for (let c=0;c<cols.length;c++){ ctx.beginPath(); for (let i=c;i<n;i+=cols.length){ const p=P(x+hash2(seed+i,11)*w,y+hash2(i,seed+5)*h,0.5); rrC(p[0],p[1]-1,r); } rrFill(cols[c]); }
+}
+function rnTufts(x,y,w,h,n,seed){
+  ctx.beginPath(); for (let i=0;i<n;i++){ const p=P(x+hash2(seed+i,7)*w,y+hash2(i,seed+3)*h,0.4);
+    ctx.moveTo(p[0]-1.8,p[1]); ctx.lineTo(p[0]-0.7,p[1]-3.2); ctx.moveTo(p[0],p[1]); ctx.lineTo(p[0]+0.3,p[1]-4); ctx.moveTo(p[0]+1.8,p[1]); ctx.lineTo(p[0]+1.2,p[1]-3); }
+  rrStroke('rgba(70,130,50,.7)',0.9);
+}
+function rnFence(pts,col,h){   // post-and-rail fence through the map points pts: two rails, a post about every third of a tile
+  h=h||9; ctx.beginPath();
+  for (const z of [h*0.42,h*0.82]) for (let i=0;i<pts.length;i++){ const q=P(pts[i][0],pts[i][1],z); if (i) ctx.lineTo(q[0],q[1]); else ctx.moveTo(q[0],q[1]); }
+  rrStroke(col,1.3); ctx.beginPath();
+  for (let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/0.33));
+    for (let k=i>1?1:0;k<=n;k++){ const u=a[0]+(b[0]-a[0])*k/n, v=a[1]+(b[1]-a[1])*k/n, p=P(u,v,0), q=P(u,v,h); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } }
+  rrStroke(shade(col,-0.25),1.8);
+}
+function rnBoards(face,f,a,b,z0,z1,col){   // board joints on a wall: face 'L' (constant y = f) or 'R' (constant x = f)
+  ctx.beginPath(); for (let u=a+0.1;u<b-0.04;u+=0.1){ const p=face==='L'?P(u,f+0.004,z0):P(f+0.004,u,z0), q=face==='L'?P(u,f+0.004,z1):P(f+0.004,u,z1); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); }
+  rrStroke(col,0.7);
+}
+function rnWin(face,f,u,z,w,h,frame,x){   // small framed window centred at u; x: barn-style X instead of a cross
+  const F=(a,b,za,zb)=>face==='L'?faceY(a,b,f+0.004,za,zb):faceX(a,b,f+0.004,za,zb), Q=(a,zz)=>face==='L'?P(a,f+0.008,zz):P(f+0.008,a,zz);
+  poly(F(u-w/2-0.03,u+w/2+0.03,z-1.3,z+h+1.3),frame); poly(F(u-w/2,u+w/2,z,z+h),face==='L'?'#9CD3EC':'#86BCD6');
+  const s=x?[Q(u-w/2,z),Q(u+w/2,z+h),Q(u+w/2,z),Q(u-w/2,z+h)]:[Q(u,z),Q(u,z+h),Q(u-w/2,z+h/2),Q(u+w/2,z+h/2)];
+  ctx.beginPath(); ctx.moveTo(s[0][0],s[0][1]); ctx.lineTo(s[1][0],s[1][1]); ctx.moveTo(s[2][0],s[2][1]); ctx.lineTo(s[3][0],s[3][1]); rrStroke(frame,1);
+}
+function rnGable(x0,y0,x1,y1,z,rh,col){   // small gabled cap (hive lids), ridge along x
+  const ym=(y0+y1)/2;
+  poly([P(x0,y0,z),P(x1,y0,z),P(x1,ym,z+rh),P(x0,ym,z+rh)],shade(col,0.2)); poly([P(x1,y0,z),P(x1,y1,z),P(x1,ym,z+rh)],shade(col,-0.28));
+  poly([P(x0,y1,z),P(x1,y1,z),P(x1,ym,z+rh),P(x0,ym,z+rh)],shade(col,-0.02)); line(P(x0,ym,z+rh),P(x1,ym,z+rh),shade(col,0.4),1);
+}
+const rnRoof = (x0,y0,x1,y1,H,rh,roof,Rf,wall,trim) => drawRoof({x0,y0,x1,y1,H,rh,roof,roofCol:Rf,wall,kind:'farm'},{trim},0);
+function rnBasket(u,v,cols,rx,ry,z){   // wicker basket at map point (u,v), heaped with produce in the colours cols (empty when null)
+  const c=P(u,v,z||0), x=c[0], y=c[1], Q=[[-3.4,-6.4],[0,-7],[3.4,-6.4],[-1.7,-8.6],[1.8,-8.8],[0,-10.4]];
+  ell(x+1,y+0.6,7.5,2.6,'rgba(40,40,30,.2)');
+  ctx.beginPath(); ctx.moveTo(x-6,y-6); ctx.lineTo(x+6,y-6); ctx.lineTo(x+4.6,y-0.4); ctx.quadraticCurveTo(x,y+1.4,x-4.6,y-0.4); ctx.closePath(); rrFill('#C99A5E');
+  ctx.beginPath(); ctx.moveTo(x-5.4,y-3.4); ctx.lineTo(x+5.4,y-3.4); for (let i=-2;i<=2;i++){ ctx.moveTo(x+i*2.3,y-6); ctx.lineTo(x+i*1.8,y); } rrStroke('rgba(120,80,40,.45)',0.7);
+  ell(x,y-6,6,2.1,cols?'#A87A44':'#6E4A2E');
+  if (cols){ for (let k=0;k<cols.length;k++){ ctx.beginPath(); for (let i=k;i<Q.length;i+=cols.length) rrE(x+Q[i][0],y+Q[i][1],rx,ry,0); rrFill(cols[k]); }
+    ctx.beginPath(); for (const q of Q) rrC(x+q[0]-rx*0.35,y+q[1]-ry*0.4,Math.min(rx,ry)*0.32); rrFill('rgba(255,255,255,.5)'); }
+  ctx.beginPath(); ctx.arc(x,y-6.5,5.6,Math.PI*1.1,Math.PI*1.9); rrStroke('#A87A44',1.2);
+}
+function rnCrate(u,v,cols,r){   // wooden crate, heaped with produce when cols is given
+  box(u-0.13,v-0.1,u+0.13,v+0.1,0,6,'#BF8E5C'); line(P(u-0.13,v+0.1,3),P(u+0.13,v+0.1,3),'#94673E',0.8); line(P(u+0.13,v+0.1,3),P(u+0.13,v-0.1,3),'#7E5534',0.8);
+  if (!cols) return; const c=P(u,v,6), Q=[[-5,-0.5],[-1.5,0.8],[2,-0.6],[5,0.4],[-3.2,-2.4],[0.4,-2.6],[3.6,-2.2],[-0.8,-4.2],[2,-4.4]];
+  for (let k=0;k<cols.length;k++){ ctx.beginPath(); for (let i=k;i<Q.length;i+=cols.length) rrC(c[0]+Q[i][0],c[1]+Q[i][1],r); rrFill(cols[k]); }
+}
+function rnBale(u,v){   // a square straw bale tied with two strings
+  box(u-0.17,v-0.11,u+0.17,v+0.11,0,7,'#E2BF5E');
+  ctx.beginPath(); for (const d of [-0.08,0.08]){ const a=P(u+d,v+0.11,0), b=P(u+d,v+0.11,7), c=P(u+d,v-0.11,7); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); } rrStroke('#A9822F',0.9);
+  ctx.beginPath(); for (let i=0;i<9;i++){ const p=P(u-0.14+hash2(i,3)*0.28,v-0.08+hash2(5,i)*0.16,7); ctx.moveTo(p[0]-1.5,p[1]); ctx.lineTo(p[0]+1.5,p[1]-0.5); } rrStroke('rgba(255,240,190,.8)',0.7);
+}
+function rnSunflower(u,v,h){
+  const b=P(u,v,0), c=[b[0],b[1]-h];
+  line(b,c,'#4E8A3A',1.4); ell(b[0]-3,b[1]-h*0.42,3.4,1.3,'#5AA645'); ell(b[0]+3,b[1]-h*0.62,3.2,1.2,'#5AA645');
+  ctx.beginPath(); for (let i=0;i<10;i++){ const q=i/10*Math.PI*2; rrE(c[0]+Math.cos(q)*3.4,c[1]+Math.sin(q)*3,1.9,1.05,q); } rrFill('#F5C52B');
+  disc(c[0],c[1],2.3,'#7A4A22');
+}
+function rnHive(u,v,col,lid){   // a wooden beehive: stand, two painted boxes, entrance slit with its landing board, gabled lid
+  const a=0.15, b=0.12, c=P(u,v,0);
+  ell(c[0]+3,c[1]+1,10,3.4,'rgba(40,70,30,.18)'); box(u-a+0.03,v-b+0.03,u+a-0.03,v+b-0.03,0,3,'#6E4B34');
+  box(u-a,v-b,u+a,v+b,3,10,col); box(u-a,v-b,u+a,v+b,10.5,17,col);
+  poly(faceY(u-0.08,u+0.08,v+b+0.004,3.6,4.9),'#3A2A22'); poly([P(u-0.1,v+b,3.3),P(u+0.1,v+b,3.3),P(u+0.1,v+b+0.07,2.6),P(u-0.1,v+b+0.07,2.6)],shade(col,-0.18));
+  rnGable(u-a-0.03,v-b-0.03,u+a+0.03,v+b+0.03,17,5,lid);
+}
+function rnTree(u,v,ripe,seed){   // an apple tree: short trunk, a round crown of leaf clumps, red apples when ripe (small green ones before)
+  const b=P(u,v,0), x=b[0], y=b[1], cy=y-27;
+  ell(x+5,y+1.5,15,5.5,'rgba(40,70,30,.2)');
+  poly([[x-2.3,y],[x+2.3,y],[x+1.4,y-15],[x-1.4,y-15]],'#7E5636'); line([x,y-12],[x-6,y-19],'#7E5636',1.6); line([x+0.5,y-13],[x+6,y-20],'#7E5636',1.6);
+  rrLeaf(x-7.5,cy+4,9,'#4A9440'); rrLeaf(x+7.5,cy+3,9.5,'#468E3C'); rrLeaf(x,cy-2,12.5,'#58A445'); rrLeaf(x-3,cy-7.5,6.5,'#6DB858');
+  for (let pass=0;pass<(ripe?2:1);pass++){ ctx.beginPath();
+    for (let i=0;i<10;i++){ const a=hash2(seed,i)*Math.PI*2, d=Math.sqrt(hash2(i,seed+9))*13, px=x+Math.cos(a)*d, py=cy+1+Math.sin(a)*d*0.72; if (pass) rrC(px-0.7,py-0.7,0.6); else rrC(px,py,ripe?2:1.25); }
+    rrFill(pass?'rgba(255,255,255,.6)':ripe?'#E0392B':'#B9D65A'); }
+}
+function rnShrooms(pts,col,r){   // mushroom caps on short stems (on logs, in the moss)
+  ctx.beginPath(); for (const p of pts) ctx.rect(p[0]-r*0.28,p[1]-r*0.5,r*0.56,r*0.9); rrFill('#F1E6D2');
+  ctx.beginPath(); for (const p of pts){ ctx.moveTo(p[0]+r,p[1]-r*0.5); ctx.ellipse(p[0],p[1]-r*0.5,r,r*0.72,0,0,Math.PI,true); ctx.closePath(); } rrFill(col);
+  ctx.beginPath(); for (const p of pts){ ctx.moveTo(p[0]-r*0.75,p[1]-r*0.55); ctx.lineTo(p[0]+r*0.75,p[1]-r*0.55); } rrStroke('rgba(255,235,200,.55)',0.7);
+}
+function rnChurn(u,v){ snCyl(u,v,0.075,0.075,0,6.5,'#D9DEE2',false); snCyl(u,v,0.075,0.045,6.5,8.5,'#C9CED3',false); snCyl(u,v,0.05,0.05,8.5,10,'#E4E8EB','#F2F4F5'); }   // milk churn
+function rnCow(u,v,d,s){   // black-and-white cow standing side-on, facing d (±1 on screen); the head and tail are rnCowLive
+  const c=P(u,v,0), x=c[0], y=c[1];
+  ell(x+1.5*s,y+0.6,12*s,3.4*s,'rgba(40,70,30,.2)');
+  ctx.beginPath(); for (const [dx,up] of [[-6.6,1.2],[-3.2,0],[4.2,1.2],[7.2,0]]) ctx.rect(x+d*dx*s-1.15*s,y-8*s,2.3*s,(8-up)*s); rrFill('#55504B');
+  ell(x,y-11*s,9.6*s,5.2*s,'#F7F4EE');
+  ctx.beginPath(); ctx.ellipse(x,y-9*s,8.6*s,3*s,0,0,Math.PI); rrFill('rgba(120,110,100,.16)');
+  ctx.beginPath(); rrE(x-d*2.6*s,y-12.6*s,3.4*s,2.5*s,0.3*d); rrE(x+d*3.6*s,y-10.2*s,2.5*s,2.1*s,-0.4*d); rrE(x-d*7.2*s,y-10.4*s,1.4*s,2.3*s,0); rrFill('#2E2A28');
+  ell(x-d*0.8*s,y-6.4*s,2.4*s,1.4*s,'#F2AAA2');
+}
+// ---- live bits: a few primitives each, called every frame ----
+function rnCowLive(u,v,d,s,ph,t){   // the cow's head grazing slowly down and up again, its tail swishing
+  const c=P(u,v,0), x=c[0], y=c[1], g=(1-Math.cos(t*0.42+ph))/2, hx=x+d*(11+g*1.6)*s, hy=y-(14-g*6.5)*s, sw=Math.sin(t*1.25+ph*2)*2.4*s;
+  ctx.beginPath(); ctx.moveTo(x-d*9.2*s,y-13.5*s); ctx.quadraticCurveTo(x-d*11*s,y-10*s,x-d*10.6*s+sw,y-5.2*s); rrStroke('#55504B',1.1*s);
+  ctx.beginPath(); ctx.moveTo(x+d*5.6*s,y-15.4*s); ctx.lineTo(hx-d*1.2*s,hy-2.8*s); ctx.lineTo(hx+d*0.6*s,hy+2.4*s); ctx.lineTo(x+d*7.6*s,y-7.6*s); ctx.closePath(); rrE(hx,hy,3.4*s,2.8*s,d*0.5); rrFill('#F7F4EE');
+  ctx.beginPath(); rrE(hx-d*2.7*s,hy-2.5*s,2*s,0.95*s,-d*0.5); rrE(hx-d*0.4*s,hy-1.1*s,1.5*s,1.6*s,0); rrC(x-d*10.6*s+sw,y-4.5*s,1.2*s); rrFill('#2E2A28');
+  ell(hx+d*2.6*s,hy+1*s,1.9*s,1.6*s,'#F2B5AB');
+}
+function rnHen(u,v,t,ph,col){   // a hen wandering a little round map point (u,v), pecking now and then
+  const a=t*0.3+ph, c=P(u+0.14*Math.sin(a),v+0.06*Math.sin(t*0.23+ph*2),0), d=Math.cos(a)>=0?1:-1, k=Math.max(0,Math.sin(t*2.1+ph*3))**8*2.6, x=c[0], y=c[1];
+  ctx.beginPath(); rrE(x,y-3.2,3.3,2.5,0); rrC(x+d*2.7,y-5.8+k,1.75); ctx.moveTo(x-d*2.3,y-4.2); ctx.lineTo(x-d*4.9,y-7.3); ctx.lineTo(x-d*3.3,y-2.6); ctx.closePath(); rrFill(col);
+  ctx.beginPath(); rrC(x+d*2.9,y-7.3+k,0.85); ctx.moveTo(x+d*4.2,y-6.2+k); ctx.lineTo(x+d*5.8,y-5.6+k); ctx.lineTo(x+d*4.2,y-5+k); ctx.closePath(); rrFill('#E0533A');
+}
+function rnBees(x,y,pts,t){   // two bees buzzing round each hive (map points pts, relative to x,y): bodies, then wings
+  for (let w=0;w<2;w++){ ctx.beginPath();
+    for (let i=0;i<pts.length*2;i++){ const q=pts[i>>1], c=P(x+q[0],y+q[1],21), a=t*(1.1+(i%3)*0.25)+i*2.4, bx=c[0]+Math.cos(a)*(6+(i%3)*2.5), by=c[1]+Math.sin(a*2)*2.6;
+      if (w) rrE(bx-0.4,by-1.7,1.3,0.8,0); else rrE(bx,by,1.6,1.15,0); }
+    rrFill(w?'rgba(255,255,255,.85)':'#D99A12'); }
+}
+function rnFly(u,v,z,t,ph,col){   // a butterfly fluttering round map point (u,v) at height z
+  const a=t*0.6+ph, c=P(u+0.28*Math.cos(a),v+0.2*Math.sin(a*1.4),z+4*Math.sin(a*1.9)), f=0.3+0.7*Math.abs(Math.sin(t*8+ph));
+  ctx.beginPath(); rrE(c[0]-1.8*f,c[1]-1,1.9*f,1.5,0); rrE(c[0]+1.8*f,c[1]-1,1.9*f,1.5,0); rrFill(col);
+}
+function rnDuck(cu,cv,ru,rv,t,ph){   // a duck paddling round an ellipse on the pond, a small wake behind it
+  const a=t*0.14+ph, c=P(cu+ru*Math.cos(a),cv+rv*Math.sin(a),0), d=(-ru*Math.sin(a)-rv*Math.cos(a))>=0?1:-1, x=c[0], y=c[1]+Math.sin(t*1.6+ph)*0.35;
+  ctx.beginPath(); ctx.moveTo(x-d*4,y+0.4); ctx.lineTo(x-d*11,y-1.4); ctx.moveTo(x-d*4,y+1.4); ctx.lineTo(x-d*10.5,y+3); rrStroke('rgba(255,255,255,.5)',0.8);
+  ctx.beginPath(); rrE(x,y-1.6,4.6,2.4,0); ctx.moveTo(x-d*3.6,y-2.2); ctx.lineTo(x-d*6,y-4.4); ctx.lineTo(x-d*4,y-0.8); rrC(x+d*3.2,y-5.4,1.9); ctx.rect(x+d*2.7-0.9,y-5,1.8,3); rrFill('#FBFAF5');
+  ctx.beginPath(); rrE(x+d*5.2,y-5.1,1.5,0.7,0); rrFill('#F2A12E');
+}
+function rnGlow(u,v,t){   // fireflies drifting and pulsing over map point (u,v)
+  for (let w=0;w<2;w++){ ctx.beginPath();
+    for (let i=0;i<5;i++){ const a=t*0.35+i*1.9, c=P(u+0.42*Math.cos(a+i),v+0.32*Math.sin(a*0.8+i*2),9+6*Math.sin(a*1.3+i)), r=0.8+1.2*Math.max(0,Math.sin(t*1.8+i*1.7)); rrC(c[0],c[1],w?r:r*2.6); }
+    rrFill(w?'#FFF3A8':'rgba(255,236,140,.3)'); }
+}
+
+/* 鸡舍 hen house (2x2): a red board coop on short legs with a nest box, a ramp down to a sandy yard, trough and water dish,
+   a straw bale, a cockerel weathervane; hens wander and peck; a basket of eggs when there are eggs to collect */
+RANCH.coop = {
+  st(x,y,rd){
+    const W='#C4473A', R='#5A4A44', TR='#FFF4E2', x0=x+0.2, x1=x+1.06, y0=y+0.2, y1=y+0.9, L=4, H=19, du=x1-0.24;
+    rnPatch(x+0.07,y+0.07,x+1.93,y+1.93,'#DCC79C'); rnTufts(x+0.1,y+0.1,1.8,1.8,16,3); rnDots(x+0.95,y+0.98,0.7,0.5,10,4,['#E8C15A'],0.7);
+    rnFence([[x+0.06,y+1.94],[x+0.06,y+0.06],[x+1.94,y+0.06]],'#EFE6D6',8);
+    rnBale(x+1.58,y+0.4);
+    groundShadow(x0,y0,x1,y1);
+    for (const [u,v] of [[x0+0.05,y1-0.05],[x1-0.05,y1-0.05],[x1-0.05,y0+0.05]]) box(u-0.035,v-0.035,u+0.035,v+0.035,0,L,'#6E4B34');
+    snWalls(x0,y0,x1,y1,L,H,W); rnBoards('L',y1,x0,x1,L,H,'rgba(90,20,15,.28)'); rnBoards('R',x1,y0,y1,L,H,'rgba(60,10,10,.3)');
+    line(P(x0,y1,L),P(x1,y1,L),TR,1.4); line(P(x1,y1,L),P(x1,y0,L),shade(TR,-0.15),1.4); line(P(x1,y1,L),P(x1,y1,H),TR,1.6);
+    rnWin('L',y1,x0+0.24,L+6,0.2,6,TR);
+    poly(faceY(du-0.1,du+0.1,y1+0.004,L,L+8),TR); poly(faceY(du-0.075,du+0.075,y1+0.006,L,L+6.6),'#3A2A22');   // the hens' door and ramp
+    poly([P(du-0.08,y1,L),P(du+0.08,y1,L),P(du+0.08,y1+0.44,0),P(du-0.08,y1+0.44,0)],'#B98A5A');
+    ctx.beginPath(); for (let i=1;i<5;i++){ const k=i/5, a=P(du-0.08,y1+0.44*k,L*(1-k)+0.3), b=P(du+0.08,y1+0.44*k,L*(1-k)+0.3); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('#7E5534',1);
+    box(x1,y0+0.3,x1+0.17,y0+0.62,L+3,L+10,shade(W,0.04));   // nest box and its lid
+    poly([P(x1,y0+0.28,L+12.5),P(x1,y0+0.64,L+12.5),P(x1+0.21,y0+0.64,L+9.6),P(x1+0.21,y0+0.28,L+9.6)],shade(R,0.12));
+    rnRoof(x0,y0,x1,y1,H,12,'gable',R,W,TR);
+    { const v=P((x0+x1)/2+0.16,(y0+y1)/2,H+12.5); line(v,[v[0],v[1]-12],'#3A3A3A',1); line([v[0]-4,v[1]-6],[v[0]+4,v[1]-6],'#3A3A3A',0.8);
+      ctx.beginPath(); ctx.moveTo(v[0]-4,v[1]-13); ctx.quadraticCurveTo(v[0]-1,v[1]-12,v[0]+1.5,v[1]-15); ctx.lineTo(v[0]+3,v[1]-14.5); ctx.lineTo(v[0]+2,v[1]-12.5); ctx.quadraticCurveTo(v[0]+1,v[1]-10.5,v[0]-2,v[1]-11); ctx.lineTo(v[0]-4.5,v[1]-15.5); ctx.closePath(); rrFill('#3A3A3A'); }
+    box(x+1.22,y+1.12,x+1.7,y+1.24,0,3,'#9A6A43'); poly(topQ(x+1.25,y+1.14,x+1.67,y+1.22,3.05),'#E8C15A');   // trough, water dish
+    { const p=P(x+0.42,y+1.28,0); ell(p[0],p[1],5,2.2,'#8A9AA3'); ell(p[0],p[1]-0.6,4,1.6,'#9FD3EA'); }
+    rnBasket(x+0.5,y+1.66,rd?['#F7EBD2','#E7C397']:null,1.7,2.2);
+    rnFence([[x+0.06,y+1.94],[x+1.94,y+1.94],[x+1.94,y+0.06]],'#EFE6D6',8);
+  },
+  lv(x,y,t){ rnHen(x+1.22,y+1.06,t,0,'#FFFFFF'); rnHen(x+0.7,y+1.38,t,2,'#C9773F'); rnHen(x+1.38,y+1.42,t,4.1,'#EFE2C4'); }
+};
+/* 蜂场 apiary (2x2): painted beehives in a meadow of flowers, sunflowers along the back, a honey stall with a honeycomb
+   sign (jars lined up when there is honey); bees buzz round the hives */
+RANCH.apiary = {
+  B:[[0.46,0.62,'#FFFFFF','#C9773F'],[1.02,0.42,'#F6E3A1','#3F7FA8'],[0.62,1.18,'#D3ECDF','#C9473A'],[1.5,0.72,'#F9D9CF','#5E8F6E']],   // hives: u, v, box, lid
+  st(x,y,rd){
+    rnPatch(x+0.06,y+0.06,x+1.94,y+1.94,'#A8D77A'); rnTufts(x+0.1,y+0.1,1.8,1.8,12,9);
+    rnDots(x+0.1,y+0.1,1.8,1.8,60,21,['#FFFFFF','#F7D84A','#E98AB7','#B48AE0'],1.2);
+    for (const [u,v,h] of [[0.14,0.95,24],[0.12,0.42,29],[0.42,0.12,26],[0.9,0.1,30],[1.4,0.12,25]]) rnSunflower(x+u,y+v,h);
+    for (const [u,v,c,l] of this.B) rnHive(x+u,y+v,c,l);
+    // honey stall: a table on legs, jars (gold when full), a honeycomb sign on a post
+    const u=x+1.34, v=y+1.42; box(u-0.2,v-0.11,u+0.2,v+0.11,7,8.6,'#B98A5A');
+    for (const [a,b] of [[-0.17,0.08],[0.17,0.08],[0.17,-0.08]]) box(u+a-0.02,v+b-0.02,u+a+0.02,v+b+0.02,0,7,'#8A6040');
+    { const s=P(u+0.2,v-0.12,0), top=[s[0],s[1]-24]; line(s,top,'#8A6040',1.4); ctx.beginPath(); for (let i=0;i<6;i++){ const q=i/6*Math.PI*2+Math.PI/6; ctx.lineTo(top[0]+Math.cos(q)*5,top[1]+Math.sin(q)*5); } ctx.closePath(); rrFill('#F2B33D');
+      ctx.beginPath(); for (let i=0;i<6;i++){ const q=i/6*Math.PI*2+Math.PI/6; ctx.lineTo(top[0]+Math.cos(q)*2.4,top[1]+Math.sin(q)*2.4); } ctx.closePath(); rrStroke('#B5721C',0.9); }
+    const n=rd?5:1; for (let w=0;w<3;w++){ ctx.beginPath();
+      for (let i=0;i<n;i++){ const p=P(u-0.14+i*0.07,v+(i%2?-0.035:0.035),8.6); if (w===0) rrE(p[0],p[1]-3.2,2.3,3.1,0); else if (w===1) ctx.rect(p[0]-1.9,p[1]-7.4,3.8,1.6); else rrE(p[0]-0.9,p[1]-3.6,0.6,1.4,0); }
+      rrFill(w===0?'#E8A21F':w===1?'#F4EEE0':'rgba(255,255,255,.6)'); }
+    if (!rd){ const p=P(u+0.08,v,8.6); ell(p[0],p[1]-2.6,2.2,2.8,'rgba(220,235,240,.85)'); }
+  },
+  lv(x,y,t){ rnBees(x,y,this.B,t); }
+};
+/* 温室 vegehouse (2x2): a glasshouse with white glazing bars on a brick footing, rows of tomato plants inside, a roof vent
+   propped open; seedling trays, a watering can, crates of vegetables and a wheelbarrow outside; a glint runs over the glass */
+RANCH.vegehouse = {
+  G:{x0:0.26,x1:1.74,y0:0.26,y1:1.34,H:15,rh:12},
+  st(x,y,rd){
+    const g=this.G, x0=x+g.x0, x1=x+g.x1, y0=y+g.y0, y1=y+g.y1, H=g.H, rh=g.rh, ym=(y0+y1)/2, xm=(x0+x1)/2, FR='#F5F8F7', BR='#B4614A';
+    rnPatch(x+0.06,y+0.06,x+1.94,y+1.94,'#D8D1BF'); rnDots(x+0.08,y+0.08,1.84,1.84,30,9,['#BDB4A0','#EAE4D6'],0.9);
+    groundShadow(x0,y0,x1,y1);
+    poly(topQ(x0,y0,x1,y1,0.5),'#8C6644');   // inside: soil beds and rows of tomato plants on canes, seen through the glass
+    for (const v of [y0+0.22,y0+0.54,y0+0.86]){ poly(topQ(x0+0.08,v-0.08,x1-0.08,v+0.08,1.6),'#6E4A30');
+      for (let w=0;w<3;w++){ ctx.beginPath();
+        for (let u=x0+0.14,i=0;u<x1-0.08;u+=0.165,i++){ const p=P(u,v,1.6); if (w===0){ rrC(p[0],p[1]-6,3); rrC(p[0]-1.5,p[1]-9,2.2); } else if (w===1) rrC(p[0]+1,p[1]-10,1.6); else if (rd||i%3===0){ rrC(p[0]+1.6,p[1]-5,1.35); rrC(p[0]-1.8,p[1]-7.2,1.2); } }
+        rrFill(w===0?'#4E9A3E':w===1?'#6DB858':rd?'#E0392B':'#A9CF55'); } }
+    poly(faceY(x0,x1,y1,0,3.2),BR); poly(faceX(y0,y1,x1,0,3.2),shade(BR,-0.2));   // brick footing, glass walls, glazing bars
+    poly(faceY(x0,x1,y1,3.2,H),'rgba(210,238,248,.36)'); poly(faceX(y0,y1,x1,3.2,H),'rgba(170,212,230,.5)');
+    poly(faceY(xm-0.13,xm+0.13,y1+0.006,0.4,H-2.4),'rgba(255,255,255,.3)');
+    ctx.beginPath();
+    for (let i=0;i<=6;i++){ const u=x0+(x1-x0)*i/6, a=P(u,y1,3.2), b=P(u,y1,H); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }
+    for (let i=0;i<=4;i++){ const v=y0+(y1-y0)*i/4, a=P(x1,v,3.2), b=P(x1,v,H); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }
+    for (const z of [3.2,9.5,H]){ const a=P(x0,y1,z), b=P(x1,y1,z), c=P(x1,y0,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); }
+    rrStroke(FR,1); { const a=P(xm-0.13,y1+0.008,0.4), b=P(xm-0.13,y1+0.008,H-2.4), c=P(xm+0.13,y1+0.008,H-2.4), d=P(xm+0.13,y1+0.008,0.4); poly([a,b,c,d],null,FR,1.2); disc(...P(xm+0.08,y1+0.01,6),0.9,'#8A9AA3'); }
+    poly([P(x0,y0,H),P(x1,y0,H),P(x1,ym,H+rh),P(x0,ym,H+rh)],'rgba(225,244,250,.55)');   // roof: back slope, gable end, front slope
+    poly([P(x1,y0,H),P(x1,y1,H),P(x1,ym,H+rh)],'rgba(178,216,232,.6)');
+    poly([P(x0,y1,H),P(x1,y1,H),P(x1,ym,H+rh),P(x0,ym,H+rh)],'rgba(214,240,249,.52)');
+    ctx.beginPath(); for (let i=0;i<=6;i++){ const u=x0+(x1-x0)*i/6, a=P(u,y1,H), b=P(u,ym,H+rh); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }
+    { const a=P(x1,y0,H), b=P(x1,ym,H+rh), c=P(x1,y1,H), m=P(x1,ym,3.2); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); ctx.moveTo(m[0],m[1]); ctx.lineTo(b[0],b[1]); }
+    rrStroke(FR,1); line(P(x0,ym,H+rh),P(x1,ym,H+rh),FR,2); line(P(x0,y1,H),P(x1,y1,H),FR,1.6);
+    poly([P(x0+0.3,y1,H),P(x0+0.5,y1,H),P(x0+0.86,ym,H+rh),P(x0+0.66,ym,H+rh)],'rgba(255,255,255,.26)');
+    { const a=x0+(x1-x0)*4/6, b=x0+(x1-x0)*5/6, yv=ym+(y1-ym)*0.45, zv=H+rh*0.55;   // the vent, hinged at the ridge
+      poly([P(a,ym,H+rh),P(b,ym,H+rh),P(b,yv,zv),P(a,yv,zv)],'rgba(70,100,90,.35)');
+      poly([P(a,ym,H+rh),P(b,ym,H+rh),P(b,yv,zv+5),P(a,yv,zv+5)],'rgba(236,250,253,.9)',FR,0.9); line(P(b,yv,zv),P(b,yv,zv+5),'#9AA6AC',0.8); }
+    // outside: seedling trays, a watering can, crates of vegetables (full when ready), a wheelbarrow
+    poly(topQ(x+0.24,y+1.52,x+0.6,y+1.7,1.4),'#3E3A36'); rnDots(x+0.27,y+1.54,0.3,0.14,14,6,['#7CC25C'],1);
+    { const p=P(x+0.3,y+1.86,0); ell(p[0],p[1],4.4,1.6,'rgba(40,40,30,.18)'); ctx.beginPath(); ctx.moveTo(p[0]-3.5,p[1]); ctx.lineTo(p[0]-3.2,p[1]-6); ctx.lineTo(p[0]+3.2,p[1]-6); ctx.lineTo(p[0]+3.5,p[1]); ctx.closePath(); rrFill('#4FA86A');
+      line([p[0]+3,p[1]-4.5],[p[0]+8,p[1]-8.5],'#4FA86A',1.4); ctx.beginPath(); ctx.arc(p[0],p[1]-6,3,Math.PI,0); rrStroke('#3E8A56',1.2); }
+    const veg=[['#E0392B','#F2A12E'],['#6DB858','#9CCB4A'],['#7A4FB8','#E0392B']];
+    rnCrate(x+1.72,y+1.5,rd?veg[1]:null,1.9); rnCrate(x+1.5,y+1.64,rd?veg[0]:null,1.9); rnCrate(x+1.28,y+1.8,rd?veg[2]:null,1.9);
+    { const p=P(x+0.86,y+1.72,0); ell(p[0]+1,p[1]+0.8,9,2.6,'rgba(40,40,30,.18)'); line([p[0]-4,p[1]-4],[p[0]-11,p[1]-1],'#8A6040',1.4); line([p[0]-4,p[1]-1],[p[0]-11,p[1]+1.5],'#8A6040',1.4);
+      ctx.beginPath(); ctx.moveTo(p[0]-6,p[1]-8); ctx.lineTo(p[0]+7,p[1]-8); ctx.lineTo(p[0]+4,p[1]-2); ctx.lineTo(p[0]-4,p[1]-2); ctx.closePath(); rrFill('#3F7FA8'); ell(p[0]+0.5,p[1]-8,6.5,1.8,'#2F5F80');
+      disc(p[0]+5,p[1]-1,2.6,'#3A3A3A'); disc(p[0]+5,p[1]-1,1,'#9AA3AA');
+      if (rd){ ctx.beginPath(); rrC(p[0]-2.6,p[1]-9.2,2.6); rrC(p[0]+1,p[1]-10,2.8); rrC(p[0]+4,p[1]-9,2.2); rrFill('#7CC25C'); ctx.beginPath(); rrC(p[0]-0.8,p[1]-11.4,1.6); rrC(p[0]+2.8,p[1]-11,1.4); rrFill('#E0392B'); } }
+  },
+  lv(x,y,t){
+    const g=this.G, k=(t*0.11+x*0.07)%1;
+    if (k<0.45){ const y1=y+g.y1, ym=y+(g.y0+g.y1)/2, u=x+g.x0+0.12+(g.x1-g.x0-0.32)*k/0.45; poly([P(u,y1,g.H),P(u+0.14,y1,g.H),P(u+0.04,ym,g.H+g.rh),P(u-0.1,ym,g.H+g.rh)],'rgba(255,255,255,.32)'); }
+    rnFly(x+0.55,y+1.62,9,t,1.3,'#F49AC1');
+  }
+};
+/* 果园 apple orchard (3x3): apple trees on striped grass inside a rail fence, a ladder against the middle tree, crates and
+   a basket by the gate; red apples on the trees and in the crates when ready; butterflies */
+RANCH.orchard = {
+  T:[[0.62,0.62,3],[0.5,1.56,5],[1.58,0.5,7],[1.52,1.5,9],[0.66,2.4,13],[2.42,0.66,11]],   // trees: u, v, seed, back to front
+  st(x,y,rd){
+    rnPatch(x+0.05,y+0.05,x+2.95,y+2.95,'#A2D46F');
+    for (let i=0;i<6;i++) poly(topQ(x+0.16+i*0.47,y+0.14,x+0.39+i*0.47,y+2.86,0.45),'rgba(255,255,255,.08)');
+    poly([P(x+2.95,y+2.1,0.5),P(x+2.95,y+2.5,0.5),P(x+2.02,y+2.12,0.5),P(x+1.86,y+1.86,0.5)],'#D9C49A');
+    rnTufts(x+0.1,y+0.1,2.8,2.8,24,12); rnDots(x+0.1,y+0.1,2.8,2.8,30,31,['#FFFFFF','#F7D84A'],1.1);
+    rnFence([[x+0.05,y+2.95],[x+0.05,y+0.05],[x+2.95,y+0.05]],'#A87A4C',9);
+    for (const [u,v,s] of this.T){ rnTree(x+u,y+v,rd,s);
+      if (u===1.52){ const a=P(x+1.74,y+1.8,0), b=P(x+1.92,y+1.66,0), c=P(x+1.6,y+1.58,25), d=P(x+1.75,y+1.45,25);   // ladder against the middle tree
+        line(a,c,'#A0703F',1.5); line(b,d,'#A0703F',1.5); ctx.beginPath(); for (let i=1;i<6;i++){ const k=i/6; ctx.moveTo(a[0]+(c[0]-a[0])*k,a[1]+(c[1]-a[1])*k); ctx.lineTo(b[0]+(d[0]-b[0])*k,b[1]+(d[1]-b[1])*k); } rrStroke('#A0703F',1.2); } }
+    const ap=rd?['#E0392B','#C92F25']:null; rnCrate(x+1.4,y+2.5,ap,2); rnCrate(x+1.68,y+2.62,ap,2); rnCrate(x+1.52,y+2.78,null,2); rnBasket(x+2.3,y+2.72,rd?['#E0392B','#F2C14E']:null,2,2);
+    rnFence([[x+0.05,y+2.95],[x+2.95,y+2.95],[x+2.95,y+2.52]],'#A87A4C',9); rnFence([[x+2.95,y+2.08],[x+2.95,y+0.05]],'#A87A4C',9);
+  },
+  lv(x,y,t){ rnFly(x+1.05,y+1.1,30,t,0,'#FFFFFF'); rnFly(x+2.05,y+1.9,16,t,2.4,'#F5C33B'); }
+};
+/* 蘑菇棚 mushroom shed (2x2): a dark timber shed with a mossy roof, the door ajar on a warm lit inside, a round window,
+   a lantern; log piles and leaning logs sprouting shiitake (more and bigger when ready), a red toadstool, ferns; fireflies */
+RANCH.mushroom = {
+  st(x,y,rd){
+    const W='#7A5138', R='#5C7748', x0=x+0.2, x1=x+1.1, y0=y+0.2, y1=y+0.94, H=18, du=x0+0.58, ym=(y0+y1)/2, SH='#C07C46';
+    rnPatch(x+0.06,y+0.06,x+1.94,y+1.94,'#88A764'); rnDots(x+0.1,y+0.1,1.8,1.8,30,17,['#B9783E','#D9A24A','#6E8F4A'],1);
+    groundShadow(x0,y0,x1,y1);
+    poly(faceY(x0,x1,y1,0,2.5),'#8E8A80'); poly(faceX(y0,y1,x1,0,2.5),'#77736A');
+    snWalls(x0,y0,x1,y1,2.5,H,W); rnBoards('L',y1,x0,x1,2.5,H,'rgba(40,25,15,.35)'); rnBoards('R',x1,y0,y1,2.5,H,'rgba(30,15,10,.35)');
+    poly([P(du-0.12,y1,0.5),P(du+0.03,y1,0.5),P(du+0.12,y1+0.36,0.5),P(du-0.22,y1+0.36,0.5)],'rgba(255,200,110,.3)');   // the door ajar, light spilling out
+    poly(faceY(du-0.14,du+0.14,y1+0.004,2.5,14),'#2E2018'); poly(faceY(du-0.12,du+0.03,y1+0.006,2.8,13),'#F2B45C');
+    poly([P(du+0.14,y1+0.004,2.5),P(du+0.14,y1+0.004,14),P(du+0.25,y1+0.16,14),P(du+0.25,y1+0.16,2.5)],shade(W,0.1));
+    { const w=P(x1+0.006,ym,11); disc(w[0],w[1],3.6,'#D9C9A8'); disc(w[0],w[1],2.7,'#FFC870'); line([w[0]-2.7,w[1]],[w[0]+2.7,w[1]],'#5A3E2B',0.8); line([w[0],w[1]-2.7],[w[0],w[1]+2.7],'#5A3E2B',0.8); }
+    rnRoof(x0,y0,x1,y1,H,13,'gable',R,W,'#D9C9A8');
+    ctx.beginPath(); for (const [u,k,r] of [[0.15,0.75,2.6],[0.32,0.62,2],[0.55,0.82,2.8],[0.74,0.55,1.8],[0.9,0.78,2.2]]){ const p=P(x0+u*(x1-x0),ym+(y1+0.1-ym)*k,H+13*(1-k)); rrE(p[0],p[1],r*1.4,r*0.8,0); } rrFill('#7FA35A');
+    box(x0+0.22,y0+0.3,x0+0.28,y0+0.36,H+8,H+15,'#4E4A46'); box(x0+0.2,y0+0.28,x0+0.3,y0+0.38,H+15,H+16.4,'#3A3734');   // stovepipe
+    { const b=P(du-0.3,y1+0.14,0), lp=[b[0],b[1]-17]; line(b,lp,'#5A3E2B',1.2); ell(lp[0],lp[1]+3,6,6,'rgba(255,210,120,.3)'); ctx.fillStyle='#3A3734'; ctx.fillRect(lp[0]-2,lp[1],4,1.4); ctx.fillStyle='#FFD27A'; ctx.fillRect(lp[0]-1.6,lp[1]+1.4,3.2,3.6); }
+    // log pile on the right, mushrooms on the log ends; two logs leaning on a rail in front, sprouting shiitake
+    hpLogs(x+1.55,y+0.7,4,1.15);
+    const big=rd?3.2:2.2; { const c=P(x+1.55,y+0.7,0); rnShrooms(rd?[[c[0]-4,c[1]-9],[c[0]+3,c[1]-12.5],[c[0]+6,c[1]-6],[c[0]-6,c[1]-15.5]]:[[c[0]+3,c[1]-12.5]],SH,big); }
+    { const a=P(x+0.62,y+1.36,0), b=P(x+1.42,y+1.36,0), ra=P(x+0.62,y+1.2,12), rb=P(x+1.42,y+1.2,12); line([ra[0],ra[1]],[rb[0],rb[1]],'#5A3E2B',1.6);
+      for (const [u,s] of [[0.75,1],[1.02,-1],[1.28,1]]){ const g=P(x+u,y+1.48,0), q=P(x+u+s*0.06,y+1.2,13); line(g,q,'#5E3F2A',4.6); line([g[0]-1,g[1]-1],[q[0]-1,q[1]-1],'#9A7048',1.4); }
+      const pts=[]; for (const [u,k] of [[0.75,0.35],[0.75,0.7],[1.02,0.5],[1.28,0.3],[1.28,0.66]]){ const g=P(x+u,y+1.48,0), q=P(x+u,y+1.2,13); if (rd||k===0.5) pts.push([g[0]+(q[0]-g[0])*k+2.5,g[1]+(q[1]-g[1])*k]); }
+      rnShrooms(pts,SH,big); }
+    { const p=P(x+0.32,y+1.66,0); ell(p[0]+2,p[1]+0.5,6,2,'rgba(40,40,30,.2)'); ctx.fillStyle='#F4EDE0'; ctx.fillRect(p[0]-1.6,p[1]-8,3.2,8);   // toadstool
+      ctx.beginPath(); ctx.moveTo(p[0]+7,p[1]-8); ctx.ellipse(p[0],p[1]-8,7,5.4,0,0,Math.PI,true); ctx.closePath(); rrFill('#D93A2E'); ctx.beginPath(); rrC(p[0]-3,p[1]-10,1.2); rrC(p[0]+1.5,p[1]-12,1.1); rrC(p[0]+4,p[1]-9.4,0.9); rrC(p[0]-0.6,p[1]-9,0.8); rrFill('#FFFFFF'); }
+    ctx.beginPath(); for (const [u,v] of [[0.14,1.12],[1.82,1.32],[1.7,1.78]]){ const p=P(x+u,y+v,0); for (let i=0;i<5;i++){ const a=-Math.PI*(0.15+i*0.17); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+Math.cos(a)*5,p[1]+Math.sin(a)*8,p[0]+Math.cos(a)*9,p[1]+Math.sin(a)*7); } } rrStroke('#4E8A3A',1.3);
+    rnBasket(x+1.18,y+1.76,rd?['#A86B3C','#C99A6A']:null,2.3,1.5);
+  },
+  lv(x,y,t){ rnGlow(x+1.15,y+1.3,t); }
+};
+/* 鱼塘 fish pond (3x3): a pond with a stone rim, lily pads, reeds and cattails; a fisherman's hut with a net and a life ring,
+   a jetty with a moored rowing boat; fish on the drying rack and in a basket when ready; ducks paddle, a ring of ripples */
+RANCH.fishpond = {
+  st(x,y,rd){
+    const cx=x+1.25, cy=y+1.55, edge=[], water=[];
+    for (let i=0;i<44;i++){ const a=i/44*Math.PI*2, k=1+0.07*Math.sin(3*a+1)+0.05*Math.sin(5*a+2.3); edge.push(P(cx+Math.cos(a)*1.13*k,cy+Math.sin(a)*1.09*k,0.3)); water.push(P(cx+Math.cos(a)*1.0*k,cy+Math.sin(a)*0.96*k,0)); }
+    rnTufts(x+0.1,y+0.1,2.8,2.8,26,4); rnDots(x+0.1,y+0.1,2.8,2.8,20,41,['#FFFFFF','#F7D84A'],1.1);
+    poly(edge,'#B9AA88'); gradPoly(water,'#8ACDE3','#4C95BA');
+    { const c=P(cx-0.25,cy-0.3,0); ell(c[0],c[1],26,8,'rgba(255,255,255,.16)'); }
+    ctx.beginPath(); for (let i=0;i<44;i+=2){ const p=edge[i]; rrE(p[0],p[1]-0.4,2.9,1.5,0); } rrFill('#9E978C'); ctx.beginPath(); for (let i=0;i<44;i+=2){ const p=edge[i]; rrE(p[0]-0.5,p[1]-1.1,1.6,0.7,0); } rrFill('rgba(255,255,255,.4)');
+    ctx.beginPath(); for (const [u,v,r] of [[0.6,1.25,3.6],[0.78,2.12,3.2],[1.05,1.62,2.8],[0.52,1.78,2.6],[1.62,2.22,3]]){ const p=P(x+u,y+v,0.2); ctx.moveTo(p[0],p[1]); ctx.ellipse(p[0],p[1],r,r*0.5,0,0.35,Math.PI*2-0.1); ctx.closePath(); } rrFill('#5DAA4A');
+    ctx.beginPath(); for (const [u,v] of [[0.6,1.25],[0.78,2.12]]){ const p=P(x+u,y+v,1.5); rrC(p[0]-0.8,p[1],1.6); rrC(p[0]+0.9,p[1]-0.4,1.4); } rrFill('#F49AC1'); disc(...P(x+0.6,y+1.25,2.5),0.8,'#FFE58A');
+    ctx.beginPath(); for (const [u,v] of [[0.32,0.92],[0.42,0.72],[0.24,1.2],[0.62,0.58],[0.3,2.18],[0.42,2.38]]){ const p=P(x+u,y+v,0); for (let i=-2;i<=2;i++){ ctx.moveTo(p[0]+i*1.1,p[1]); ctx.quadraticCurveTo(p[0]+i*1.6,p[1]-8,p[0]+i*2.2,p[1]-15+Math.abs(i)*2); } } rrStroke('#4E8A3A',1);
+    ctx.beginPath(); for (const [u,v] of [[0.32,0.92],[0.62,0.58],[0.3,2.18]]){ const p=P(x+u,y+v,0); rrE(p[0]+0.6,p[1]-12,1,2.8,0); rrE(p[0]-1.6,p[1]-10.5,0.9,2.4,0); } rrFill('#7A4A2A');
+    // the fisherman's hut on the bank
+    const W='#86A9BD', x0=x+2.04, x1=x+2.84, y0=y+0.14, y1=y+0.78, H=16;
+    groundShadow(x0,y0,x1,y1); box(x0-0.03,y0-0.03,x1+0.03,y1+0.03,0,1.5,'#9E978C');
+    snWalls(x0,y0,x1,y1,1.5,H,W); rnBoards('L',y1,x0,x1,1.5,H,'rgba(40,60,80,.28)'); rnBoards('R',x1,y0,y1,1.5,H,'rgba(30,45,60,.3)');
+    poly(faceY(x0+0.46,x0+0.66,y1+0.004,1.5,12),'#F4EEE0'); poly(faceY(x0+0.48,x0+0.64,y1+0.006,1.5,11),'#4E6E82');
+    ctx.beginPath(); for (let i=0;i<5;i++){ const a=P(x0+0.08+i*0.07,y1+0.008,3), b=P(x0+0.08+i*0.07,y1+0.008,12); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } for (let z=3;z<=12;z+=2.25){ const a=P(x0+0.06,y1+0.008,z), b=P(x0+0.38,y1+0.008,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(240,235,220,.75)',0.6);
+    rnWin('R',x1,y0+0.38,7,0.18,5.5,'#F4EEE0'); { const r=P(x1+0.01,y0+0.16,9); ctx.beginPath(); ctx.ellipse(r[0],r[1],2.4,3,0,0,Math.PI*2); rrStroke('#E0392B',1.6); }
+    rnRoof(x0,y0,x1,y1,H,11,'gable','#C9473A',W,'#F4EEE0');
+    // the drying rack (fish hanging when ready)
+    { const a=P(x+2.18,y+1.02,0), b=P(x+2.76,y+1.02,0), ta=[a[0],a[1]-16], tb=[b[0],b[1]-16]; line(a,ta,'#8A6040',1.3); line(b,tb,'#8A6040',1.3); line(ta,tb,'#8A6040',1.3);
+      if (rd){ ctx.beginPath(); for (let i=1;i<5;i++){ const k=i/5, f=[ta[0]+(tb[0]-ta[0])*k,ta[1]+(tb[1]-ta[1])*k+2]; rrE(f[0],f[1]+4,1.5,3.4,0); ctx.moveTo(f[0]-1.6,f[1]+9.4); ctx.lineTo(f[0],f[1]+7); ctx.lineTo(f[0]+1.6,f[1]+9.4); } rrFill('#8FAFC4'); } }
+    // the jetty across the pond's edge, posts, planks, a moored boat
+    const j0=x+1.86, j1=x+2.95, jy0=y+1.26, jy1=y+1.54;
+    for (const u of [j0+0.05,j0+0.4]) box(u-0.03,jy1-0.04,u+0.03,jy1+0.02,-3,3,'#6E4B34');
+    poly(faceY(j0,j1,jy1,1.4,3),'#8A6040'); poly(faceX(jy0,jy1,j0,1.4,3),'#7A5236'); poly(topQ(j0,jy0,j1,jy1,3),'#C49464');
+    ctx.beginPath(); for (let u=j0+0.1;u<j1;u+=0.1){ const a=P(u,jy0,3), b=P(u,jy1,3); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(110,70,40,.4)',0.6);
+    { const rim=feOval(x+2.12,y+1.78,0.3,0.1,2.6,18,0.9), bot=feOval(x+2.12,y+1.78,0.24,0.07,-0.5,18,0.9), inn=feOval(x+2.12,y+1.78,0.25,0.07,2.2,18,0.9);
+      poly(bot,'#2F5F80'); poly(rim,'#3F7FA8'); poly(rim.map(p=>[p[0],p[1]-0.6]),null,'#FFFFFF',0.9); poly(inn,'#A0703F'); line(P(x+2.08,y+1.72,2.4),P(x+2.08,y+1.84,2.4),'#7A5236',1.4);
+      line(P(x+2.4,y+1.74,3),P(x+2.6,y+1.54,3),'#E8E0CC',0.6); }
+    rnBasket(x+2.7,y+1.4,rd?['#8FAFC4','#B9CCD9']:null,2.6,1.3,3);
+  },
+  lv(x,y,t){
+    rnDuck(x+0.95,y+1.2,0.3,0.22,t,0); rnDuck(x+1.3,y+2.05,0.28,0.16,t,2.6);
+    const k=(t*0.28)%1, c=P(x+0.62,y+1.88,0); ctx.globalAlpha=0.65*(1-k); ctx.beginPath(); ctx.ellipse(c[0],c[1],2+k*9,1+k*4.5,0,0,Math.PI*2); rrStroke('#FFFFFF',0.8); ctx.globalAlpha=1;
+  }
+};
+/* 牧场 dairy farm (3x3): a red gambrel-roofed barn with white trim, big X-braced doors and a hay loft, a cupola, a silo with
+   a domed cap, round bales; a white-fenced paddock with cows grazing (heads and tails move); milk churns by the barn door
+   (a row of them when there is milk) */
+RANCH.dairy = {
+  C:[[0.95,2.12,1,1,0],[2.05,1.96,-1,1,2.2],[1.55,2.5,1,0.68,4.1]],   // cows: u, v, facing, size, phase (back to front)
+  st(x,y,rd){
+    const W='#B53A2F', R='#4F3E38', TR='#FFF6EA', x0=x+0.15, x1=x+1.6, y0=y+0.16, y1=y+1.1, H=24, ym=(y0+y1)/2, xm=(x0+x1)/2;
+    rnPatch(x+0.04,y+0.04,x+2.96,y+1.42,'#CDB990');
+    rnPatch(x+0.06,y+1.28,x+2.94,y+2.94,'#9FD16F'); rnTufts(x+0.15,y+1.4,2.7,1.45,22,8); rnDots(x+0.15,y+1.45,2.7,1.4,26,13,['#FFFFFF','#F7D84A'],1.1);
+    { const p=P(x+0.5,y+1.62,0); ell(p[0],p[1]+2,13,4.5,'rgba(140,110,70,.35)'); }
+    groundShadow(x0,y0,x1,y1); box(x0-0.03,y0-0.03,x1+0.03,y1+0.03,0,2,'#A9A398');
+    snWalls(x0,y0,x1,y1,2,H,W); rnBoards('L',y1,x0,x1,2,H,'rgba(80,15,10,.25)'); rnBoards('R',x1,y0,y1,2,H,'rgba(60,10,10,.28)');
+    line(P(x1,y1,2),P(x1,y1,H),TR,2); line(P(x0+0.01,y1,2),P(x0+0.01,y1,H),TR,1.6); line(P(x1,y0+0.01,2),P(x1,y0+0.01,H),TR,1.6); line(P(x0,y1,H-0.5),P(x1,y1,H-0.5),TR,1.4);
+    for (const u of [x0+0.36,x0+1.0]) rnWin('L',y1,u,10,0.24,8,TR,true);
+    poly(faceX(ym-0.3,ym+0.3,x1+0.004,2,18),TR); poly(faceX(ym-0.26,ym+0.26,x1+0.006,2,16.5),shade(W,-0.08));   // big doors, X braces
+    ctx.beginPath(); for (const [a,b] of [[ym-0.26,ym],[ym,ym+0.26]]){ const p=P(x1+0.008,a,2), q=P(x1+0.008,b,16.5), r=P(x1+0.008,b,2), s=P(x1+0.008,a,16.5); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.moveTo(r[0],r[1]); ctx.lineTo(s[0],s[1]); ctx.moveTo(s[0],s[1]); ctx.lineTo(p[0],p[1]); } rrStroke(TR,1.3);
+    rnRoof(x0,y0,x1,y1,H,22,'gambrel',R,W,TR);
+    poly(faceX(ym-0.15,ym+0.15,x1+0.008,H+3,H+11),TR); poly(faceX(ym-0.12,ym+0.12,x1+0.01,H+3.6,H+10.4),'#4A2A20'); poly(faceX(ym-0.12,ym+0.12,x1+0.012,H+3.6,H+6.6),'#E2BF5E');
+    box(xm-0.09,ym-0.09,xm+0.09,ym+0.09,H+20.5,H+27,TR); pyramidRoof(xm-0.13,ym-0.13,xm+0.13,ym+0.13,H+27,H+34,R);
+    { const v=P(xm,ym,H+34); line(v,[v[0],v[1]-7],'#3A3A3A',1); ctx.beginPath(); ctx.moveTo(v[0]-4,v[1]-6); ctx.lineTo(v[0]+3,v[1]-6); ctx.lineTo(v[0]+1.5,v[1]-7.6); ctx.moveTo(v[0]+3,v[1]-6); ctx.lineTo(v[0]+1.5,v[1]-4.4); rrStroke('#3A3A3A',0.9); }
+    // silo with bands, a ladder and a domed cap; round bales
+    const sx=x+2.3, sy=y+0.55; { const c=P(sx,sy,0); ell(c[0]+6,c[1]+2,18,7,'rgba(40,70,30,.16)'); }
+    snCyl(sx,sy,0.34,0.34,0,48,'#D5D8DA',false); for (const z of [9,18,27,36]) snBand(sx,sy,0.345,0.345,z,z+1.3,'#A9B0B5');
+    { const a=rrOn(sx,sy,0.35,1,Math.PI/2+0.45), b=rrOn(sx,sy,0.35,47,Math.PI/2+0.45); line(a,b,'#7E868C',1); line([a[0]+3,a[1]-0.6],[b[0]+3,b[1]-0.6],'#7E868C',1); ctx.beginPath(); for (let z=4;z<46;z+=4){ ctx.moveTo(a[0],a[1]-z); ctx.lineTo(a[0]+3,a[1]-z-0.6); } rrStroke('#7E868C',0.8); }
+    snCyl(sx,sy,0.36,0.36,48,50,'#B5BEC5','#C9D1D6'); snDome(sx,sy,0.35,50,13,'#B8C3CB'); { const t=P(sx,sy,64); disc(t[0],t[1],1.8,'#8C969D'); }
+    for (const [u,v] of [[2.68,1.0],[2.44,1.14]]){ snCyl(x+u,y+v,0.15,0.15,0,9,'#E2BF5E','#EDD48A'); const c=P(x+u,y+v,9); ctx.beginPath(); ctx.ellipse(c[0],c[1],4,2,0,0,Math.PI*1.6); rrStroke('#B08A3A',0.7); }
+    for (const [u,v] of rd?[[1.82,0.7],[1.96,0.86],[1.8,1.0]]:[[1.8,1.0]]) rnChurn(x+u,y+v);
+    box(x+0.34,y+1.42,x+0.8,y+1.56,0,4,'#8A6040'); poly(topQ(x+0.37,y+1.44,x+0.77,y+1.54,4.05),'#E2BF5E');   // feed trough
+    rnFence([[x+0.06,y+1.34],[x+2.94,y+1.34]],'#F1EADF',9);
+    for (const [u,v,d,s] of this.C) rnCow(x+u,y+v,d,s);
+    rnFence([[x+0.06,y+1.34],[x+0.06,y+2.94],[x+2.94,y+2.94],[x+2.94,y+1.34]],'#F1EADF',9);
+  },
+  lv(x,y,t){ for (const c of this.C) rnCowLive(x+c[0],y+c[1],c[2],c[3],c[4],t); }
+};
+for (const k in RANCH) DRAW[k]=rnDraw;
+for (const k in TYPES) if (TYPES[k].make) TYPES[k].iconF=TYPES[k].icon+'!';   // bubble of a full building (with a badge)
+// produce icons for the bubbles (drawn in bubble space, about 16 px across); a key ending in '!' adds the 满 badge
+const MAKE_ICONS = {
+  egg(){ ell(-2.8,1.8,3.7,4.7,'#E9C79A'); ell(2.6,0.6,3.9,5,'#FBF1DC'); ell(1.3,-1.6,1,1.6,'#FFFFFF'); ell(-3.8,0.4,0.9,1.4,'rgba(255,255,255,.6)'); },
+  honey(){ ell(0,2,5.8,5.4,'#E8A21F'); ctx.fillStyle='#F4EEE0'; ctx.fillRect(-4.2,-5.4,8.4,3); ctx.fillStyle='#D9433A'; ctx.fillRect(-5,-3.2,10,1.6); ell(-2.4,1.6,1.1,2.6,'rgba(255,255,255,.55)'); },
+  veg(){ disc(0,1.5,6.2,'#E0392B'); ell(-2.4,-0.2,1.5,2.2,'rgba(255,255,255,.45)'); ctx.beginPath(); for (let i=0;i<5;i++){ const q=-Math.PI/2+i*Math.PI*0.4; ctx.moveTo(0,-4.2); ctx.lineTo(Math.cos(q-0.25)*4.2,-4.2+Math.sin(q-0.25)*2.4+1); ctx.lineTo(Math.cos(q)*5,-4.2+Math.sin(q)*3+1); } rrFill('#3E8A3A'); },
+  apple(){ ctx.beginPath(); rrC(-2.4,1.6,5.2); rrC(2.4,1.6,5.2); rrFill('#E0392B'); line([0,-3],[1,-7],'#6E4A2E',1.4); ell(3.4,-6,2.8,1.4,'#4E9A3E'); ell(-3,0,1.3,2.2,'rgba(255,255,255,.45)'); },
+  shroom(){ ctx.fillStyle='#F1E6D2'; ctx.fillRect(-2.3,-1,4.6,7.4); ctx.beginPath(); ctx.moveTo(7.4,-0.5); ctx.ellipse(0,-0.5,7.4,5.8,0,0,Math.PI,true); ctx.closePath(); rrFill('#A86B3C'); ctx.beginPath(); rrC(-3,-3,1.1); rrC(1.6,-4.4,0.9); rrC(3.6,-1.8,0.8); rrFill('rgba(255,240,215,.75)'); },
+  fish(){ ctx.beginPath(); ctx.ellipse(-1.2,0.5,6,3.8,0,0,Math.PI*2); ctx.moveTo(3.8,0.5); ctx.lineTo(8.6,-3.6); ctx.lineTo(8.6,4.6); ctx.closePath(); rrFill('#5F98C2'); ell(-1.2,2,4.6,1.6,'#B9D7EA'); disc(-4.4,-0.4,1,'#1E2A33'); },
+  milk(){ ctx.beginPath(); ctx.moveTo(-2.2,-7); ctx.lineTo(2.2,-7); ctx.lineTo(2.2,-4); ctx.quadraticCurveTo(5,-2.6,5,0.6); ctx.lineTo(5,6.6); ctx.lineTo(-5,6.6); ctx.lineTo(-5,0.6); ctx.quadraticCurveTo(-5,-2.6,-2.2,-4); ctx.closePath(); rrFill('#FFFFFF'); rrStroke('#9DB8CA',1.2);
+    ctx.fillStyle='#3F7FA8'; ctx.fillRect(-2.6,-8.6,5.2,2.2); ctx.fillRect(-5,1.2,10,3.2); },
+};
+for (const k of Object.keys(MAKE_ICONS)) MAKE_ICONS[k+'!']=MAKE_ICONS[k];
+function makeBubble(kind){
+  MAKE_ICONS[kind]();
+  if (kind.endsWith('!')){ disc(8.6,-8.6,4.8,'#F08A24'); ctx.fillStyle='#FFFFFF'; ctx.font="900 7px 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('满',8.6,-8.3); }
+}
 function drawRoad(w,o){
   const x=o.x,y=o.y, a=0.13, b=0.87, A='#717C83';
   poly(topQ(x,y,x+1,y+1,0),'#CCD2CF','#CCD2CF',0.6);
@@ -8576,6 +8967,7 @@ function drawBubble(sx,sy,kind,s){
     case 'thief': ctx.fillStyle='#E8513E'; ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill(); disc(0,0,7,'#3B3F45'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-6,-2.5,12,4); disc(-2.6,-0.5,1.3,'#3B3F45'); disc(2.6,-0.5,1.3,'#3B3F45'); break;
     case 'patient': ctx.fillStyle='#E25555'; ctx.fillRect(-2.5,-7,5,14); ctx.fillRect(-7,-2.5,14,5); break;
     case 'sale': ctx.fillStyle='#4C9E44'; ctx.font='900 18px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',0,1); break;
+    default: if (MAKE_ICONS[kind]) makeBubble(kind);
   }
   ctx.restore();
 }
@@ -8588,6 +8980,7 @@ function bubbleKind(w,o,t,h){
   if (o.up!=null && T.up) return 'hammer';
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
   if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
+  if (T.make){ const n=makeReady(o,t); return n ? (n>=T.hold?T.iconF:T.icon) : null; }
   if (T.cat==='farm'){ const s=cropState(o,t); return s==='ripe'?'harvest':s==='wither'?'wither':null; }
   return null;
 }
@@ -9423,6 +9816,7 @@ function onBuilt(o){
   const T=TYPES[o.t];
   if (T.cat==='house') o.r=Date.now()+T.time*1000;
   if (T.cat==='shop'){ o.s=0; o.e=0; }
+  if (T.make) o.p=Date.now();
   S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
   addXP(T.xp||0); if (T.xp) float(o,`+${T.xp} 经验`,COL.xp);
   if (T.steps) toast(`${T.name}建好了`);
@@ -9461,6 +9855,12 @@ function plant(o,ck){
 function harvest(o){
   const C=CROPS[o.c]; S.goods+=C.goods; addXP(C.xp); S.stats.harvest++;
   float(o,`+${C.goods} 货物`,COL.goods); o.c=null; o.p=0; maybeDrop('harvest',o); touch(); refreshCard();
+}
+// a farm building: take every ready batch; a full one starts its next batch now, otherwise the batch in progress goes on
+function collectMake(o){
+  const T=TYPES[o.t], t=Date.now(), n=makeReady(o,t); if (!n) return;
+  const g=n*T.make; S.goods+=g; o.p = n>=T.hold ? t : o.p+n*T.every*1000; S.stats.make=(S.stats.make||0)+1; addXP(Math.max(1,Math.round(g/24)));
+  float(o,`+${g} 货物`,COL.goods); maybeDrop('harvest',o); touch(); refreshCard();
 }
 function plow(o){
   const C=CROPS[o.c], back=Math.max(2,Math.round(C.cost*0.3)); S.coins+=back; o.c=null; o.p=0;
@@ -9701,7 +10101,8 @@ function interact(o){
   if (o.up!=null && T.up) return upgradeStep(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
   if (T.cat==='shop'){ if (!o.s) return stockShop(o); if (t>=o.e) return collectShop(o); }
-  if (T.cat==='farm'){ const s=cropState(o,t); if (s==='empty') return openSeeds(o); if (s==='ripe') return harvest(o); if (s==='wither') return plow(o); }
+  if (T.make){ if (makeReady(o,t)) return collectMake(o); }
+  else if (T.cat==='farm'){ const s=cropState(o,t); if (s==='empty') return openSeeds(o); if (s==='ripe') return harvest(o); if (s==='wither') return plow(o); }
   openCard(o);
 }
 
@@ -9892,7 +10293,11 @@ function genTown(nb){
   for (let i=0;i<500;i++){ const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (r()<0.55) put(dec[Math.floor(r()*dec.length)],x,y); }
   if (nb.lv>=8){ const rares=Object.values(COLLECTIONS).map(C=>C.reward).filter(k=>TYPES[k]); let n=0;   // old-timers show off a rare building or two
     for (let i=0;i<400&&n<1+Math.floor(nb.lv/8)&&rares.length;i++){ const k=rares[Math.floor(r()*rares.length)], x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (put(k,x,y)) n++; } }
-  for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && buildable(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
+  { const mk=Object.keys(TYPES).filter(k=>TYPES[k].make&&TYPES[k].lv<=nb.lv), r2=mulberry32(nb.seed+77), want=Math.min(mk.length,1+Math.floor(nb.lv/5));
+    const fits=(x,y,w,h)=>{ for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++){ const X=x+dx, Y=y+dy; if (inside(X,Y)||!buildable(X,Y)||g[Y*N+X]) return false; } return true; };
+    for (let i=0,n=0;i<300&&n<want;i++){ const k=mk[mk.length-1-n], T=TYPES[k], x=lo+Math.floor(r2()*(hi-lo-T.w+1)), y=r2()<0.6?hi+Math.floor(r2()*(5-T.h)):lo-T.h-Math.floor(r2()*2);   // farm buildings on the edge of town
+      if (!fits(x,y,T.w,T.h)) continue; const o={id:id++,t:k,x,y,b:T.steps,p:1}; objs.push(o); n++; for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) g[(y+dy)*N+x+dx]=o.id; } }
+  for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && buildable(x,y) && r()<0.12){ const t=r()<0.8?'wild':'rock', v=Math.floor(r()*3); if (!g[y*N+x]) objs.push({id:id++,t,x,y,v}); } }
   const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
 }
 function nbWorld(id){ if (!nbWorlds[id]) nbWorlds[id]=genTown(NEIGHBORS.find(n=>n.id===id)); return nbWorlds[id]; }
@@ -9919,8 +10324,9 @@ function rewardHelp(nb,o,h){
   h.left--; h.done.push(o.id);
   const coins=20+5*S.level; S.coins+=coins; addXP(5); addEnergy(1); S.stats.help++;
   float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o); maybeDrop('help',o);
-  const verb=T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子';
-  toast(`你帮${nb.name}${verb}`); touch(); renderVisit();
+  const verb=T.chore||(T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子'), gift=T.make?4+S.level:0;   // a farm building sends you home with some of its produce
+  if (gift){ S.goods+=gift; float(o,`+${gift} 货物`,COL.goods,-36); }
+  toast(`你帮${nb.name}${verb}${gift?`，带回一篮${T.product}（货物 +${gift}）`:''}`); touch(); renderVisit();
 }
 function dailyGifts(){
   const d=dayKey(), t=Date.now();
@@ -10004,7 +10410,7 @@ function confirmPlace(){
   S.coins-=cost; const o=addObj(placing.t,ghost.x,ghost.y); float(o,`-${fmtNum(cost)}`,COL.bad); puff(o); touch();
   if (ghost.warn) toast(`${T.name}还没挨着道路，记得修路过去`);
   else if (T.steps) toast(`工地已就位：点击它施工 ${T.steps} 次（每次 1 体力）`);
-  const repeat = T.cat==='decor'||T.cat==='farm';
+  const repeat = T.cat==='decor'||(T.cat==='farm'&&!T.steps);
   if (repeat && S.coins>=cost){ ghost=null; renderModebar(); } else setMode('select');
 }
 function startMove(o){
@@ -10137,7 +10543,7 @@ function drawSheet(){
     const ps=popStats();
     const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。<br>标着「低层」的房子房租更高：装饰加成翻倍（最多 +${LOW_DECOR_CAP}%），离海或江 ${VIEW_R} 格内再 +${VIEW_BONUS}%。高楼人口多，低层赚钱多。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
-      : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
+      : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。<br>鸡舍、蜂场、果园这些农产建筑要施工，建好后不用播种，每隔一段时间自己产出货物，头上冒出鸡蛋、蜂蜜这样的图标就点一下收。最多攒几批，攒满就停下等你，不会坏。</p>`
       : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治路上生病的居民。派出所、诊所和医院还能升级：等级越高，覆盖越大，能对付的小偷和病人等级也越高。</p>`
       : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。地标让全镇收入提高，每样只能建一座。</p>`;
     body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], have=T.unique&&S.objs.some(o=>o.t===k), locked=S.level<T.lv||have, poor=S.coins<T.cost;
@@ -10160,7 +10566,7 @@ function drawSheet(){
     body.innerHTML = NET.friendsTopHTML() + `<h3>好友<span class="h3n">${real+NEIGHBORS.length}</span></h3><p class="note">每天可以给每位好友帮 5 次忙，每次得到金币、经验和 1 点体力。标着「人机」的是小镇里的老居民，他们每天也会送礼物、来帮忙。${NET.on&&!real?'把好友码发给朋友，真实的朋友会排在最前面。':''}</p><div class="list">${NET.on?NET.friendRowsHTML():''}${npcRows}</div>` + NET.discoverHTML();
   } else if (sheetKind==='collect'){
     title.textContent='收藏';
-    body.innerHTML = `<p class="note">收房租、商店收钱、收获作物、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
+    body.innerHTML = `<p class="note">收房租、商店收钱、收获作物和农产、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
       Object.entries(COLLECTIONS).map(([k,C])=>{ const R=TYPES[C.reward], ready=colReady(k), have=Object.keys(C.items).filter(it=>S.col[it]>0).length;
         return `<div class="cset${ready?' ready':''}"><div class="ch"><img alt="" src="${iconURL(k,true)}"><b>${C.name}</b><small>${C.hint}掉落 · ${have}/5</small></div>
           <div class="citems">${Object.entries(C.items).map(([it,nm])=>`<div class="ci${S.col[it]?'':' miss'}"><img alt="" src="${iconURL(it)}"><span>${nm}</span>${S.col[it]>1?`<i>×${S.col[it]}</i>`:''}</div>`).join('')}</div>
@@ -10198,6 +10604,7 @@ function statLine(k){
   if (T.cat==='decor') return `附近收入 +${T.bonus}%`;
   if (T.cat==='landmark') return `全镇收入 +${T.town}% · 限建 1 座`;
  
+  if (T.make) return `每 ${fmtTime(T.every)} 产 ${T.make} 货物 · 攒 ${T.hold} 批`;
   if (T.cat==='farm') return '种植作物，收获货物';
   return '';
 }
@@ -10356,6 +10763,11 @@ function renderCard(){
     else if (!o.s){ lines.push(`等待进货（现有 ${fmtNum(S.goods)} 货物）· 现在卖完要 ${fmtTime(T.time/shopSpeed())}`); acts.push(`<button class="btn" data-act="stock" ${S.goods>=T.goods?'':'disabled'}>${goodsIc}进货</button>`); }
     else if (t>=o.e){ lines.push('<b>货卖完了，可以收钱</b>'); acts.push(`<button class="btn sun" data-act="collectShop">${coinIc}收钱</button>`); }
     else lines.push(`正在营业，${fmtTime((o.e-t)/1000)} 后卖完`);
+  } else if (T.make){
+    const n=makeReady(o,t), next=fmtTime(T.every-((t-o.p)/1000)%T.every);
+    lines.push(`每 ${fmtTime(T.every)} 产 <b>${T.make}</b> 货物（${T.product}），最多攒 ${T.hold} 批。攒满就停下等你来收，不会坏`);
+    lines.push(n>=T.hold ? `<b>攒满了：${n} 批共 ${n*T.make} 货物</b>，收了才会接着产` : n ? `<b>已经产了 ${n} 批，共 ${n*T.make} 货物</b> · 下一批 ${next} 后` : `${next} 后产出下一批`);
+    if (n) acts.push(`<button class="btn sun" data-act="collectMake">${goodsIc}收${T.product}</button>`);
   } else if (T.cat==='farm'){
     const s=cropState(o,t);
     if (s==='empty'){ lines.push('空地，等着播种'); acts.push(`<button class="btn" data-act="seeds">播种</button>`); }
@@ -10795,6 +11207,7 @@ document.addEventListener('click',e=>{
     case 'stock': return o && stockShop(o);
     case 'collectShop': return o && collectShop(o);
     case 'harvest': return o && harvest(o);
+    case 'collectMake': return o && collectMake(o);
     case 'plow': return o && plow(o);
     case 'seeds': return o && openSeeds(o);
     case 'clear': return o && clearWild(o);
