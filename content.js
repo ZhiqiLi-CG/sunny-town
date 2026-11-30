@@ -77,17 +77,24 @@ const TYPES = {
   teahouse:{name:'茶楼',cat:'shop',w:3,h:3,cost:58000,lv:17,steps:8,goods:440,income:8000,time:41400,xp:330,draw:'teahouse',hz:92},
   // 农业
   farm:{name:'农田',cat:'farm',w:2,h:2,cost:50,lv:1,draw:'farm',hz:16,xp:2},
-  // 公共
+  // 公共。派出所、诊所、医院可以升级：up 里每一项是下一级（lv 几级可升、coins 金币、steps 施工次数、xp 经验，以及升级后的 R 覆盖、beds 病床、cap 人口上限），
+  // lvArt 是对应等级的外观改动（楼更高、更多层等），等级越高样子越气派。
   park:{name:'街心公园',cat:'public',w:2,h:2,cost:300,lv:1,steps:2,cap:40,xp:10,draw:'park',hz:30},
-  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,svc:'health',R:4,beds:3,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true}},
+  clinic:{name:'社区诊所',cat:'public',w:2,h:2,cost:1200,lv:3,steps:3,cap:80,xp:25,svc:'health',R:4,beds:3,art:{wall:'#FFFFFF',roof:'#D8E2E6',H:26,roofType:'flat',cross:true},
+    up:[{lv:7,coins:3000,steps:3,xp:40,R:5,beds:5,cap:110}],
+    lvArt:[{H:40,floors:2,canopy:'#4FA36B'}]},
   post:{name:'邮局',cat:'public',w:2,h:2,cost:900,lv:3,steps:3,cap:70,xp:22,art:{wall:'#E8F1E8',roof:'#2E8B57',H:28,roofType:'gable',roofH:12,door:'#2E8B57',shutters:'#2E8B57',flag:true}},
   kindergarten:{name:'幼儿园',cat:'public',w:2,h:2,cost:2200,lv:5,steps:4,cap:110,xp:32,svc:'edu',R:4,art:{wall:'#FFE9A8',roof:'#E8513E',H:24,roofType:'gableF',roofH:14,shutters:'#3F9FD6',door:'#3F9FD6',trim:'#FFFFFF',fence:true,yard:'lawn',walls:['#FFE9A8','#CDEFD9','#F9D3DE','#D6E6FA'],roofs:['#E8513E','#3F9FD6','#4C9E44','#F4B21F']}},
-  police:{name:'派出所',cat:'public',w:2,h:2,cost:1500,lv:4,steps:3,cap:60,xp:25,svc:'safety',R:5,art:{wall:'#EEF2F6',roof:'#2F4F7F',H:26,roofType:'flat',door:'#2F4F7F',siren:true}},
+  police:{name:'派出所',cat:'public',w:2,h:2,cost:1500,lv:4,steps:3,cap:60,xp:25,svc:'safety',R:5,art:{wall:'#EEF2F6',roof:'#2F4F7F',H:26,roofType:'flat',door:'#2F4F7F',siren:true},
+    up:[{lv:8,coins:4000,steps:4,xp:60,R:6,cap:90},{lv:14,coins:12000,steps:6,xp:150,R:7,cap:130}],
+    lvArt:[{H:40,floors:2,flag:true,canopy:'#2F4F7F'},{H:56,floors:3,flag:true,canopy:'#2F4F7F',mast:true}]},
   school:{name:'小学',cat:'public',w:3,h:3,cost:2500,lv:4,steps:4,cap:150,xp:40,svc:'edu',R:5,art:{wall:'#F2C879',roof:'#B4483A',H:32,floors:2,roofType:'gable',roofH:16,flag:true,m:0.3}},
   fire:{name:'消防站',cat:'public',w:2,h:2,cost:3500,lv:6,steps:4,cap:160,xp:50,svc:'fire',R:6,hz:80,art:{wall:'#D64A3A',roof:'#9E2F25',H:28,roofType:'flat',garage:true,belltower:'back',tex:'brick',trim:'#F7EFE3'}},
   library:{name:'图书馆',cat:'public',w:2,h:2,cost:6000,lv:8,steps:5,cap:220,xp:70,svc:'edu',R:6,hz:76,art:{wall:'#ECE4D2',roof:'#5D6F80',H:32,roofType:'hip',roofH:14,columns:true,pediment:true,logo:'book',dome:'#6FA3A0',domeR:0.3}},
   bank:{name:'银行',cat:'public',w:2,h:2,cost:8000,lv:9,steps:5,cap:240,xp:80,art:{wall:'#EDE7DA',roof:'#6B7B8C',H:34,roofType:'flat',columns:true,pediment:true,logo:'coin',flag:true}},
-  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,svc:'health',R:7,beds:8,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3}},
+  hospital:{name:'医院',cat:'public',w:3,h:3,cost:12000,lv:10,steps:6,cap:400,xp:110,svc:'health',R:7,beds:8,art:{wall:'#FFFFFF',roof:'#C9D5DB',H:66,floors:5,roofType:'flat',cross:true,m:0.3},
+    up:[{lv:12,coins:10000,steps:5,xp:120,R:8,beds:11,cap:480},{lv:16,coins:24000,steps:7,xp:260,R:9,beds:15,cap:580}],
+    lvArt:[{H:82,floors:6,stripe:'#3F9FD6',crown:'band'},{H:98,floors:7,stripe:'#3F9FD6',crown:'none',rooftop:'helipad'}]},
   observatory:{name:'天文台',cat:'public',w:2,h:2,cost:10000,lv:11,steps:5,cap:260,xp:90,svc:'edu',R:6,draw:'observatory',hz:62},
   museum:{name:'博物馆',cat:'public',w:3,h:3,cost:18000,lv:13,steps:7,cap:520,xp:150,hz:100,art:{wall:'#EEE6D6',roof:'#B9AE9A',H:40,roofType:'flat',columns:true,pediment:true,dome:'#5E9AA8',domeR:0.52,banners:['#B0485A','#3F7FA8'],m:0.35,yard:'plaza'}},
   aquarium:{name:'水族馆',cat:'public',w:3,h:3,cost:24000,lv:14,steps:7,cap:600,xp:170,draw:'aquarium',hz:64},
@@ -230,9 +237,9 @@ const QUESTS = [
   {t:'开荒', d:'清理 3 处野树或石头（每次 1 体力）。', g:3, p:g=>g.S.stats.clear, r:{coins:60,xp:12}},
   {t:'步步高升', d:'升到 4 级。', g:4, p:g=>g.S.level, r:{coins:300,xp:0,energy:5}},
   {t:'拓荒', d:'点“扩地”，买下一块相邻的土地。', g:1, p:g=>g.S.stats.expand, r:{coins:300,xp:30}},
-  {t:'守护小镇', d:'建一座派出所。它覆盖的建筑不会来小偷，收入也更高。', g:1, p:g=>g.countBuilt(T=>T.svc==='safety'), r:{coins:300,xp:30}},
+  {t:'守护小镇', d:'建一座派出所。它覆盖的建筑不会来小偷，收入也更高；路上出现小偷时，点他就能抓住。', g:1, p:g=>g.countBuilt(T=>T.svc==='safety'), r:{coins:300,xp:30}},
   {t:'商业街', d:'拥有 3 家已建好的商店。', g:3, p:g=>g.countBuilt(T=>T.cat==='shop'), r:{coins:300,xp:30}},
-  {t:'救死扶伤', d:'建好诊所后，居民生病时房子上会冒出红十字，点一下送去救治。', g:1, p:g=>g.S.stats.heal, r:{coins:300,xp:30}},
+  {t:'救死扶伤', d:'建好诊所后，路上会有头顶红十字的病人，点他送去救治。', g:1, p:g=>g.S.stats.heal, r:{coins:300,xp:30}},
   {t:'二星小镇', d:'人口达到 120。', g:120, p:g=>g.pop(), r:{coins:500,xp:40}},
   {t:'中坚力量', d:'升到 7 级。', g:7, p:g=>g.S.level, r:{coins:800,xp:0,energy:8}},
   {t:'火车进站', d:'买下小镇西边铁路旁的那块地，修复老火车站，完成一趟买货或卖货。', g:1, p:g=>g.S.stats.train, r:{coins:1000,xp:60}},
@@ -249,6 +256,8 @@ const QUESTS = [
   {t:'欢乐小镇', d:'建一座摩天轮。', g:1, p:g=>g.S.stats.built.ferris||0, r:{coins:20000,xp:500}},
   {t:'金字招牌', d:'同一家商店累计卖完 8 次，它就会升到 2 星：挂上彩灯，收入 +15%。', g:1, p:g=>g.S.stats.star2||0, r:{coins:800,xp:60}},
   {t:'收藏家', d:'做事时会捡到收藏品。点底部「收藏」看看，集齐任意一套就能兑换一座稀有建筑。', g:1, p:g=>g.S.stats.col||0, r:{coins:1500,xp:80,energy:10}},
+  {t:'警力升级', d:'点开派出所，把它升到 2 级：覆盖更大，还能抓 2 级的窃贼。', g:2, p:g=>Math.max(0,...g.S.objs.filter(o=>o.t==='police').map(o=>o.lv||1)), r:{coins:3000,xp:150,energy:5}},
+  {t:'妙手回春', d:'把诊所或医院升到 2 级，救治一位 2 级以上的病人（发烧或骨折）。', g:2, p:g=>g.S.stats.healMax||0, r:{coins:4000,xp:200}},
 ];
 
 // 玩法指南（右下角「玩法」按钮）。每页一组要点；{coin} {goods} {bolt} 会换成游戏里的金币、货物、体力图标。
@@ -275,6 +284,7 @@ const GUIDE = [
   {k:'grow', name:'人口与扩地', items:[
     '<b>人口上限</b>：住宅带来的人口不能超过上限。公园、诊所、学校、医院这些公共设施能提高上限，盖不了房子时先盖它们。',
     '<b>星级</b>：人口 120、350、800、1600 分别是 2 到 5 星。',
+    '<b>街上的行人</b>：路修得越多、人口越多，人行道上散步、遛狗、打伞、放学回家的居民就越多，过马路走斑马线。小偷和病人也混在行人里，留意头顶冒图标的人。',
     '<b>服务覆盖</b>：派出所、消防站、诊所和医院、学校和图书馆会覆盖周围一片区域，点开它们能看到蓝色范围框。住宅和商店每多一种服务覆盖，收入 +5%，所以要把它们摆在楼群中间。',
     '<b>扩地</b>：点「扩地」，发光的地块就是能买的，人口和金币都够了就能买下。地图是固定的：靠山那边留了一大片空地，江对岸要先修好大桥。',
     '<b>换更好的楼</b>：地不够用时，可以拆掉旧房子（返还一半价钱），在原地盖更高级的楼。3×3 的大楼收益和人口都更高。',
@@ -298,8 +308,10 @@ const GUIDE = [
     '<b>货船和货单</b>：码头建好后买货船，挑一张货单出海，一次运回大批货物；航程越长运得越多。每座码头停 3 艘船，船多了就扩建二号、三号码头。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。',
     '<b>海上油井</b>：接采油订单，原油直接当货物用，不花钱也不会坏，还能升级多出油。',
     '<b>跨江大桥</b>：修好后才能买江对岸的地。',
-    '<b>小偷</b>：玩的时候偶尔会出现，房子上冒出红色面罩图标，30 秒内点它就能抓住领赏；派出所覆盖的地方不会来小偷，离线也不会被偷。',
-    '<b>病人</b>：建了诊所或医院后，房子上会冒出红十字，点一下救治居民，有奖励。',
+    '<b>小偷</b>：玩的时候，路上偶尔会混进一个小偷，头顶有面罩图标和等级，外圈是剩下的时间。在他得手之前点他就能抓住领赏；没抓到，他会溜进附近的房子或商店偷走金币。小偷跑到屏幕外时，屏幕边上会有红色提示，点它就能找到他。离线时不会来小偷。',
+    '<b>小偷的等级</b>：1 级扒手（灰帽衫）点一下就能抓；2 级窃贼（条纹衫、扛麻袋）和 3 级大盗（礼帽、披风）要镇上有同级或更高级的派出所才抓得住。k 级的小偷只敢去偷没有 k 级以上派出所覆盖的建筑，所以派出所升级后，它周围更安全。',
+    '<b>病人</b>：建了诊所或医院后，路上会出现头顶红十字的病人，点他送去救治，有奖励。1 级感冒（戴口罩）、2 级发烧（头顶冰袋）、3 级骨折（拄拐杖）。k 级的病人要有 k 级以上的诊所或医院才能治；每天能救治的人数等于所有诊所和医院的病床数。',
+    '<b>升级派出所和医院</b>：点开派出所、诊所或医院，按「升级」付金币，再像盖房子一样点它施工几次（施工时照常工作）。升级后楼更高、更气派，门口的牌子显示等级；覆盖范围变大、病床变多，人口上限也会提高。派出所和医院最高 3 级，诊所最高 2 级。',
   ]},
   {k:'lucky', name:'抽奖', items:[
     '<b>幸运花树</b>：镇上那棵粉色的大花树一年四季都在。每天能免费抽 1 次，奖品有金币、体力、货物、经验、抽奖券、收藏品、节日装饰（过了节也能抽到），还有只有花树才有的稀有建筑。花树头上冒出粉色花朵，就是今天的免费次数还在。',
@@ -339,6 +351,23 @@ const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coi
 
 // 商店升星：同一家店累计卖完 sales 次升一星，收入多 bonus%。升星后门面会换：2 星挂彩灯、金边招牌，3 星再挂彩旗、铺红毯。
 const SHOP_STARS = [{sales:0,bonus:0}, {sales:8,bonus:15}, {sales:24,bonus:30}];
+
+// 小偷和病人：玩的时候会出现在路上的行人里，等级越高越难对付，奖励也越多。
+//   name 名字；from 小镇几级起出现；w 出现的权重；t 限时（秒）；mul 奖励（和小偷偷走的金币）倍数；xp 经验；sp 走路速度（格/秒）
+// 小偷：k 级的小偷只会去偷没有 k 级以上派出所覆盖的建筑；1 级扒手点一下就能抓，2 级以上要镇上有同级或更高级的派出所。
+// 病人：k 级的病人要有 k 级以上的诊所或医院，并且当天还有空病床，才能送去救治。
+const CASES = {
+  thief:[
+    {name:'扒手', from:5, w:5, t:40, mul:1, xp:6, sp:0.55},
+    {name:'窃贼', from:8, w:3, t:36, mul:3, xp:15, sp:0.6},
+    {name:'大盗', from:14, w:2, t:32, mul:7, xp:40, sp:0.68},
+  ],
+  patient:[
+    {name:'感冒', from:1, w:5, t:180, mul:1, xp:5, sp:0.3},
+    {name:'发烧', from:7, w:3, t:150, mul:3, xp:12, sp:0.22},
+    {name:'骨折', from:14, w:2, t:120, mul:7, xp:30, sp:0.14},
+  ],
+};
 
 // 收藏：做 from 这件事时有 p 的机会捡到一件收藏品（缺的那几件更容易出），集齐 5 件可以兑换一座稀有建筑 reward。
 // 每套每天最多掉 daily 件（默认 2），所以集齐一套大约要四五天。稀有建筑买不到，只能这样换；可以重复兑换。from：rent 收租、shop 商店收钱、harvest 收获、trade 火车/货船运货回来、help 帮好友。
@@ -386,5 +415,5 @@ const WHEEL = {
   streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES};
 })();
