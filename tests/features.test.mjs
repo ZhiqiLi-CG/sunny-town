@@ -398,6 +398,13 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   const dup = names.filter((n, k) => names.indexOf(n) !== k);
   ok(names.length > 30 && dup.length === 0, 'no duplicate actions in the click handler: ' + dup.join(','));
 }
+// Google Fonts hanging (as where it is blocked) must not hold up the start
+{
+  const p2 = await ctx.newPage(); await p2.route(/fonts\.(googleapis|gstatic)\.com/, () => {});   // never answered
+  const t0 = Date.now(); await p2.goto(`http://localhost:${PORT}/`, { waitUntil: 'commit' });
+  const started = await p2.waitForFunction(() => window.__g && __g.S && __g.HW, null, { timeout: 8000 }).then(() => true, () => false);
+  ok(started, 'the game starts while web fonts hang: ' + (Date.now() - t0) + ' ms'); await p2.close();
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);

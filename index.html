@@ -17,7 +17,8 @@
 <script src="content.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;600;800&family=ZCOOL+KuaiLe&display=swap">
+<!-- web fonts load in the background: where Google Fonts is slow or blocked the game starts at once with system fonts -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Noto+Sans+SC:wght@400;600;800&family=ZCOOL+KuaiLe&display=swap" media="print" onload="this.media='all'">
 <style>
 /* Layout: full-bleed isometric town on a floating island; HUD chips across the top, tool dock at the bottom, sheets slide up over the map */
 :root{
