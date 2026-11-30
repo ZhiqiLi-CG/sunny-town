@@ -260,6 +260,10 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 .demoBtn span{position:absolute;left:10px;bottom:10px;padding:5px 12px;border-radius:12px;background:rgba(36,52,42,.78);color:#fff;font-weight:900;font-size:14px}
 .demoPill{font-size:13px;padding:6px 14px}
 .modal .box{max-height:calc(100dvh - 32px);overflow-y:auto}
+.gl-h{margin-top:0}
+.gl{display:block;width:100%;max-width:420px;margin:0 auto 10px;font-family:var(--f-body)}
+.gl .gl-t{font-size:15px;font-weight:900;fill:var(--ink)} .gl .gl-s{font-size:11px;font-weight:700;fill:var(--muted)}
+.gl .gl-l{font-size:12px;font-weight:800;fill:#4E6153} .gl .gl-a{stroke:#6E7F72;stroke-width:2.2}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -9300,7 +9304,8 @@ function drawSheet(){
     tabs.hidden=false;
     tabs.innerHTML=GUIDE.map(g=>`<button data-gtab="${g.k}" class="${g.k===guideTab?'on':''}">${g.name}</button>`).join('');
     const g=GUIDE.find(g=>g.k===guideTab)||GUIDE[0];
-    body.innerHTML=(g.k==='start'?`<button class="demoBtn" data-act="demoVideo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 1 分 40 秒看看小镇能建成什么样</span></button>`:'')+`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`;
+    const video=`<button class="demoBtn" data-act="demoVideo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 1 分 40 秒看看小镇能建成什么样</span></button>`;
+    body.innerHTML=(g.k==='start'?`<h3 class="gl-h">小镇是怎么转起来的</h3>${guideLoop()}`:'')+`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`+(g.k==='start'?video:'');
   } else if (sheetKind==='settings'){
     title.textContent='设置';
     body.innerHTML = `<h3>提建议</h3><p class="note">觉得哪里不好玩、遇到了问题，或者想要什么新东西，都可以告诉我们。右下角的「建议」按钮随时能打开。</p><button class="btn" data-act="openFb">写建议</button>
@@ -9325,6 +9330,32 @@ function statLine(k){
 }
 function encodeSave(){ const b=new TextEncoder().encode(JSON.stringify(S)); let s=''; for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
 function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }
+
+/* ================= the basic loop, drawn for the guide ================= */
+// farm → goods → shop → coins; coins build houses (rent + population), public buildings (population cap) and buy seeds;
+// more population makes shops sell faster
+function guideLoop(){
+  const node=(x,y,col,ic,t,s)=>`<g transform="translate(${x-56},${y-26})"><rect width="112" height="52" rx="14" fill="${col}"/>
+    <svg x="8" y="13" width="26" height="26"><use href="#${ic}"/></svg><text x="40" y="23" class="gl-t">${t}</text><text x="40" y="40" class="gl-s">${s}</text></g>`;
+  const arrow=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="gl-a" marker-end="url(#glArr)"/>`;
+  const lab=(x,y,t,a)=>`<text x="${x}" y="${y}" class="gl-l" text-anchor="${a||'middle'}">${t}</text>`;
+  return `<svg class="gl" viewBox="0 0 360 330" role="img" aria-label="农田产货物，商店用货物进货卖钱，金币用来盖住宅、建公共设施、买种子，住宅交房租带来人口，公共设施提高人口上限，人口多了商店卖得更快">
+    <defs><marker id="glArr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6E7F72"/></marker></defs>
+    ${arrow(124,40,234,40)}${lab(179,30,'货物 '+'→ 进货')}
+    ${arrow(268,68,210,136)}${lab(250,110,'卖完收钱','start')}
+    ${arrow(152,136,92,68)}${lab(108,110,'买种子','end')}
+    ${arrow(206,192,264,252)}${lab(244,212,'盖住宅','start')}
+    ${arrow(254,262,196,202)}${lab(206,246,'交房租','end')}
+    ${arrow(152,194,92,252)}${lab(112,214,'建造','end')}
+    ${arrow(124,290,234,290)}${lab(179,312,'提高人口上限')}
+    ${arrow(318,256,318,72)}${lab(312,150,'人口多','end')}${lab(312,166,'卖得更快','end')}
+    <circle cx="180" cy="166" r="38" fill="#FFE9A6" stroke="#E2B53C" stroke-width="3"/><svg x="164" y="138" width="32" height="32"><use href="#i-coin"/></svg><text x="180" y="190" class="gl-t" text-anchor="middle">金币</text>
+    ${node(66,40,'#E3F2DA','i-goods','农田','种菜、收菜')}
+    ${node(294,40,'#FCE6D4','i-build','商店','进货、卖货')}
+    ${node(294,290,'#DCEAF5','i-pop','住宅','房租、人口')}
+    ${node(66,290,'#ECE3F6','i-flag','公共设施','人口上限')}
+  </svg>`;
+}
 
 /* ================= welcome and sign-up ================= */
 // The first visit offers to register (bind an email to the guest account), to log in to a town made elsewhere,
