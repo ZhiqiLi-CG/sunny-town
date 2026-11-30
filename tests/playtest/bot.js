@@ -85,17 +85,21 @@
       const seen = log.seen || (log.seen = {}); seen[k + p.k] = (seen[k + p.k] || 0) + 1;
       G.tapCase(p); if (p.kind) { const m = log.cantHandle || (log.cantHandle = {}); m[k + p.k] = (m[k + p.k] || 0) + 1; } } }
   function claim() { let q = -1; while (S().q !== q) { q = S().q; G.claimQuest(); } }
-  // crop choice: R = minutes left in this session (incl. now), gap = minutes until the next session starts after this one ends
+  // crop choice: R = minutes left in this session (incl. now), gap = minutes until the next session starts after this one ends.
+  // In a session: the most goods per minute among crops ripe before it ends (checked once a minute). Otherwise: the most
+  // goods among crops ripe by the next session and not withered by then, i.e. the longest crop that fits the gap. If the
+  // pick is too dear, the rest of the fields wait (planting a cheaper crop instead spends the scarce early coins on goods
+  // a casual player does not need yet, and slowed the casual play-test). log.crops counts what was planted.
   function plantAll(R, gap) {
     const farms = S().objs.filter(o => o.t === 'farm' && !o.c); if (!farms.length) return;
-    const avail = Object.keys(CR).filter(k => CR[k].lv <= S().level);
+    const avail = Object.keys(CR).filter(k => CR[k].lv <= S().level), wait = k => Math.max(1, Math.ceil(CR[k].t / 60));
     let pick = null, best = -1;
-    for (const k of avail) { const ts = CR[k].t / 60, wait = Math.max(1, Math.ceil(ts));   // checked once a minute
-      if (wait < R) { const v = CR[k].goods / wait; if (v > best) { best = v; pick = k; } } }
-    if (!pick) { const el = R + gap;                          // will be harvested at the next session: must be ripe and not withered
-      for (const k of avail) { const ts = CR[k].t / 60, wt = (G.witherAfter ? G.witherAfter(CR[k]) : CR[k].t * 3) / 60; if (ts <= el && wt >= el && CR[k].goods > best) { best = CR[k].goods; pick = k; } } }
+    for (const k of avail) if (wait(k) < R && CR[k].goods / wait(k) > best) { best = CR[k].goods / wait(k); pick = k; }
+    if (!pick) { const el = R + gap;
+      for (const k of avail) { const wt = (G.witherAfter ? G.witherAfter(CR[k]) : CR[k].t * 3) / 60; if (CR[k].t / 60 <= el && wt >= el && CR[k].goods > best) { best = CR[k].goods; pick = k; } } }
     if (!pick) { log.blockedBy.noCropFitsGap = (log.blockedBy.noCropFitsGap || 0) + 1; return; }
-    for (const o of farms) { if (S().coins < CR[pick].cost + 20) break; G.plant(o, pick); log.spent += CR[pick].cost; } }
+    const crops = log.crops || (log.crops = {});
+    for (const o of farms) { if (S().coins < CR[pick].cost + 20) break; G.plant(o, pick); log.spent += CR[pick].cost; crops[pick] = (crops[pick] || 0) + 1; } }
 
   function helpNpcs() {
     for (const nb of G.NEIGHBORS) { G.VW = G.nbWorld(nb.id); const h = G.nbHelp(nb.id);

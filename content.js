@@ -232,13 +232,26 @@ const FESTIVALS = {
   xmas:{name:'圣诞', when:['12-25'], pre:14, post:7, tip:'12 月中旬到元旦'},
 };
 const FEST_OFF = 0.8;   // 当季价格：8 折
+// 作物按成熟时间排列（选种子的面板也按这个分组）。t 秒成熟，从种下算起 max(3t, t+2 小时) 后枯萎。
 const CROPS = {
   lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
+  radish:{name:'小萝卜',lv:2,cost:10,t:300,goods:12,xp:1,col:'#E5486E'},
   wheat:{name:'小麦',lv:1,cost:15,t:600,goods:20,xp:2,col:'#E7C55A'},
+  eggplant:{name:'茄子',lv:9,cost:20,t:900,goods:32,xp:3,col:'#6B3A9E'},
+  carrot:{name:'胡萝卜',lv:3,cost:25,t:1200,goods:36,xp:3,col:'#F07F22'},
   corn:{name:'玉米',lv:2,cost:30,t:1800,goods:45,xp:3,col:'#F2CF3E'},
+  tomato:{name:'番茄',lv:7,cost:45,t:2700,goods:70,xp:4,col:'#E8452F'},
   strawberry:{name:'草莓',lv:4,cost:60,t:3600,goods:80,xp:5,col:'#E2434B'},
+  blueberry:{name:'蓝莓',lv:14,cost:75,t:5400,goods:125,xp:7,col:'#4766CC'},
+  potato:{name:'土豆',lv:3,cost:85,t:7200,goods:140,xp:7,col:'#D9AE6E'},
+  sunflower:{name:'向日葵',lv:5,cost:110,t:10800,goods:195,xp:8,col:'#F7C431'},
   pumpkin:{name:'南瓜',lv:6,cost:120,t:14400,goods:220,xp:9,col:'#F08A2C'},
+  pineapple:{name:'菠萝',lv:19,cost:180,t:18000,goods:320,xp:13,col:'#F2B530'},
+  watermelon:{name:'西瓜',lv:10,cost:200,t:21600,goods:350,xp:13,col:'#3E9640'},
   grape:{name:'葡萄',lv:8,cost:250,t:28800,goods:400,xp:15,col:'#7B4FB8'},
+  cotton:{name:'棉花',lv:17,cost:300,t:36000,goods:550,xp:18,col:'#F4F1EA'},
+  rice:{name:'水稻',lv:12,cost:320,t:43200,goods:600,xp:20,col:'#E9C96A'},
+  tea:{name:'茶叶',lv:15,cost:550,t:86400,goods:1050,xp:28,col:'#7CC24A'},
 };
 const NEIGHBORS = [
   {id:'lin', name:'林小满', town:'青石镇', lv:6,  seed:1103, col:'#4C9E44'},
@@ -304,7 +317,7 @@ const GUIDE = [
   {k:'money', name:'赚钱', items:[
     '<b>住宅</b>：定时收房租，还能提供人口。一定要挨着马路，不然居民进不了门。',
     '<b>低层还是高楼</b>：木板屋、小洋楼、别墅这些「低层」住宅房租高，周围的装饰对它们加倍有效（最多 +100%），盖在离海或江 3 格内还有水景 +30%。公寓、高层住宅人口多，适合冲星级和扩地。把别墅放在海边江边、高楼放在镇中心，赚钱最多，也最好看。',
-    '<b>农田</b>：点空农田选种子，成熟后收获得到货物 {goods}。短作物适合一直在线时种，长作物适合睡前或出门前种。熟了以后至少能放 2 小时，放太久会枯萎。',
+    '<b>农田</b>：点空农田选种子，成熟后收获得到货物 {goods}。作物从 2 分钟到 24 小时都有，按你下次回来的时间挑：在线时种几分钟的，午休种一小时左右的，上班前种半天的，睡前种过夜的，出门一两天就种茶叶。等级越高，每个时段解锁的作物收成越好。熟了以后至少能放 2 小时，长作物能放更久，放太久会枯萎。',
     '<b>商店</b>：用货物 {goods} 进货，卖完收钱 {coin}。小镇人口越多，卖得越快。商店也要挨着马路。',
     '<b>商店升星</b>：同一家店累计卖完 8 次升 2 星（收入 +15%，挂上彩灯和金边招牌），24 次升 3 星（收入 +30%，再挂彩旗、铺红毯）。所以老店别轻易拆。',
     '<b>装饰</b>：小树、花坛、喷泉等能让周围 2 格内的住宅和商店多赚钱，最多 +60%。钟楼、摩天轮这样的地标能让全镇都多赚钱。',
