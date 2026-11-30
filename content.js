@@ -10,7 +10,7 @@ const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'�
 // 所有建筑和地物。普通建筑写 art（外观参数）就能画出来；特殊造型写 draw: '名字'，并在 index.html 的 DRAW 表里登记画法。
 const TYPES = {
   station:{name:'火车站',cat:'fixed',w:3,h:3,draw:'station',hz:72,fx:[25,18],need:{lv:6,coins:3000},xp:60},
-  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[42,25],need:{lv:8,coins:6000},xp:80},
+  harbor:{name:'码头',cat:'fixed',w:3,h:3,draw:'harbor',hz:46,fx:[42,25],need:{lv:8,mats:{steel:5,rope:5,helmet:5,container:5,chart:5}},xp:80},
   oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[46,39],need:{lv:15,coins:20000},xp:150},
   bridge:{name:'跨江大桥',cat:'fixed',w:3,h:1,draw:'bridge',hz:22,fx:[0,0],need:{lv:12,coins:30000},xp:200},
   hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
@@ -236,7 +236,8 @@ const GUIDE = [
   {k:'facility', name:'设施与事件', items:[
     '<b>修复设施</b>：地图上有几处旧设施。买下它所在的那块地、等级够了，它头上会冒出绿色「+」，点它花钱修复。',
     '<b>火车站</b>（西边铁路旁）：派火车把多余的货卖成金币，缺货时花钱买货。可以多买几列火车同时跑。',
-    '<b>码头</b>（南边海湾）：派货船出海，一次运回大批货物。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。',
+    '<b>码头</b>（南边海湾）：先买下海湾那块地，8 级后集齐 5 种建材（钢板、缆绳、安全帽、集装箱、航海图）就能重建。建材在好友的礼物里会寄来，每天也能免费领 1 件，急用就花金币买。',
+    '<b>货船和货单</b>：码头建好后买货船，挑一张货单出海，一次运回大批货物；航程越长运得越多。每座码头停 3 艘船，船多了就扩建二号、三号码头。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。',
     '<b>海上油井</b>：接采油订单，原油直接当货物用，不花钱也不会坏，还能升级多出油。',
     '<b>跨江大桥</b>：修好后才能买江对岸的地。',
     '<b>小偷</b>：玩的时候偶尔会出现，房子上冒出红色面罩图标，30 秒内点它就能抓住领赏；派出所覆盖的地方不会来小偷，离线也不会被偷。',
@@ -259,8 +260,21 @@ const GUIDE = [
 
 // 固定设施修好以后：可以买几列火车/几艘船、跑哪些车次和航线、油井订单和升级价格
 const TRAIN_BUY = [{lv:6,coins:0},{lv:9,coins:5000},{lv:12,coins:12000}];
-const SHIP_BUY = [{lv:8,coins:0},{lv:11,coins:8000},{lv:14,coins:18000}];
-const ROUTES = {near:{name:'邻岛',t:1800,cost:150,goods:90}, mid:{name:'港湾城',t:7200,cost:500,goods:360}, far:{name:'大陆',t:28800,cost:1600,goods:1300}};
+// 码头：每座停 DOCK_SHIPS 艘船。DOCK_BUY 是第 1、2、3 座码头（第 1 座随码头建成），SHIP_BUY 是第 1～9 艘船的价格。
+// ROUTES 是货单：开往哪里、运什么、航程 t 秒、运费 cost、运回多少货物；写了 lv 的要到那个等级才能接。
+const DOCK_SHIPS = 3;
+const DOCK_BUY = [{lv:8,coins:0},{lv:12,coins:12000},{lv:16,coins:30000}];
+const SHIP_BUY = [{lv:8,coins:0},{lv:10,coins:5000},{lv:11,coins:8000},{lv:12,coins:11000},{lv:14,coins:16000},{lv:15,coins:20000},{lv:16,coins:26000},{lv:18,coins:32000},{lv:20,coins:40000}];
+const ROUTES = {
+  near:{name:'邻岛',cargo:'水果',t:1800,cost:150,goods:90},
+  tea:{name:'茶山港',cargo:'茶叶',t:3600,cost:260,goods:170},
+  mid:{name:'港湾城',cargo:'瓷器',t:7200,cost:500,goods:360},
+  spice:{name:'香料群岛',cargo:'香料',t:14400,cost:900,goods:700,lv:10},
+  far:{name:'大陆',cargo:'机器',t:28800,cost:1600,goods:1300},
+  gem:{name:'宝石海岸',cargo:'宝石',t:64800,cost:3200,goods:2800,lv:14},
+};
+// 建材：重建码头要用。好友每天的礼物里会寄来，每天能免费领 1 件，也可以按 coins 的价格买。
+const MATERIALS = {steel:{name:'钢板',coins:300}, rope:{name:'缆绳',coins:240}, helmet:{name:'安全帽',coins:240}, container:{name:'集装箱',coins:360}, chart:{name:'航海图',coins:300}};
 const TRADES = {s1:{sell:100,coins:220,t:900}, s2:{sell:400,coins:950,t:1800}, b1:{buy:80,cost:260,t:900}, b2:{buy:300,cost:900,t:1800}, b3:{buy:1000,cost:2800,t:3600}};
 const OIL_JOBS = {j4:{t:14400,goods:500}, j8:{t:28800,goods:900}, j16:{t:57600,goods:1600}};
 const OIL_UP = [null, null, {lv:17,coins:15000}, {lv:20,coins:35000}, {lv:24,coins:80000}];   // cost to reach level 2..4
@@ -314,5 +328,5 @@ const WHEEL = {
   streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS};
 })();

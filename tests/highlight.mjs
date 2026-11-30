@@ -43,7 +43,7 @@ const stage = await ev(() => {
   // keep only the town hall and the fixed facilities
   S.objs = S.objs.filter(o => o.t === 'hall' || T[o.t].cat === 'fixed');
   g.bootWorld();
-  for (const k of ['station', 'harbor', 'oilrig', 'bridge']){ const o = S.objs.find(o => o.t === k); g.unlockFixed(g.HW.byId.get(o.id)); }
+  for (const k of ['station', 'harbor', 'oilrig', 'bridge']){ const o = S.objs.find(o => o.t === k); Object.assign(S.mats, g.TYPES[k].need.mats || {}); g.unlockFixed(g.HW.byId.get(o.id)); }
   const free = (x, y) => g.inMap(x, y) && g.HW.owned(x, y) && g.buildable(x, y) && !g.HW.grid[y * N + x];
   const fails = {}; const put = (k, x, y, ex) => { const D = T[k]; if (!D){ fails['?' + k] = (fails['?' + k] || 0) + 1; return null; } for (let dy = 0; dy < D.h; dy++) for (let dx = 0; dx < D.w; dx++) if (!free(x + dx, y + dy)){ if (D.w > 1) fails[k] = (fails[k] || 0) + 1; return null; }
     const o = g.addObj(k, x, y, { b: D.steps || 0, ...ex }); if (D.cat === 'house') o.r = t + 3600000 * (1 + hr(x, y) * 3); if (D.cat === 'shop'){ o.s = 1; o.e = t + 3600000 * (1 + hr(y, x) * 3); const q = hr(x + 3, y + 5); o.n = q < 0.35 ? 24 : q < 0.7 ? 8 : 0; } return o; };

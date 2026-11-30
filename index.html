@@ -231,6 +231,10 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .streak i .ic{position:absolute;right:-5px;top:-6px;width:15px;height:15px}
 .streak i.done{background:#4C9E44;color:#fff} .streak i.now{box-shadow:0 0 0 3px #F06EA9}
 .wres{min-height:20px;font-size:14px}
+.mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px;margin:4px 0 10px}
+.mtile{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px;padding:8px 10px;border-radius:14px;background:var(--panel2)}
+.mtile .ic.mat{grid-row:span 2;width:38px;height:38px} .mtile b{font-size:14px;white-space:nowrap} .mtile span{grid-column:2;font-size:12px;font-weight:800;color:var(--muted)}
+.mtile .btn,.mtile i{grid-column:3;grid-row:1/span 2;font-style:normal;font-size:12px;font-weight:900;color:var(--leaf-d)} .mtile.ok{background:#E3F2DA}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -253,6 +257,11 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
     <symbol id="i-col" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5l-5.2 2.7 1-5.8L3.6 9.3l5.8-.8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6z" fill="#F06EA9"/><path d="M15.5 7.4v9.2" stroke="#FFE3F0" stroke-width="1.3" stroke-dasharray="1.5 1.3"/><path d="M9 8.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="#FFF3C4"/></symbol>
     <symbol id="i-xp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3F7FA8"/><path d="M12 5.4l1.95 4 4.4.6-3.2 3.05.78 4.35L12 15.3l-3.93 2.1.78-4.35-3.2-3.05 4.4-.6z" fill="#FFF6C8"/></symbol>
+    <symbol id="m-steel" viewBox="0 0 24 24"><path d="M3 15l9-4 9 4-9 4z" fill="#9AA7B1"/><path d="M3 15v2l9 4v-2z" fill="#6F7E89"/><path d="M21 15v2l-9 4v-2z" fill="#56636D"/><path d="M3 10l9-4 9 4-9 4z" fill="#C3CED5"/><path d="M3 10v2l9 4v-2z" fill="#7E8C96"/><path d="M21 10v2l-9 4v-2z" fill="#65727C"/></symbol>
+    <symbol id="m-rope" viewBox="0 0 24 24"><ellipse cx="11" cy="13" rx="8.5" ry="6" fill="none" stroke="#C9A46A" stroke-width="2.6"/><ellipse cx="11" cy="13" rx="5" ry="3.3" fill="none" stroke="#B08850" stroke-width="2.4"/><ellipse cx="11" cy="13" rx="1.9" ry="1.2" fill="#8C6A3C"/><path d="M18.5 15.5c2 1.5 2.8 3.5 2.2 5.5" stroke="#C9A46A" stroke-width="2.4" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="m-helmet" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0z" fill="#F4B21F"/><path d="M11 8.1h2V16h-2z" fill="#D99A12"/><rect x="2.5" y="15.5" width="19" height="3" rx="1.5" fill="#E09F14"/></symbol>
+    <symbol id="m-container" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="1" fill="#E8733A"/><path d="M6 8v8M9.5 8v8M13 8v8M16.5 8v8" stroke="#B9531F" stroke-width="1.3"/><rect x="2.5" y="17.3" width="19" height="1.8" fill="#9C4518"/></symbol>
+    <symbol id="m-chart" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#F3E3B8"/><path d="M9 4v14M15 6v14" stroke="#D9C38E" stroke-width="1"/><path d="M5.5 14c2-3 4 0 6-2.5s3.5-1.5 6-4" stroke="#3F7FA8" stroke-width="1.4" fill="none" stroke-dasharray="1.6 1.4"/><path d="M16 6.6l1.6 1.6M17.6 6.6L16 8.2" stroke="#E8513E" stroke-width="1.4"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V20h11V9.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -313,7 +322,7 @@ function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
 /* ================= content (content.js) ================= */
-const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL} = window.SUNNY_CONTENT;
+const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS} = window.SUNNY_CONTENT;
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -382,7 +391,7 @@ function newState(){
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
     stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,built:{}},
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false,
-    tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}};
+    tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}, mats:{}, matDay:''};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
@@ -3367,6 +3376,22 @@ function drawHarbor(o,t){   // quay and warehouse on the 3x3 lot, pier running s
     for (let i=0;i<2;i++){ const a=(mo?t*0.55:0.6)+i*2.6, g=P(x+1.5+Math.cos(a)*(1.1+i*0.25),y+5.0+Math.sin(a)*(0.8+i*0.2),66+i*8); hbGull(g[0],g[1],0.9-i*0.1,mo?Math.sin(t*6+i*1.9):0.3); } }
 }
 
+// docks 2 and 3: a wooden jetty across the bay at y = jy, joined to the main pier by a walkway
+function drawJetty(o,jy,r,t){
+  const x0=o.x-0.6, x1=o.x+3.95, y1=jy+0.42, zt=2.5, wood='#BC8C5E', pc='#6E4E33', wy0=r===1?o.y+5.7:o.y+3+(r-1)*JETTY_GAP+0.37, px0=o.x+1.05, px1=o.x+1.75;
+  if (jy>wy0+0.05){   // walkway from the pier end (or the jetty before) to this one
+    poly(faceY(px0,px1,jy,zt-2,zt),shade(wood,-0.08)); poly(faceX(wy0,jy,px1,zt-2,zt),hbCool(wood,-0.24)); poly(topQ(px0,wy0,px1,jy,zt),shade(wood,0.1));
+    const s=[]; for (let v=wy0+0.17;v<jy;v+=0.17) s.push([P(px0,v,zt),P(px1,v,zt)]); hbSegs(s,shade(wood,-0.2),0.8); }
+  for (let u=x0+0.15;u<x1;u+=0.62){ poly(faceY(u,u+0.07,y1,SEA_Z,zt-2),pc); poly(faceX(y1-0.07,y1,u+0.07,SEA_Z,zt-2),hbCool(pc,-0.22)); const w=P(u+0.04,y1,SEA_Z); ell(w[0],w[1],4,1.5,'rgba(255,255,255,.5)'); }
+  poly(faceY(x0,x1,y1,zt-2,zt),shade(wood,-0.08)); poly(faceX(jy,y1,x1,zt-2,zt),hbCool(wood,-0.24)); poly(topQ(x0,jy,x1,y1,zt),shade(wood,0.1));
+  { const s=[]; for (let u=x0+0.17;u<x1-0.05;u+=0.17) s.push([P(u,jy,zt),P(u,y1,zt)]); hbSegs(s,shade(wood,-0.2),0.8); }
+  line(P(x0,y1-0.02,zt+0.01),P(x1,y1-0.02,zt+0.01),shade(wood,0.28),0.9);
+  { const f=[]; for (let u=x0+0.3;u<x1;u+=0.55) f.push(P(u,y1+0.004,zt-1.3)); hbElls(f.map(p=>[p[0],p[1],2.3,2.1]),'#3E4A57'); }
+  for (const u of [o.x+0.08,o.x+0.74,o.x+2.15,o.x+2.88,o.x+3.24]) hbBollard(u,y1-0.06,zt,'#4A5560');
+  hbLamp(x1-0.15,jy+0.2,zt,true);
+  { const p=P(x0+0.3,jy+0.2,zt), lbl=['','二','三'][r]+'号'; ctx.fillStyle='#2F4F5F'; ctx.font='900 7px sans-serif'; ctx.textAlign='center'; ctx.fillText(lbl,p[0],p[1]-4); }
+}
+
 /* ---- cargo ships ---- */
 function hbShipBox(sh){   // world-px box of everything a ship draws (hull, wake, mooring lines, smoke)
   const x0=sh.x0, y0=sh.y0;
@@ -3404,7 +3429,7 @@ function hbShip(sh,t){
   poly(HB_WL.map(p=>P(x0+W/2+(p[0]-W/2)*(mv?1.3:1.16),y0+L/2+(p[1]-L/2)*(mv?1.06:1.03),SEA_Z)),mv?'rgba(255,255,255,.75)':'rgba(255,255,255,.5)');
   // mooring lines at the berth, to the quay bollards and the pier
   if (!mv && sh.hx!=null){ const hx=sh.hx, hy=sh.hy, q=hy+2.93, Zq=6.8, Zp=6.3;
-    const ML=[[[[0.14,0.05],[hx+0.12,q,Zq]],[[W-0.12,0.05],[hx+0.7,q,Zq]],[[W-0.06,1.55],[hx+1.13,hy+5.25,Zp]]],
+    const ML=sh.ml || [[[[0.14,0.05],[hx+0.12,q,Zq]],[[W-0.12,0.05],[hx+0.7,q,Zq]],[[W-0.06,1.55],[hx+1.13,hy+5.25,Zp]]],
               [[[0.12,0.05],[hx+2.2,q,Zq]],[[W-0.12,0.05],[hx+2.86,q,Zq]],[[0.06,1.55],[hx+1.67,hy+5.25,Zp]]],
               [[[0.12,0.05],[hx+2.86,q,Zq]]]][Math.min(i,2)];
     ctx.strokeStyle='#E9DDBE'; ctx.lineWidth=1; ctx.beginPath();
@@ -3454,17 +3479,23 @@ function hbShip(sh,t){
     if (mo) for (let k=0;k<4;k++){ const f=(t*0.42+k/4)%1; disc(c[0]+f*12+Math.sin(t*1.3+k)*1.2, c[1]-f*24, 2.2+f*4.5, `rgba(244,244,244,${(0.62*(1-f)).toFixed(2)})`); }
     else { disc(c[0]+3,c[1]-6,3.2,'rgba(244,244,244,.5)'); disc(c[0]+7,c[1]-12,4.2,'rgba(244,244,244,.32)'); } }
 }
+const JETTY_GAP = 2.75;   // rows of berths: row r is moored at o.y+3.35+r*JETTY_GAP, docks 2 and 3 add a jetty in front
 function pushShips(items,o,now){
   const c=o.y+3, berths=[o.x-0.1, o.x+2.05, o.x+3.15];
+  for (let r=1;r<(o.docks||1);r++){ const jy=c+r*JETTY_GAP-0.05, x0=o.x-0.6, x1=o.x+3.95, l=P(x0,jy+0.45)[0], rr=P(x1,jy-2.4)[0];
+    items.push({paint:t=>drawJetty(o,jy,r,t), x:x0, y:jy, w:x1-x0, h:0.45, l, r:rr, t:P(x0,jy-2.4,24)[1], b:P(x1,jy+0.45,SEA_Z)[1]}); }
   (o.ships||[]).forEach((sh,i)=>{
-    let y0=c+0.35, cargo=false, alpha=1, mv=0;
+    const row=Math.floor(i/DOCK_SHIPS); i%=DOCK_SHIPS;
+    let y0=c+0.35+row*JETTY_GAP, cargo=false, alpha=1, mv=0;
     if (sh){ const st=shipState(sh,now);
       if (st==='sail'){ let p;
         if (now<sh.t0+MOVE_MS){ p=(now-sh.t0)/MOVE_MS; mv=1; } else if (now>=sh.at-MOVE_MS){ p=(sh.at-now)/MOVE_MS; cargo=true; mv=-1; } else return;
         y0+=p*14; alpha=Math.max(0,1-p*0.9); }
       else cargo = st==='back';
     }
-    const x0=berths[i]??(o.x+3.15+i*1.1), ship={x0,y0,cargo,alpha,mv,i,hx:o.x,hy:o.y,seed:sh?String(sh.k).charCodeAt(0)||0:0}, B=hbShipBox(ship);
+    const x0=berths[i], jy=c+row*JETTY_GAP-0.05, Zj=6.3;
+    const ml=row ? [[[0.14,0.05],[x0+0.1,jy+0.4,Zj]],[[HB_W-0.12,0.05],[x0+0.72,jy+0.4,Zj]]] : null;
+    const ship={x0,y0,cargo,alpha,mv,i,ml,hx:o.x,hy:o.y,seed:sh?String(sh.k).charCodeAt(0)||0:0}, B=hbShipBox(ship);
     items.push({ship, x:x0,y:y0,w:HB_W,h:HB_L, l:B.l, r:B.r, t:B.t, b:B.b});
   });
 }
@@ -4118,6 +4149,7 @@ function render(t){
     if (it.car) drawCar(it.car);
     else if (it.train) drawTrainAt(it.train,t);
     else if (it.ship) drawShipAt(it.ship,t);
+    else if (it.paint) it.paint(t);
     else drawObj(it.o, t);
   }
   // ghost object
@@ -4479,22 +4511,25 @@ const FACILITIES = {
     act: {trade:(o,v)=>startTrade(o,v), train:(o,v)=>finishTrade(o,+v), buy:o=>buyTrain(o)},
   },
   harbor: {
-    desc: '南边海湾里的旧码头。修好后派货船出海，运回大批货物。',
-    init: () => ({ships:[]}),
-    repaired: o => { o.ships=[null]; return '码头里有一艘货船，可以出海运货了'; },
+    desc: '南边海湾里废弃的旧码头。集齐建材重建起来，就能买货船出海，运回大批货物。',
+    init: () => ({ships:[], docks:1}),
+    repaired: o => { o.ships=[null]; o.docks=1; return '码头里有一艘货船，可以出海运货了'; },
     tap: (o,t) => { const i=o.ships.findIndex(sh=>sh&&shipState(sh,t)!=='sail'); if (i<0) return false; unloadShip(o,i); return true; },
     bubble: (o,t) => { let k=null; for (const sh of o.ships||[]){ const st=shipState(sh,t); if (st==='back') return 'goods'; if (st==='lost') k='wither'; } return k; },
-    card: o => [`货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`],
+    card: o => [`码头 ${o.docks||1} 座 · 货船 ${o.ships.length} 艘，在港 ${o.ships.filter(sh=>!sh).length} 艘`],
     sheet: (o,t) => {
       const rows=o.ships.map((sh,i)=>{ const st=shipState(sh,t), R=sh&&ROUTES[sh.k];
         return sheetRow(i+1,'#3F7FA8',`${i+1} 号货船`, st==='idle'?'在港待命':st==='sail'?`开往${R.name}，${fmtTime((sh.at-t)/1000)} 后回港`:st==='back'?`从${R.name}回来了，${fmtTime((sh.at+R.t*2000-t)/1000)} 内卸货`:'货物被海浪卷走了',
           st==='back'?fxBtn('sun','unload',i,true,goodsIc+'卸货'):st==='lost'?fxBtn('','unload',i,true,'清理'):''); }).join('');
-      const B=SHIP_BUY[o.ships.length], idle=o.ships.includes(null);
-      const buy=B?sheetRow('+','#8C97A1','再买一艘货船',`${B.lv} 级 · 多一艘船就能同时多跑一条航线`,fxBtn('','buy',null,S.level>=B.lv&&S.coins>=B.coins,coinIc+fmtNum(B.coins))):'';
-      const routes=Object.entries(ROUTES).map(([k,R])=>sheetRow(R.name[0],'#2F6B8F',`开往${R.name}`,`${fmtTime(R.t)} 回港 · 运回 ${R.goods} 货物`,fxBtn('','ship',k,idle&&S.coins>=R.cost,coinIc+fmtNum(R.cost)))).join('');
-      return {title:'码头', html:`<p class="note">货船运回的货物可以给商店进货。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。现有 ${fmtNum(S.coins)} 金币。</p><div class="list">${rows}${buy}</div><h3>选航线</h3>${idle?'':'<p class="note">船都出海了，回港后再派。</p>'}<div class="list">${routes}</div>`};
+      const docks=o.docks||1, B=SHIP_BUY[o.ships.length], D=DOCK_BUY[docks], full=o.ships.length>=docks*DOCK_SHIPS, idle=o.ships.includes(null);
+      const buy=!B?'':full?sheetRow('+','#8C97A1','再买一艘货船',`${docks} 座码头已经停满 ${docks*DOCK_SHIPS} 艘，先扩建码头`)
+        :sheetRow('+','#8C97A1',`买第 ${o.ships.length+1} 艘货船`,`${B.lv} 级 · 多一艘船就能同时多跑一张货单`,fxBtn('','buy',null,S.level>=B.lv&&S.coins>=B.coins,coinIc+fmtNum(B.coins)));
+      const dock=D?sheetRow('泊','#5C6F7C',`扩建${['','二','三'][docks]}号码头`,`${D.lv} 级 · 再多停 ${DOCK_SHIPS} 艘货船`,fxBtn('','dock',null,S.level>=D.lv&&S.coins>=D.coins,coinIc+fmtNum(D.coins))):'';
+      const routes=Object.entries(ROUTES).map(([k,R])=>{ const lock=R.lv&&S.level<R.lv;
+        return sheetRow(R.cargo[0],lock?'#A3ACB3':'#2F6B8F',`${R.cargo} · 开往${R.name}`,`${lock?`${R.lv} 级解锁 · `:''}${fmtTime(R.t)} 回港 · 运回 ${fmtNum(R.goods)} 货物`,fxBtn('','ship',k,!lock&&idle&&S.coins>=R.cost,coinIc+fmtNum(R.cost))); }).join('');
+      return {title:'码头', html:`<p class="note">货船运回的货物可以给商店进货。回港后要在 2 倍航程内卸货，不然货会被海浪卷走。现有 ${fmtNum(S.coins)} 金币。</p><div class="list">${rows}${buy}${dock}</div><h3>选货单</h3>${idle?'':'<p class="note">船都出海了，回港后再派。</p>'}<div class="list">${routes}</div>`};
     },
-    act: {ship:(o,v)=>sendShip(o,v), unload:(o,v)=>unloadShip(o,+v), buy:o=>buyShip(o)},
+    act: {ship:(o,v)=>sendShip(o,v), unload:(o,v)=>unloadShip(o,+v), buy:o=>buyShip(o), dock:o=>buyDock(o)},
   },
   oilrig: {
     desc: '近海的废弃油井。修好后接采油订单，原油可以当货物用。',
@@ -4526,19 +4561,46 @@ const FIXED = Object.keys(FACILITIES);
 const fixedLand = o => { const F=FACILITIES[o.t]; return F.land ? F.land(o) : HW.owned(o.x,o.y); };
 const bridgeOpen = () => S.objs.some(o=>o.t==='bridge'&&o.open);
 function fixedReady(o){ return fixedLand(o) && S.level>=TYPES[o.t].need.lv; }
+// facilities rebuilt from materials (need.mats): what is still missing, e.g. '钢板 ×2、缆绳 ×5'
+const matsMissing = nd => Object.entries(nd.mats||{}).filter(([k,n])=>(S.mats[k]||0)<n).map(([k,n])=>`${MATERIALS[k].name} ×${n-(S.mats[k]||0)}`).join('、');
+const matsWanted = () => { const out=[]; for (const o of S.objs){ const nd=TYPES[o.t].need; if (o.open || !nd || !nd.mats || S.level<nd.lv-2) continue;
+  for (const k in nd.mats) if ((S.mats[k]||0)<nd.mats[k]) out.push(k); } return out; };
+const matIc = k => `<svg class="ic mat"><use href="#m-${k}"/></svg>`;
+function matFree(){
+  if (S.matDay===dayKey()){ toast('今天的免费建材领过了，明天再来'); return; }
+  const want=matsWanted(), k=want.length ? pickOne(want) : pickOne(Object.keys(MATERIALS));
+  S.mats[k]=(S.mats[k]||0)+1; S.matDay=dayKey(); toast(`领到建材：${MATERIALS[k].name}`); touch(); if (sheetKind) renderSheet(); refreshCard();
+}
+function matBuy(k){
+  const M=MATERIALS[k]; if (!M) return;
+  if (S.coins<M.coins){ toast(`金币不够：${M.name}要 ${fmtNum(M.coins)} 金币`); return; }
+  S.coins-=M.coins; S.mats[k]=(S.mats[k]||0)+1; touch(); if (sheetKind) renderSheet(); refreshCard();
+}
+function drawMats(title,body){
+  const o=HW.byId.get(sheetTarget), T=o&&TYPES[o.t], nd=T&&T.need; if (!o || o.open || !nd.mats){ closeSheet(); return; }
+  title.textContent=`重建${T.name}`;
+  const own=fixedLand(o), lvOk=S.level>=nd.lv, miss=matsMissing(nd), free=S.matDay!==dayKey();
+  body.innerHTML=`<p class="note">集齐下面的建材就能重建${T.name}。好友每天寄来的礼物里会有建材，每天也能免费领 1 件，急用的话直接花金币买。</p>
+    <div class="mats">${Object.entries(nd.mats).map(([k,n])=>{ const have=S.mats[k]||0, M=MATERIALS[k];
+      return `<div class="mtile${have>=n?' ok':''}">${matIc(k)}<b>${M.name}</b><span>${Math.min(have,n)}/${n}</span>${have>=n?'<i>齐了</i>':`<button class="btn soft" data-act="matBuy" data-v="${k}" ${S.coins>=M.coins?'':'disabled'}>${coinIc}${M.coins}</button>`}</div>`; }).join('')}</div>
+    <div class="row2"><button class="btn" data-act="matFree" ${free?'':'disabled'}>${free?'今天免费领 1 件':'今天的免费建材领过了'}</button></div>
+    <h3>重建条件</h3><p class="note"><span class="${own?'':'warn'}">${own?'✓':'✗'} ${FACILITIES[o.t].landText||'买下这块地'}</span> · <span class="${lvOk?'':'warn'}">${lvOk?'✓':'✗'} ${nd.lv} 级</span> · <span class="${miss?'warn':''}">${miss?'✗ 还差 '+miss:'✓ 建材齐了'}</span></p>
+    <button class="btn sun" data-act="unlockFixed" ${own&&lvOk&&!miss?'':'disabled'}>重建${T.name}</button>`;
+}
 function unlockFixed(o){
   const T=TYPES[o.t], F=FACILITIES[o.t], nd=T.need; if (o.open) return;
   if (!fixedLand(o)){ toast(F.landHint || `先把${T.name}所在的这块地买下来`); return; }
   if (S.level<nd.lv){ toast(`${T.name} ${nd.lv} 级才能修复`); return; }
-  if (S.coins<nd.coins){ toast(`金币不够：修复要 ${fmtNum(nd.coins)} 金币`); return; }
-  S.coins-=nd.coins; o.open=true; addXP(T.xp||0); S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
+  const miss=matsMissing(nd); if (miss){ toast(`建材还差：${miss}`); return; }
+  if (S.coins<(nd.coins||0)){ toast(`金币不够：修复要 ${fmtNum(nd.coins)} 金币`); return; }
+  S.coins-=nd.coins||0; for (const k in nd.mats||{}) S.mats[k]-=nd.mats[k]; o.open=true; if (sheetKind==='mats') closeSheet(); addXP(T.xp||0); S.stats.built[o.t]=(S.stats.built[o.t]||0)+1;
   const more=F.repaired ? F.repaired(o) : '';
   puff(o); burst(); toast(`${T.name}修好了！${more||''}`);
   touch(); refreshCard(); if (sheetKind) renderSheet();
 }
 function fixedTap(o){
   const F=FACILITIES[o.t];
-  if (!o.open) return openCard(o);
+  if (!o.open){ if (TYPES[o.t].need.mats){ closeCard(); sheetTarget=o.id; return openSheet('mats'); } return openCard(o); }
   if (F.tap && F.tap(o,Date.now())) return;
   if (!F.sheet) return openCard(o);
   closeCard(); sheetTarget=o.id; openSheet(o.t);
@@ -4546,10 +4608,11 @@ function fixedTap(o){
 function shipState(sh,t){ if (!sh) return 'idle'; const R=ROUTES[sh.k], now=t||Date.now(); if (now<sh.at) return 'sail'; return now-sh.at > R.t*2000 ? 'lost' : 'back'; }
 function sendShip(o,k){
   const R=ROUTES[k], i=o.ships.indexOf(null); if (!R) return;
+  if (R.lv && S.level<R.lv){ toast(`这张货单 ${R.lv} 级才能接`); return; }
   if (i<0){ toast('船都出海了，等它们回港'); return; }
-  if (S.coins<R.cost){ toast(`金币不够：这条航线要 ${fmtNum(R.cost)} 金币`); return; }
+  if (S.coins<R.cost){ toast(`金币不够：这张货单要 ${fmtNum(R.cost)} 金币`); return; }
   const now=Date.now(); S.coins-=R.cost; o.ships[i]={k, at:now+R.t*1000, t0:now}; S.stats.ship++; addXP(3);
-  float(o,`-${fmtNum(R.cost)}`,COL.bad); toast(`${i+1} 号货船开往${R.name}，${fmtTime(R.t)} 后回港`); touch(); refreshCard(); if (sheetKind) renderSheet();
+  float(o,`-${fmtNum(R.cost)}`,COL.bad); toast(`${i+1} 号货船开往${R.name}运${R.cargo}，${fmtTime(R.t)} 后回港`); touch(); refreshCard(); if (sheetKind) renderSheet();
 }
 function unloadShip(o,i){
   const sh=o.ships[i], st=shipState(sh), R=sh&&ROUTES[sh.k]; if (!R || st==='sail' || st==='idle') return;
@@ -4559,9 +4622,16 @@ function unloadShip(o,i){
 }
 function buyShip(o){
   const B=SHIP_BUY[o.ships.length]; if (!B) return;
+  if (o.ships.length>=(o.docks||1)*DOCK_SHIPS){ toast(`码头停满了，先扩建码头`); return; }
   if (S.level<B.lv){ toast(`${B.lv} 级才能买第 ${o.ships.length+1} 艘船`); return; }
   if (S.coins<B.coins){ toast(`金币不够：新船要 ${fmtNum(B.coins)} 金币`); return; }
   S.coins-=B.coins; o.ships.push(null); toast(`买了第 ${o.ships.length} 艘货船`); touch(); if (sheetKind) renderSheet();
+}
+function buyDock(o){
+  const n=o.docks||1, D=DOCK_BUY[n]; if (!D) return;
+  if (S.level<D.lv){ toast(`${D.lv} 级才能扩建${['','二','三'][n]}号码头`); return; }
+  if (S.coins<D.coins){ toast(`金币不够：扩建要 ${fmtNum(D.coins)} 金币`); return; }
+  S.coins-=D.coins; o.docks=n+1; addXP(40); puff(o); burst(); toast(`${['','二','三'][n]}号码头建好了，又能多停 ${DOCK_SHIPS} 艘货船`); touch(); refreshCard(); if (sheetKind) renderSheet();
 }
 function startTrade(o,k){
   const R=TRADES[k], i=o.trains.indexOf(null); if (!R) return;
@@ -4700,7 +4770,8 @@ function dailyGifts(){
   if (S.giftDay===d) return;
   S.giftDay=d;
   for (const nb of NEIGHBORS){
-    const r=Math.random(); let g;
+    const r=Math.random(), want=matsWanted(); let g;
+    if (want.length && Math.random()<0.5) g={k:'mat',it:pickOne(want),n:Math.random()<0.3?2:1}; else
     if (r<0.28) g={k:'energy',n:5}; else if (r<0.5) g={k:'coins',n:100+S.level*30}; else if (r<0.68) g={k:'goods',n:20+S.level*3}; else if (r<0.8) g={k:'ticket',n:1};
     else g={k:'item',it:['tree','flowers','bench','sakura'][Math.floor(Math.random()*4)]};
     S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
@@ -4708,10 +4779,10 @@ function dailyGifts(){
   }
   touch();
 }
-function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:g.k==='ticket'?`抽奖券 +${g.n}`:`装饰：${TYPES[g.it].name}`; }
+function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:g.k==='ticket'?`抽奖券 +${g.n}`:g.k==='mat'?`建材：${MATERIALS[g.it].name} ×${g.n}`:`装饰：${TYPES[g.it].name}`; }
 function takeGift(id){
   const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
-  if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
+  if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else if (g.k==='mat') S.mats[g.it]=(S.mats[g.it]||0)+g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
   S.gifts.splice(i,1); touch();
 }
 
@@ -4913,6 +4984,7 @@ function drawSheet(){
     const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
     const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
   } else if (sheetKind==='lucky'){ drawLucky(title,body);
+  } else if (sheetKind==='mats'){ drawMats(title,body);
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
     body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
@@ -5032,8 +5104,11 @@ function renderCard(){
     const F=FACILITIES[o.t]; lines.push(F.desc);
     if (!o.open){
       const nd=T.need, own=fixedLand(o);
-      lines.push(`修复条件：<span class="${own?'':'warn'}">${F.landText||'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
-      acts.push(`<button class="btn sun" data-act="unlockFixed" ${own&&S.level>=nd.lv&&S.coins>=nd.coins?'':'disabled'}>修复${T.name}</button>`);
+      if (nd.mats){ const miss=matsMissing(nd), tot=Object.values(nd.mats).reduce((a,b)=>a+b,0), have=Object.entries(nd.mats).reduce((a,[k,n])=>a+Math.min(n,S.mats[k]||0),0);
+        lines.push(`重建条件：<span class="${own?'':'warn'}">${F.landText||'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${miss?'warn':''}">建材 ${have}/${tot}</span>`);
+        acts.push(`<button class="btn sun" data-act="matsSheet">${miss?'集建材':'重建'+T.name}</button>`); }
+      else { lines.push(`修复条件：<span class="${own?'':'warn'}">${F.landText||'买下这块地'}</span> · <span class="${S.level>=nd.lv?'':'warn'}">${nd.lv} 级</span> · <span class="${S.coins>=nd.coins?'':'warn'}">${fmtNum(nd.coins)} 金币</span>`);
+        acts.push(`<button class="btn sun" data-act="unlockFixed" ${own&&S.level>=nd.lv&&S.coins>=nd.coins?'':'disabled'}>修复${T.name}</button>`); }
     } else {
       if (F.card) lines.push(...F.card(o,t));
       if (F.sheet) acts.push(`<button class="btn" data-act="fixedSheet">打开</button>`);
@@ -5399,6 +5474,9 @@ document.addEventListener('click',e=>{
     case 'closeModal': return closeModal();
     case 'redeem': return redeemSet(d.v);
     case 'luckyDraw': return luckyDraw(d.v);
+    case 'matFree': return matFree();
+    case 'matBuy': return matBuy(d.v);
+    case 'matsSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet('mats'); } return;
     case 'openLucky': { const t=S.objs.find(o=>o.t==='luckytree'); if (t) openLucky(t); else toast('幸运花树在仓库里，先把它摆出来'); return; }
     case 'spinWheel': return spinWheel();
     case 'placeRare': closeModal(); closeSheet(); if (S.inv[d.v]>0) setMode('place',{t:d.v,inv:true}); return;
@@ -5421,7 +5499,7 @@ document.addEventListener('click',e=>{
     case 'claimQuest': e.stopPropagation(); return claimQuest();
     case 'goHome': return goHome();
     case 'openGuide': closeModal(); return openSheet('guide');
-    case 'unlockFixed': return o && unlockFixed(o);
+    case 'unlockFixed': { const f=o || (sheetKind==='mats' && HW.byId.get(sheetTarget)); return f && unlockFixed(f); }
     case 'fixedSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet(o.t); } return;
     case 'copyCode': { const c=NET.me&&NET.me.code; if (!c) return; try { navigator.clipboard.writeText(c).then(()=>toast('好友码已复制'),()=>toast(`好友码：${c}`)); } catch(err){ toast(`好友码：${c}`); } return; }
     case 'addFriend': return NET.addFriend(($('fcode')||{}).value);
