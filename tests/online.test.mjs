@@ -44,7 +44,10 @@ ok(/^[A-Z2-9]{6}$/.test(aCode), 'friend code shown ' + aCode);
 ok((await A.pg.textContent('#sheetBody')).includes(aCode), 'code visible in sheet');
 
 // A builds something helpable and syncs it to the cloud
-await ev(A.pg, () => { const S = __d.S; for (const [t, x, y] of [['cabin', 43, 49], ['cabin', 45, 49], ['breakfast', 49, 49], ['farm', 43, 43], ['farm', 46, 43], ['brick', 51, 49]]) S.objs.push({ id: S.nid++, t, x, y, b: __d.TYPES[t].steps || 0, r: Date.now() }); S.level = 4; S.q = 6; S.ts = Date.now(); __d.bootWorld(); });
+await ev(A.pg, () => { const S = __d.S; for (const [t, x, y] of [['cabin', 43, 49], ['cabin', 45, 49], ['breakfast', 49, 49], ['farm', 43, 43], ['farm', 46, 43], ['brick', 51, 49]]) S.objs.push({ id: S.nid++, t, x, y, b: __d.TYPES[t].steps || 0, r: Date.now() });
+  const fm = S.objs.filter(o => o.t === 'farm'); Object.assign(fm[0], { c: 'wheat', p: Date.now() - 700e3 }); Object.assign(fm[1], { c: 'lettuce', p: Date.now() - 3 * 3600e3 });   // ripe, withered
+  S.level = 4; S.q = 6; S.ts = Date.now(); __d.bootWorld(); });
+const farmIds = await ev(A.pg, () => __d.S.objs.filter(o => o.t === 'farm').map(o => o.id));
 await ev(A.pg, () => __d.NET.push(true));
 
 // B adds A by code through the UI
@@ -53,6 +56,11 @@ await B.pg.click('[data-act=addFriend]');
 await B.pg.waitForFunction(id => __d.NET.friends.some(f => f.id === id), aId);
 ok((await lastToast(B.pg)).includes('小A成了你的邻居'), 'add-friend toast');
 ok(await B.pg.isVisible(`[data-visit="u:${aId}"]`), 'friend row with visit button');
+// friends list flags: away for hours → 去看看; after a visit, what the town needs, from the town we loaded (no new query)
+const rowOf = (pg, id) => ev(pg, id => { const b = document.querySelector(`[data-visit="u:${id}"]`), r = b && b.closest('.row'); return r ? { text: r.textContent, alert: !!r.querySelector('.ava.alert') } : null; }, id);
+await fake.db.query("update public.st_players set seen_at = now() - interval '5 hours' where id = $1", [aId]);
+await ev(B.pg, () => __d.NET.loadFriends()); await B.pg.waitForTimeout(200);
+{ const r = await rowOf(B.pg, aId); ok(r && r.text.includes('5 小时没上线了') && !r.alert, 'away friend flagged: ' + JSON.stringify(r)); }
 
 // A sees B (escaped name, no XSS)
 await dock(A.pg,'friends'); await dock(A.pg,'friends');
@@ -66,9 +74,14 @@ await A.pg.screenshot({ path: SHOT + '/e2e_friends.png' });
 await B.pg.click(`[data-visit="u:${aId}"]`);
 await B.pg.waitForFunction(() => __d.VW && __d.VW.nb && __d.VW.nb.real);
 ok((await B.pg.textContent('#visit')).includes('小A的苹果镇'), 'visit bar names friend town');
+await B.pg.click('[data-act=goHome]'); await dock(B.pg, 'friends'); await B.pg.waitForTimeout(400);
+{ const r = await rowOf(B.pg, aId); ok(r && r.text.includes('1 块地枯萎了') && r.text.includes('1 块地熟了') && r.alert, 'visited friend: ripe and withered crops flagged: ' + JSON.stringify(r)); }
+await B.pg.screenshot({ path: SHOT + '/e2e_friend_flags.png' });
+await B.pg.click(`[data-visit="u:${aId}"]`);
+await B.pg.waitForFunction(() => __d.VW && __d.VW.nb && __d.VW.nb.real);
 const coins0 = await ev(B.pg, () => __d.S.coins);
 const targets = await ev(B.pg, () => __d.nbHelp(__d.VW.nb.id).targets);
-ok(targets.length === 5, 'five help targets: ' + targets.length);
+ok(targets.length === 5 && farmIds.every(id => targets.includes(id)), 'five help targets, the crops first: ' + targets.join());
 await B.pg.screenshot({ path: SHOT + '/e2e_visit.png' });
 for (const id of targets) { await ev(B.pg, id => __d.helpNeighbor(__d.VW.objs.find(o => o.id === id)), id); await B.pg.waitForFunction(() => !__d.NET.busy); }
 ok(await ev(B.pg, () => __d.nbHelp(__d.VW.nb.id).left) === 0, 'help count reaches 0');
@@ -91,15 +104,40 @@ ok(await B.pg.isDisabled('#visit [data-sendgift]'), 'gift button disabled after 
 const g0 = await ev(A.pg, () => __d.S.gifts.length);
 await ev(A.pg, () => __d.NET.pull());
 const got = await ev(A.pg, () => __d.S.gifts.filter(g => g.from && g.from.startsWith('u:')));
-ok(got.length === 2 && got.some(g => g.note === '帮你忙了 5 次') && got.some(g => g.k === 'coins' && !g.note), 'inbox → gifts: ' + JSON.stringify(got));
+ok(got.length === 1 && got[0].k === 'coins' && !got[0].note, 'inbox → gifts: only the gift: ' + JSON.stringify(got));
+const hl = await ev(A.pg, () => __d.S.hlp);
+ok(Object.keys(hl).length === 5 && targets.every(id => hl[id] && hl[id].f === 'u:' + bId && hl[id].n === '<img src=x>'), 'inbox → the five helps wait on the helped buildings: ' + JSON.stringify(hl));
+ok((await lastToast(A.pg)).includes('来帮过忙：5 座建筑上留了帮忙'), 'help summary toast: ' + await lastToast(A.pg));
+await A.pg.click('#sheetClose'); await A.pg.waitForTimeout(300); await A.pg.screenshot({ path: SHOT + '/e2e_help_summary.png' });
 await dock(A.pg,'gifts');
 const giftText = await A.pg.textContent('#sheetBody');
-ok(giftText.includes('帮你忙了 5 次') && giftText.includes('<img src=x'), 'gift box shows sender + help note');
+ok(giftText.includes('还有 5 份好友帮忙留在建筑上') && giftText.includes('<img src=x'), 'gift box shows the sender and where the helps are');
 ok(await ev(A.pg, () => !document.querySelector('#sheetBody img') && !window.__xss), 'no XSS in gift box');
 const coinsA = await ev(A.pg, () => __d.S.coins);
 await A.pg.click('[data-act=takeAll]');
 ok(await ev(A.pg, c => __d.S.coins > c, coinsA), 'taking gifts pays out');
 await A.pg.screenshot({ path: SHOT + '/e2e_gifts.png' });
+// A uses the helps: the withered lettuce is saved, the ripe wheat pays 20% more, the cabin's rent too
+await A.pg.click('#sheetClose'); await ev(A.pg, () => __d.goHome()); await A.pg.waitForTimeout(300);
+await A.pg.screenshot({ path: SHOT + '/e2e_help_tokens.png' });
+{ const r = await ev(A.pg, ([w, rp]) => { const S = __d.S, o = id => S.objs.find(x => x.id === id), g0 = S.goods;
+    __d.interact(o(w)); const g1 = S.goods; __d.interact(o(rp)); const g2 = S.goods;
+    const cab = S.objs.find(x => x.t === 'cabin' && S.hlp[x.id]), c0 = S.coins; __d.interact(cab);
+    return { saved: g1 - g0, ripe: g2 - g1, rent: S.coins - c0, left: Object.keys(S.hlp).length, wc: o(w).c, cab: !!S.hlp[cab.id] }; }, farmIds.slice().reverse());
+  ok(r.saved === 6 && r.ripe === 20 + 4 && r.rent > 25 && !r.wc && !r.cab && r.left === 2, 'A uses the helps on the farms and a cabin: ' + JSON.stringify(r));
+  ok((await lastToast(A.pg)).includes('用上了<img src=x>的帮忙'), 'using a help says whose: ' + await lastToast(A.pg)); }
+// an owner who has not run the migration: the new client falls back to st_help, and A gets coins as before;
+// an old cached client keeps calling st_help
+await fake.db.exec('drop function public.st_help_at(uuid, text, int)');
+await fake.db.exec('update public.st_daily set helps = 0');
+await ev(B.pg, () => { const h = __d.nbHelp(__d.VW.nb.id); h.left = 5; h.done = []; });
+await ev(B.pg, id => __d.helpNeighbor(__d.VW.objs.find(o => o.id === id)), targets[4]); await B.pg.waitForFunction(() => !__d.NET.busy);
+ok(await ev(B.pg, () => __d.NET.oldHelp === true && __d.nbHelp(__d.VW.nb.id).left === 4), 'old backend: the new client falls back to st_help');
+ok(await ev(B.pg, id => __d.NET.rpc('st_help', { p_id: id, p_cat: 'house' }), aId) === 3, 'old client: st_help still works');
+await fake.db.exec(fs.readFileSync(new URL('../supabase/migrations/2026-11-30_help_tokens.sql', import.meta.url), 'utf8'));
+ok(await ev(B.pg, id => __d.NET.rpc('st_help_at', { p_id: id, p_cat: 'farm', p_obj: 999999 }), aId) === 2, 'after the migration st_help_at works again, same count');
+{ const r = await ev(A.pg, async () => { const n0 = Object.keys(__d.S.hlp).length; await __d.NET.pull(); return { n0, n1: Object.keys(__d.S.hlp).length, g: __d.S.gifts.filter(g => g.note).map(g => g.note) }; });
+  ok(r.n1 === r.n0 && JSON.stringify(r.g) === '["帮你忙了 3 次"]', 'helps without a (usable) building come as coins, as before: ' + JSON.stringify(r)); }
 
 // settings: online section + email binding call
 await dock(A.pg,'settings');

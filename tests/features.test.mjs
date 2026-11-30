@@ -4,10 +4,13 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const PORT = port(8820), OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, BADGES, checkBadges, badgeState, badgeUnclaimed, badgeOwed, claimBadges, buyBadgeDecor, badgeTitle, get badgeChecks(){return badgeChecks}, get badgeHello(){return badgeHello}, get W(){return W}, get H(){return H}};\nstart();\n`;
 const SAFE_HOOK = `window.__s={...(typeof today!=='undefined'?{today}:{}),...(typeof dayVal!=='undefined'?{dayVal}:{}),...(typeof unknownKeys!=='undefined'?{unknownKeys}:{}),...(typeof encodeSave!=='undefined'?{encodeSave}:{}),...(typeof encodeSaveZ!=='undefined'?{encodeSaveZ}:{}),...(typeof decodeSave!=='undefined'?{decodeSave}:{}),...(typeof readBackup!=='undefined'?{readBackup}:{}),...(typeof render!=='undefined'?{render}:{}),...(typeof openWheel!=='undefined'?{openWheel}:{}),...(typeof queueModal!=='undefined'?{queueModal}:{}),...(typeof showModal!=='undefined'?{showModal}:{}),...(typeof closeModal!=='undefined'?{closeModal}:{}),...(typeof addXP!=='undefined'?{addXP}:{}),...(typeof xpNeed!=='undefined'?{xpNeed}:{}),...(typeof redeemSet!=='undefined'?{redeemSet}:{}),...(typeof colBadge!=='undefined'?{colBadge}:{}),...(typeof takeGift!=='undefined'?{takeGift}:{}),...(typeof dailyGifts!=='undefined'?{dailyGifts}:{}),...(typeof luckyDraw!=='undefined'?{luckyDraw}:{}),...(typeof luckyFree!=='undefined'?{luckyFree}:{}),...(typeof wheelReady!=='undefined'?{wheelReady}:{}),...(typeof spinWheel!=='undefined'?{spinWheel}:{}),...(typeof matFree!=='undefined'?{matFree}:{}),...(typeof migrate!=='undefined'?{migrate}:{}),...(typeof save!=='undefined'?{save}:{}),...(typeof touch!=='undefined'?{touch}:{}),...(typeof openSheet!=='undefined'?{openSheet}:{}),...(typeof closeSheet!=='undefined'?{closeSheet}:{}),...(typeof renderSheet!=='undefined'?{renderSheet}:{}), get modalCur(){return typeof modalCur!=='undefined'?modalCur:null}, get modalQ(){return typeof modalQ!=='undefined'?modalQ:[]}, get TAB(){return typeof TAB!=='undefined'?TAB:{}}, get TOWN(){return typeof TOWN!=='undefined'?TOWN:{}}};\n`;   // save / sync / window internals (guarded, so the same tests can run against older builds)
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
-await serveGame(PORT, { hook: FEST_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
+const FARM_HOOK = 'window.__m={makeReady, collectMake, QG, MAKE_ICONS, RANCH, helpNeighbor, renderCard, get mode(){return mode}};\n';   // farm buildings
+const CROP_HOOK = 'window.__crop={CROPS, cropState, cropStage, witherAfter};\n';   // crops
+const PATH_HOOK = 'window.__p={reach, connected, paintRoad, get paveSel(){return paveSel}, get mode(){return mode}, cleanObjs, updateCars, get cars(){return cars}, pedEdges, isPath, isRoad, QG};\n';   // footpaths
+await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + PATH_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -391,6 +394,244 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     ok(after.gone && after.refund > 0 && !after.modal, '确认拆除 demolishes (no other window opens): ' + JSON.stringify(after));
   }
 }
+// every building key in content.js is unique: a duplicate key in the TYPES literal silently replaces the earlier one
+{
+  const src = fs.readFileSync(new URL('../content.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('const TYPES = {'), src.indexOf('\n};', src.indexOf('const TYPES = {')));
+  const keys = [...body.matchAll(/^  ([a-z0-9_]+):\{/gm)].map(m => m[1]), dup = keys.filter((k, i) => keys.indexOf(k) !== i);
+  ok(keys.length > 150 && dup.length === 0, 'no duplicate building keys: ' + dup.join(','));
+}
+// ---- 徽章册: tiers, an old save's badges granted quietly, claiming and spending points, the 徽章 tab, no per-frame cost
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.closeCard(); __g.setMode('select'); });
+  const town = await ev(() => JSON.stringify(__g.S));   // the big test town, put back afterwards
+  const clearToasts = () => ev(() => document.querySelectorAll('#toasts .toast').forEach(e => e.remove()));
+  // tiers on a new town: 30 roads → bronze with an icon toast, 400 → straight to gold, and a tier never drops
+  await clearToasts();
+  const r1 = await ev(() => { const g = __g, s = g.newState(); s.welcomed = true; g.S = s; g.bootWorld(); g.checkBadges();
+    const B = g.badgeState(), init = B.init, n0 = Object.keys(B.got).length;
+    s.stats.roads = 29; g.checkBadges(); const t0 = B.got.road || 0;
+    s.stats.roads = 30; const f1 = g.checkBadges().map(([b, t]) => b.k + t);
+    const toast1 = [...document.querySelectorAll('#toasts .toast.bt')].map(e => ({ t: e.textContent, img: !!e.querySelector('img[src^="data:image/png"]') }));
+    s.stats.roads = 400; const f3 = g.checkBadges().map(([b, t]) => b.k + t);
+    s.stats.roads = 10; g.checkBadges(); const kept = B.got.road, b = document.getElementById('colBadge');
+    return { init, n0, t0, f1, toast1, f3, kept, owed: g.badgeOwed('road'), unclaimed: g.badgeUnclaimed(), dock: b.textContent, dockHidden: b.hidden }; });
+  ok(r1.init === 1 && r1.n0 === 0 && r1.t0 === 0, 'a new town starts with no badges: ' + JSON.stringify(r1));
+  ok(r1.f1.join() === 'road1' && r1.toast1.length === 1 && /筑路工/.test(r1.toast1[0].t) && /铜牌/.test(r1.toast1[0].t) && r1.toast1[0].img, '30 roads earn the bronze 筑路工 with a small icon toast: ' + JSON.stringify(r1.toast1));
+  ok(r1.f3.join() === 'road3' && r1.kept === 3 && r1.owed === 35, '400 roads jump to gold (5+10+20 points owed), tiers never drop: ' + JSON.stringify(r1));
+  ok(r1.unclaimed === 1 && r1.dock === '1' && !r1.dockHidden && await ev(() => document.getElementById('modal').hidden), 'the 收藏 dock button counts the unclaimed badge, no window opens');
+  await pg.screenshot({ path: `${OUT}/b4_badge_toast.png`, clip: { x: 340, y: 40, width: 600, height: 150 } });
+  // an old save (no badge data): what its stats already earned is granted at once, quietly, then one summary toast
+  await clearToasts();
+  const r2 = await ev(() => { const g = __g;
+    const old = { objs: [], owned: [true], coins: 25000, level: 12, nid: 1, stats: { roads: 200, rent: 700, harvest: 50, shop: 40, thief: 6, thiefMax: 2, help: 12, wheel: 9, built: { cabin: 6, bakery: 4, farm: 5 } } };
+    g.S = g.migrate(JSON.parse(JSON.stringify(old))); g.bootWorld(); g.closeModal();
+    const fresh = g.checkBadges(), B = g.badgeState();
+    return { n: fresh.length, got: B.got, toasts: document.querySelectorAll('#toasts .toast.bt').length, hello: g.badgeHello, unclaimed: g.badgeUnclaimed() }; });
+  ok(r2.n >= 10 && r2.got.road === 2 && r2.got.rent === 2 && r2.got.level === 1 && r2.got.bigcatch === 2 && r2.toasts === 0 && r2.hello && r2.unclaimed === r2.n, 'an old save gets the badges it already earned, without a popup each: ' + JSON.stringify(r2));
+  await pg.waitForTimeout(2300);   // the loop's next badge tick shows the one summary (no window is open)
+  const r3 = await ev(() => [...document.querySelectorAll('#toasts .toast.bt')].map(e => e.textContent));   // badge toasts (an earlier test's wheel spin may still be finishing)
+  ok(r3.length === 1 && /徽章册开张啦/.test(r3[0]) && new RegExp(`点亮 ${r2.n} 枚徽章`).test(r3[0]), 'one summary toast for the old save: ' + JSON.stringify(r3));
+  // claiming the points, then spending them in the exchange
+  const r4 = await ev(() => { const g = __g, B = g.badgeState(), owed = g.BADGES.reduce((a, b) => a + g.badgeOwed(b.k), 0), p0 = B.p;
+    const got = g.claimBadges(); return { owed, p0, got, p: B.p, left: g.badgeUnclaimed(), dockHidden: document.getElementById('colBadge').hidden }; });
+  ok(r4.owed > 0 && r4.got === r4.owed && r4.p === r4.p0 + r4.owed && r4.left === 0 && r4.dockHidden, 'claiming adds the points and clears the dock count: ' + JSON.stringify(r4));
+  const r5 = await ev(() => { const g = __g, B = g.badgeState(), S = g.S; B.p = 200; const inv0 = S.inv.medalclock || 0;
+    const a = g.buyBadgeDecor('medalclock'), p1 = B.p, b = g.buyBadgeDecor('trophyfount'), p2 = B.p;
+    const t1 = g.badgeTitle('warm'), p3 = B.p, t2 = g.badgeTitle('legend'), worn = B.title;
+    g.badgeTitle('warm'); const off = B.title; g.badgeTitle('warm');
+    return { a, p1, b, p2, inv: (S.inv.medalclock || 0) - inv0, fount: S.inv.trophyfount || 0, t1, p3, t2, worn, off, on: B.title, p4: B.p }; });
+  ok(r5.a && r5.p1 === 80 && !r5.b && r5.p2 === 80 && r5.inv === 1 && !r5.fount, 'badge points buy the flower clock (120); the fountain (260) is refused: ' + JSON.stringify(r5));
+  ok(r5.t1 && r5.p3 === 50 && !r5.t2 && r5.worn === 'warm' && r5.off === '' && r5.on === 'warm' && r5.p4 === 50, 'a title is bought once, then worn or taken off for free: ' + JSON.stringify(r5));
+  // the 收藏 sheet: 收藏 | 徽章 tabs; the book lists every badge by group with its icon, the exchange its decor and titles
+  await ev(() => { __g.closeModal(); __g.closeSheet(); });
+  await pg.click('[data-dock=collect]'); await pg.waitForTimeout(200);
+  ok((await pg.$$eval('#sheetTabs [data-ctab]', b => b.map(x => x.textContent.trim().slice(0, 2)))).join() === '收藏,徽章', '收藏 sheet has the tabs 收藏 | 徽章');
+  await pg.click('[data-ctab=badge]'); await pg.waitForTimeout(400);
+  const r6 = await ev(() => ({ title: document.getElementById('sheetTitle').textContent, cells: document.querySelectorAll('#sheetBody .bcell').length, groups: document.querySelectorAll('#sheetBody .bgrp').length,
+    lit: document.querySelectorAll('#sheetBody .bcell:not(.lock)').length, imgs: [...document.querySelectorAll('#sheetBody .bcell img')].every(i => i.complete && i.naturalWidth === 96),
+    card: document.querySelector('#sheetBody .mcard').textContent, n: __g.BADGES.length }));
+  ok(r6.title === '徽章册' && r6.cells === r6.n && r6.n >= 30 && r6.groups === 8 && r6.lit >= 10 && r6.imgs && /热心镇长/.test(r6.card), 'the 徽章 tab lists every badge by group with drawn icons, and the mayor card wears the title: ' + JSON.stringify(r6));
+  await pg.screenshot({ path: `${OUT}/b1_badge_book.png` });
+  await pg.click('[data-act=badgeSeg][data-v=shop]'); await pg.waitForTimeout(400);
+  const r7 = await ev(() => ({ items: document.querySelectorAll('#sheetBody .bshop .item').length, titles: document.querySelectorAll('#sheetBody .btitles button').length, place: !!document.querySelector('#sheetBody [data-act=placeRare][data-v=medalclock]') }));
+  ok(r7.items === 4 && r7.titles === 3 && r7.place, 'the exchange lists 4 decor and 3 titles, and offers to place the clock: ' + JSON.stringify(r7));
+  await pg.screenshot({ path: `${OUT}/b2_badge_exchange.png` });
+  await pg.click('[data-act=badgeSeg][data-v=book]'); await ev(() => __g.closeSheet());
+  // no per-frame cost: the save changes every frame for 1.5 s, the check runs at most once (it is on a 2 s tick) and is cheap
+  const r8 = await ev(async () => { const g = __g, c0 = g.badgeChecks, t0 = performance.now(); let frames = 0;
+    await new Promise(done => { const f = () => { g.S.ts = Date.now() + frames; frames++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+    const checks = g.badgeChecks - c0, t1 = performance.now(); for (let i = 0; i < 20; i++) g.checkBadges(); return { frames, checks, ms: +((performance.now() - t1) / 20).toFixed(3) }; });
+  const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), fr = src.slice(src.indexOf('function frame('), src.indexOf('\n}\n', src.indexOf('function frame(')));   // the whole loop body
+  ok(r8.frames >= 20 && r8.checks <= 1 && r8.ms < 2 && !/checkBadges\(/.test(fr) && /\(badgeT\+=dt\)>2/.test(fr), 'the badge check is not per frame: one 2 s tick, re-checking only a changed save, under 2 ms: ' + JSON.stringify(r8));
+  // back to the big town: the exclusive decor placed from the store through the real flow, drawn from cached sprites
+  await ev(t => { __g.S = JSON.parse(t); __g.bootWorld(); __g.closeModal(); }, town);
+  r = await ev(() => { const g = __g, S = g.S, ks = ['sunbuddy', 'medalclock', 'podium', 'trophyfount'], pos = { podium: [0, 0], trophyfount: [2, 0], medalclock: [0, 2], sunbuddy: [2, 2] }; let cx = null;
+    const clear = (x, y) => { for (let j = y - 1; j < y + 7; j++) for (let i = x - 1; i < x + 7; i++) if (!g.canPlace(g.HW, 'tree', i, j)) return false; return true; };   // open ground around, nothing in front
+    for (let y = 30; y < 60 && !cx; y++) for (let x = 30; x < 60 && !cx; x++) if (clear(x, y)) cx = [x, y];
+    for (let y = 36; y < 60 && !cx; y++) for (let x = 36; x < 58 && !cx; x++) if (ks.every(k => g.canPlace(g.HW, k, x + pos[k][0], y + pos[k][1]))) cx = [x, y];
+    if (!cx) return null;
+    for (const k of ks) { S.inv[k] = (S.inv[k] || 0) + 1; const T = g.TYPES[k]; g.setMode('place', { t: k, inv: true }); g.setGhost({ x: cx[0] + pos[k][0] + Math.floor((T.w - 1) / 2), y: cx[1] + pos[k][1] + Math.floor((T.h - 1) / 2) }); g.confirmPlace(); g.setMode('select'); }
+    const placed = ks.filter(k => S.objs.some(o => o.t === k && o.x === cx[0] + pos[k][0] && o.y === cx[1] + pos[k][1]));
+    const o = S.objs.find(o => o.t === 'medalclock'), c0 = S.coins; g.demolish(o); const stored = !S.objs.includes(o) && S.inv.medalclock > 0 && S.coins === c0;
+    if (stored) { S.inv.medalclock--; g.addObj('medalclock', o.x, o.y); }
+    g.centerOn(cx[0] + 2, cx[1] + 2); g.cam.z = 2.2;
+    return { placed, stored, rare: ks.every(k => g.TYPES[k].rare && g.TYPES[k].badge && !g.TYPES[k].cost) }; });
+  ok(r && r.placed.length === 4 && r.stored && r.rare, 'the four exclusive pieces are placed from the store; demolishing one only stores it: ' + JSON.stringify(r));
+  await clearToasts(); await pg.waitForTimeout(600);
+  ok(await ev(() => ['sunbuddy', 'medalclock', 'podium', 'trophyfount'].every(k => [...__g.SPRITES.keys()].some(s => s.startsWith('bd|' + k + '|')))), 'exclusive decor is drawn from cached sprites');
+  await pg.screenshot({ path: `${OUT}/b3_badge_decor.png` });
+  await clearToasts();
+}
+// ---- crops: through the seed sheet, every crop plants, grows, ripens and harvests; the field shows its stage
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); __g.S.hlp = {}; });   // no friends' helps on the fields
+  const farm = await ev(() => { const g = __g, S = g.S, N = Math.sqrt(g.TERR.length); S.level = 30; S.coins = 1e6; let spot = null;
+    for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'farm', x, y)) spot = [x, y];
+    if (!spot) return null; const o = g.addObj('farm', spot[0], spot[1]); g.centerOn(spot[0] + 1, spot[1] + 1); g.cam.z = 1; return { id: o.id }; });
+  ok(!!farm, 'a free spot for a farm');
+  const keys = await ev(() => Object.keys(__crop.CROPS));
+  ok(keys.length >= 16, 'there are plenty of crops: ' + keys.length);
+  // the seed sheet: every crop once, each with its drawn icon, grouped by when to come back, shortest first
+  await ev(id => __g.interact(__g.HW.byId.get(id)), farm.id);
+  const sheet = await ev(() => ({ kind: __g.sheetKind, seeds: [...document.querySelectorAll('#sheetBody [data-seed]')].map(b => b.dataset.seed),
+    icons: [...document.querySelectorAll('#sheetBody .row img.ava')].filter(i => i.src.startsWith('data:image/png')).length, groups: document.querySelectorAll('#sheetBody .seedg h3').length }));
+  ok(sheet.kind === 'seeds' && sheet.seeds.length === keys.length && keys.every(k => sheet.seeds.includes(k)), 'the seed sheet lists every crop: ' + sheet.seeds.join(','));
+  ok(sheet.icons === keys.length && sheet.groups >= 5, 'each seed has a crop icon, in groups: ' + JSON.stringify({ icons: sheet.icons, groups: sheet.groups }));
+  const ts = await ev(seeds => seeds.map(k => __crop.CROPS[k].t), sheet.seeds);
+  ok(ts.every((t, i) => !i || t >= ts[i - 1]), 'seeds are listed from short to long');
+  await pg.screenshot({ path: `${OUT}/c1_seed_sheet.png` });
+  await ev(() => __g.closeSheet());
+  const bad = [];
+  for (const k of keys) {
+    await ev(id => __g.interact(__g.HW.byId.get(id)), farm.id);   // empty field → seed sheet
+    const c0 = await ev(() => __g.S.coins);
+    await pg.click(`#sheetBody [data-seed=${k}]`);
+    const r = await ev(([id, k, c0]) => { const o = __g.HW.byId.get(id), C = __crop.CROPS[k], out = { planted: o.c === k && __g.S.coins === c0 - C.cost, sheetClosed: !__g.sheetKind };
+      o.p -= C.t * 600; out.half = [__crop.cropState(o), __crop.cropStage(o)];   // time passes for this field only
+      o.p -= C.t * 400 + 1000; out.ripe = [__crop.cropState(o), __crop.cropStage(o)];
+      const g0 = __g.S.goods; __g.interact(o); out.harvest = __g.S.goods - g0 === C.goods && !o.c;
+      // planted again and left too long, it withers and is plowed back to an empty field
+      o.c = k; o.p = Date.now() - (__crop.witherAfter(C) + 1) * 1000; out.wither = __crop.cropState(o); __g.interact(o); out.plowed = !o.c;
+      return out; }, [farm.id, k, c0]);
+    if (!(r.planted && r.sheetClosed && r.half[0] === 'grow' && r.half[1] === 2 && r.ripe[0] === 'ripe' && r.ripe[1] === 3 && r.harvest && r.wither === 'wither' && r.plowed)) bad.push(k + ' ' + JSON.stringify(r));
+  }
+  ok(bad.length === 0, 'every crop plants, grows, ripens, harvests and withers: ' + bad.join(' | '));
+  // the field on the map follows the crop's stage (one cached sprite per crop and stage)
+  const stages = [];
+  for (const f of [0.3, 1.1]) {
+    await ev(([id, f]) => { const o = __g.HW.byId.get(id), C = __crop.CROPS.sunflower; o.c = 'sunflower'; o.p = Date.now() - C.t * 1000 * f; __g.SPRITES.clear(); }, [farm.id, f]);
+    await pg.waitForTimeout(250);
+    stages.push(await ev(() => [...__g.SPRITES.keys()].filter(k => k.startsWith('fm|sunflower|')).map(k => k.split('|')[2]).join()));
+  }
+  ok(stages[0] === '1' && stages[1] === '3', "the field is drawn at the crop's stage: " + JSON.stringify(stages));
+  await pg.screenshot({ path: `${OUT}/c2_ripe_field.png` });
+  await ev(id => { const o = __g.HW.byId.get(id); o.c = null; o.p = 0; }, farm.id);
+}
+// ---- footpaths 人行道: a house or shop works beside a road, or beside a chain of footpaths that reaches one
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.closeCard(); __g.setMode('select'); });
+  // existing towns lose nothing: without footpaths, connected() is exactly "a side touches a road tile"
+  let r = await ev(() => { const g = __g, w = g.HW, N = 66, road = (x, y) => { const o = x >= 0 && y >= 0 && x < N && y < N && w.byId.get(w.grid[y * N + x]); return !!o && o.t === 'road'; };
+    const old = o => { const T = g.TYPES[o.t]; for (let d = 0; d < T.w; d++) if (road(o.x + d, o.y - 1) || road(o.x + d, o.y + T.h)) return true; for (let d = 0; d < T.h; d++) if (road(o.x - 1, o.y + d) || road(o.x + T.w, o.y + d)) return true; return false; };
+    const hs = w.objs.filter(o => ['house', 'shop'].includes(g.TYPES[o.t].cat)); return { n: hs.length, on: hs.filter(old).length, same: hs.every(o => __p.connected(w, o) === old(o)) }; });
+  ok(r.n > 3 && r.on > 0 && r.same, 'without footpaths a building is connected exactly when it touches a road: ' + JSON.stringify(r));
+  // a fresh town: a cabin by the road, one at the end of a footpath that reaches the road, one beside a footpath that does not
+  r = await ev(() => { const g = __g; window.__keepS = g.S; const s = g.newState(); s.coins = 100000; s.level = 20; s.owned = s.owned.map(() => true); s.objs = s.objs.filter(o => g.TYPES[o.t].cat !== 'wild');
+    g.S = s; g.bootWorld(); g.closeModal();
+    const P = (x, y, v) => __p.paintRoad({ x, y }, { t: 'path', v: v || 0 }), H = (x, y) => { const o = g.addObj('cabin', x, y, { b: 2 }); o.r = Date.now() + 1e9; return o; };
+    for (let y = 49; y <= 52; y++) P(45, y, 0);
+    P(51, 51, 1); P(51, 52, 1); P(49, 49, 2); P(50, 50, 2);
+    const a = H(42, 49), b = H(46, 51), c = H(52, 51), con = o => __p.connected(g.HW, o), A = __p.reach(g.HW).map, at = (x, y) => A[y * 66 + x];
+    const res = { a: con(a), b: con(b), c: con(c), d1: at(49, 49), d2: at(50, 50), chain: at(45, 52), bubB: g.bubbleKind(g.HW, b, Date.now(), {}), bubC: g.bubbleKind(g.HW, c, Date.now(), {}),
+      paths: s.stats.paths, coins: 100000 - s.coins, ids: [a.id, b.id, c.id] };
+    g.openCard(c); res.cardC = document.getElementById('card').textContent; g.closeCard(); return res; });
+  ok(r.a && r.b && !r.c, 'by a road, at the end of a footpath that reaches one, beside one that does not: ' + JSON.stringify(r));
+  ok(r.d1 === 2 && r.d2 === 0 && r.chain === 2, 'only side-by-side footpaths join a chain (corner to corner does not): ' + JSON.stringify([r.d1, r.d2, r.chain]));
+  ok(r.bubB !== 'noroad' && r.bubC === 'noroad' && /旁边的人行道还没连到马路/.test(r.cardC), 'the cut-off cabin shows the noroad bubble and says why: ' + r.bubC + ' ' + r.cardC.slice(0, 60));
+  ok(r.paths === 8 && r.coins === 8 * 4, '8 footpath tiles laid at 4 coins each: ' + JSON.stringify([r.paths, r.coins]));
+  const [idB, idC] = r.ids.slice(1);
+  // joining the cut-off chain to the road through a turn; taking out the linking tile; roads taken up and laid again
+  r = await ev(([b, c]) => { const g = __g, B = g.HW.byId.get(b), C = g.HW.byId.get(c), con = o => __p.connected(g.HW, o), at = (x, y) => g.HW.objs.find(o => o.x === x && o.y === y && g.TYPES[o.t].cat === 'road');
+    const out = {};
+    __p.paintRoad({ x: 51, y: 50 }, { t: 'path', v: 1 }); out.half = con(C);
+    __p.paintRoad({ x: 50, y: 49 }, { t: 'path', v: 1 }); out.joined = con(C);
+    let c0 = g.S.coins; g.demolish(at(45, 49)); out.refundPath = g.S.coins - c0; out.cutB = con(B); out.bubB = g.bubbleKind(g.HW, B, Date.now(), {});
+    c0 = g.S.coins; g.demolish(at(50, 48)); out.refundRoad = g.S.coins - c0; out.viaD1 = con(C);
+    g.demolish(at(49, 48)); out.noRoad = con(C);
+    __p.paintRoad({ x: 49, y: 48 }); __p.paintRoad({ x: 50, y: 48 }); out.back = con(C);
+    __p.paintRoad({ x: 45, y: 49 }, { t: 'path', v: 0 }); out.backB = con(B);
+    return out; }, [idB, idC]);
+  ok(!r.half && r.joined, 'a chain that turns a corner on its way to the road counts: ' + JSON.stringify(r));
+  ok(!r.cutB && r.bubB === 'noroad' && r.refundPath === 2 && r.refundRoad === 5, 'taking out the linking footpath cuts the cabin off (refund 2, a road 5): ' + JSON.stringify(r));
+  ok(r.viaD1 && !r.noRoad && r.back && r.backB, 'the chain follows the roads as they are taken up and laid again: ' + JSON.stringify(r));
+  // relaying a footpath in another style; no footpath on the railway (a road may cross it)
+  r = await ev(() => { const g = __g, o = g.HW.objs.find(o => o.t === 'path' && o.x === 45 && o.y === 50), c0 = g.S.coins;
+    __p.paintRoad({ x: 45, y: 50 }, { t: 'path', v: 2 }); const relay = [o.v, c0 - g.S.coins, g.HW.objs.filter(q => q.x === 45 && q.y === 50).length];
+    const n = g.HW.paths.length; __p.paintRoad({ x: 40, y: 50 }, { t: 'path', v: 0 }); const rail = g.HW.paths.length - n; return { relay, rail }; });
+  ok(r.relay[0] === 2 && r.relay[1] === 4 && r.relay[2] === 1 && r.rail === 0, 'painting over a footpath relays it in the new style; none on the railway: ' + JSON.stringify(r));
+  // the quest at the end of the list counts the footpath tiles that reach a road
+  r = await ev(() => { const q = __g.QUESTS[__g.QUESTS.length - 1]; return { t: q.t, p: q.p(__p.QG), n: __p.reach(__g.HW).paths.length }; });
+  ok(r.t === '铺一段人行道' && r.p === r.n && r.p >= 3, 'the footpath quest counts linked footpath tiles: ' + JSON.stringify(r));
+  // road mode: the 马路 / 人行道 picker with prices, painting by dragging the mouse for both
+  await ev(() => { __g.centerOn(49, 54.5); __g.cam.z = 1.6; __g.setMode('road'); }); await pg.waitForTimeout(150);
+  r = await ev(() => [...document.querySelectorAll('#modePave button')].map(b => b.textContent));
+  ok(r.length === 4 && r[0] === '马路10' && r.slice(1).join() === '石板路4,红砖路4,木栈道4', 'road mode offers 马路 and three footpath styles with prices: ' + JSON.stringify(r));
+  const scr = (x, y) => ev(([x, y]) => { const c = __g.cam, wx = (x - y) * 32, wy = (x + y + 1) * 16; return [(wx - c.x) * c.z + __g.W / 2, (wy - c.y) * c.z + __g.H / 2]; }, [x, y]);
+  const drag = async (a, b) => { const p = await scr(...a), q = await scr(...b); await pg.mouse.move(p[0], p[1]); await pg.mouse.down(); await pg.mouse.move(q[0], q[1], { steps: 16 }); await pg.mouse.up(); };
+  await pg.click('#modePave [data-pave="path:1"]');
+  c0 = await ev(() => __g.S.coins); await drag([47, 54], [51, 54]);
+  r = await ev(() => ({ tiles: [47, 48, 49, 50, 51].map(x => { const o = __g.HW.objs.find(o => o.x === x && o.y === 54); return o ? o.t + o.v : '-'; }), on: document.querySelector('#modePave .on').dataset.pave, text: document.getElementById('modeText').textContent }));
+  ok(r.tiles.join() === 'path1,path1,path1,path1,path1' && c0 - await ev(() => __g.S.coins) === 20 && r.on === 'path:1' && /红砖路/.test(r.text), 'dragging in road mode lays a red-brick footpath: ' + JSON.stringify(r));
+  await pg.click('#modePave [data-pave="road:0"]');
+  c0 = await ev(() => __g.S.coins); await drag([47, 55], [51, 55]);
+  r = await ev(() => [47, 48, 49, 50, 51].map(x => { const o = __g.HW.objs.find(o => o.x === x && o.y === 55); return o ? o.t : '-'; }));
+  ok(r.join() === 'road,road,road,road,road' && c0 - await ev(() => __g.S.coins) === 50, 'and with 马路 picked it lays road: ' + JSON.stringify(r));
+  await pg.click('#modePave [data-pave="path:0"]'); await pg.mouse.move(640, 300); await pg.waitForTimeout(900); await ev(() => { __g.floats.length = 0; document.getElementById('toasts').innerHTML = ''; });
+  await pg.screenshot({ path: `${OUT}/z3_road_mode.png` });
+  await ev(() => __g.setMode('select'));
+  // cars keep to the roads; walkers take the footpaths and prefer them
+  r = await ev(() => { const g = __g, R = Math.random; let sd = 7; Math.random = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    __p.paintRoad({ x: 54, y: 48 }, { t: 'path', v: 0 });   // a footpath carries straight on where the main road ends
+    let bad = 0, steps = 0, onPath = 0, seen = 0;
+    for (let i = 0; i < 2400; i++) { __p.updateCars(0.05); g.updatePeds(0.05);
+      for (const c of __p.cars) { steps++; if (!__p.isRoad(g.HW, c.x, c.y) || !__p.isRoad(g.HW, c.nx, c.ny)) bad++; }
+      for (const p of g.peds) { const [x, y] = g.pedXY(p); seen++; if (__p.isPath(g.HW, Math.floor(x), Math.floor(y))) onPath++; } }
+    Math.random = R;
+    const w = (x, y, c, X, Y) => { const e = __p.pedEdges(g.HW, x, y, c).find(e => e[0] === X && e[1] === Y); return e ? e[3] : 0; };
+    return { cars: __p.cars.length, steps, bad, onPath, seen, pref: w(45, 48, 2, 45, 49), on: w(45, 48, 2, 44, 48) }; });
+  ok(r.cars > 0 && r.steps > 1000 && r.bad === 0, 'cars never drive onto a footpath: ' + JSON.stringify(r));
+  ok(r.onPath > 0 && r.pref > r.on, 'walkers go out on the footpaths, and step onto one more readily than along the road: ' + JSON.stringify(r));
+  // a street with all three styles, houses along them and walkers (picture)
+  await ev(() => { const g = __g, P = (x, y, v) => __p.paintRoad({ x, y }, { t: 'path', v });
+    for (let x = 42; x < 54; x++) P(x, 53, 2); for (let x = 46; x < 53; x++) P(x, 56, 0);   // a boardwalk, and a stone pavement along the new road
+    for (const [t, x, y] of [['icecream', 48, 51], ['cottage', 42, 51], ['bungalow', 49, 57], ['brick', 47, 57]]) if (g.canPlace(g.HW, t, x, y)) { const o = g.addObj(t, x, y, { b: g.TYPES[t].steps }); o.r = Date.now() + 1e9; o.s = 1; o.e = Date.now() + 1e9; }
+    for (const [t, x, y] of [['tree', 44, 51], ['flowers', 44, 52], ['bench', 48, 50], ['lamp', 52, 50], ['sakura', 51, 57], ['flowerbed', 49, 50]]) if (g.canPlace(g.HW, t, x, y)) g.addObj(t, x, y);
+    g.updatePeds(1.1); for (let i = 0; i < 400; i++) g.updatePeds(0.05); });
+  await ev(() => { __g.centerOn(48.5, 53); __g.cam.z = 1.5; }); await pg.waitForTimeout(900); await ev(() => { __g.floats.length = 0; document.getElementById('toasts').innerHTML = ''; });
+  await pg.screenshot({ path: `${OUT}/z2_path_street.png` });
+  await ev(() => { __g.centerOn(49, 54.5); __g.cam.z = 2.4; }); await pg.waitForTimeout(700);
+  await pg.screenshot({ path: `${OUT}/z1_path_styles.png`, clip: { x: 240, y: 150, width: 800, height: 500 } });
+  // an old save without footpaths: loads as before, connected by roads only; a footpath laid later links a cabin
+  r = await ev(() => { const g = __g, s = g.newState(); delete s.stats.paths; s.objs = s.objs.filter(o => g.TYPES[o.t].cat !== 'wild');
+    s.objs.push({ id: s.nid++, t: 'cabin', x: 44, y: 49, b: 2, r: 0 }, { id: s.nid++, t: 'cabin', x: 44, y: 52, b: 2, r: 0 });
+    const m = g.migrate(JSON.parse(JSON.stringify(s))); g.S = m; g.bootWorld(); g.closeModal();
+    const near = m.objs.find(o => o.t === 'cabin' && o.y === 49), far = m.objs.find(o => o.t === 'cabin' && o.y === 52), con = o => __p.connected(g.HW, o);
+    const out = { paths: m.stats.paths, np: g.HW.paths.length, near: con(near), far: con(far), bub: g.bubbleKind(g.HW, far, Date.now(), {}) };
+    for (let y = 49; y <= 52; y++) __p.paintRoad({ x: 46, y }, { t: 'path', v: 0 }); out.linked = con(far); out.count = m.stats.paths;
+    g.S.objs = g.S.objs.filter(o => !(o.t === 'path' && o.y === 50)); g.bootWorld(); out.reloaded = con(g.HW.byId.get(far.id));
+    return out; });
+  ok(r.paths === 0 && r.np === 0 && r.near && !r.far && r.bub === 'noroad', 'an old save without footpaths loads as before: ' + JSON.stringify(r));
+  ok(r.linked && r.count === 4 && !r.reloaded, 'a footpath links the far cabin; a reload without the middle tile works it out again: ' + JSON.stringify(r));
+  // friends: another player's save keeps footpaths and their style; NPC towns have a few, all reaching their streets
+  r = await ev(() => { const g = __g, c = __p.cleanObjs([{ id: 1, t: 'path', x: 44, y: 49, v: 2 }, { id: 2, t: 'path', x: 45, y: 49, v: 9 }, { id: 3, t: 'path', x: 46, y: 49, v: 'x' }, { id: 4, t: 'road', x: 44, y: 48 }]);
+    const towns = ['lin', 'zhen', 'mi'].map(id => { const w = g.nbWorld(id); return [w.paths.length, __p.reach(w).paths.length]; });
+    g.showTown(g.nbWorld('zhen')); const w = g.VW, hs = w.objs.filter(o => ['house', 'shop'].includes(g.TYPES[o.t].cat)), away = hs.filter(o => __p.connected(w, o)).length;
+    g.goHome(); return { c: c.map(o => o.t + (o.v ?? '')), towns, away, hs: hs.length }; });
+  ok(r.c.join() === 'path2,path2,path0,road', 'cleanObjs keeps footpaths with a valid style: ' + JSON.stringify(r.c));
+  ok(r.towns.every(([n, k]) => n > 0 && n === k) && r.away === r.hs, 'NPC towns have a few footpaths, all leading to a street: ' + JSON.stringify(r));
+  await ev(() => { __g.S = window.__keepS; __g.bootWorld(); __g.closeModal(); });
+}
 // every data-act name is handled once: a duplicate `case` silently shadows the later one
 {
   const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -405,6 +646,79 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   const t0 = Date.now(); await p2.goto(`http://localhost:${PORT}/`, { waitUntil: 'commit' });
   const started = await p2.waitForFunction(() => window.__g && __g.S && __g.HW, null, { timeout: 8000 }).then(() => true, () => false);
   ok(started, 'the game starts while web fonts hang: ' + (Date.now() - t0) + ' ms'); await p2.close();
+}
+// ---- farm buildings (农产建筑): build, produce on a timer, cap, collect (bubble, tap, card), collections, quests, neighbours, saves
+{
+  await ev(() => { __g.closeSheet(); __g.closeModal(); __g.closeCard(); __g.setMode('select'); });
+  const kinds = await ev(() => Object.keys(__g.TYPES).filter(k => __g.TYPES[k].make).map(k => { const T = __g.TYPES[k];
+    return { k, cat: T.cat, ok: !!(T.cost && T.steps && T.make > 0 && T.every > 0 && T.hold > 0 && T.product && T.chore && __m.RANCH[T.draw] && __f.DRAW[T.draw] && __m.MAKE_ICONS[T.icon] && __m.MAKE_ICONS[T.icon + '!'] && T.hz) }; }));
+  ok(kinds.length >= 6 && kinds.every(k => k.cat === 'farm' && k.ok), 'every farm building has numbers, a painter and a bubble icon: ' + JSON.stringify(kinds));
+  // the 农业 tab lists the plot and every farm building with its production line
+  await pg.click('[data-dock=build]'); await pg.waitForTimeout(200); await pg.click('[data-tab=farm]'); await pg.waitForTimeout(400);
+  const tab = await ev(() => [...document.querySelectorAll('#sheetBody [data-buy]')].map(b => [b.dataset.buy, b.querySelector('.st').textContent]));
+  ok(tab.length === kinds.length + 1 && tab.filter(([k, st]) => /每 .+ 产 \d+ 货物 · 攒 \d+ 批/.test(st)).length === kinds.length, 'the 农业 tab lists the farm buildings: ' + JSON.stringify(tab));
+  await pg.screenshot({ path: `${OUT}/m0_build_farm_tab.png` });
+  await ev(() => __g.closeSheet());
+  // place a hen house through the real flow, build it; it starts producing when built, no seeds, and placing does not repeat
+  const spot = await ev(() => { for (let y = 40; y < 60; y++) for (let x = 36; x < 60; x++) if (__g.canPlace(__g.HW, 'coop', x, y) && __g.canPlace(__g.HW, 'coop', x + 2, y)) return [x, y]; });
+  const c0 = await ev(() => { __g.S.xp = 0; return __g.S.coins; }), cp = await place('coop', spot[0], spot[1]);
+  const st0 = await ev(id => { const o = __g.HW.byId.get(id), T = __g.TYPES.coop; return { b: o.b, steps: T.steps, p: o.p, now: Date.now(), n: __m.makeReady(o), bub: __g.bubbleKind(__g.HW, o, Date.now(), {}), make: T.make, every: T.every, hold: T.hold }; }, cp.id);
+  ok(cp.ok && st0.b === st0.steps && Math.abs(st0.p - st0.now) < 5000 && st0.n === 0 && st0.bub === null, 'a built hen house starts its first batch: ' + JSON.stringify(st0));
+  ok(c0 - await ev(() => __g.S.coins) === await ev(() => __g.TYPES.coop.cost), 'the hen house costs its price');
+  r = await ev(([x, y]) => { const g = __g; g.setMode('place', { t: 'coop' }); g.setGhost({ x, y }); g.confirmPlace(); const m = __m.mode, o = g.S.objs[g.S.objs.length - 1];
+    g.setMode('select'); const site = o.t === 'coop' && o.b === 0; if (site) g.demolish(o); return { m, site }; }, [spot[0] + 2, spot[1]]);
+  ok(r.site && r.m === 'select', 'a farm building is a building site and placing does not repeat like plots: ' + JSON.stringify(r));
+  await ev(id => __g.openCard(__g.HW.byId.get(id)), cp.id); await pg.waitForTimeout(150);
+  let card = await pg.textContent('#card');
+  ok(/后产出下一批/.test(card) && /最多攒 8 批/.test(card) && !(await pg.$('#card [data-act=collectMake]')), 'the card counts down to the next batch: ' + card);
+  // two and a half batches later: two are ready, the bubble shows eggs, a tap collects them and keeps the half-made batch
+  await ev(e => window.__adv(e * 2500), st0.every);
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, g0 = S.goods, m0 = S.stats.make || 0, n = __m.makeReady(o), bub = __g.bubbleKind(__g.HW, o, Date.now(), {});
+    __g.interact(o); return { n, bub, got: S.goods - g0, made: (S.stats.make || 0) - m0, left: __m.makeReady(o), next: (o.p + __g.TYPES.coop.every * 1000 - Date.now()) / 1000 }; }, cp.id);
+  ok(r.n === 2 && r.bub === 'egg' && r.got === 2 * st0.make && r.made === 1 && r.left === 0 && Math.abs(r.next - st0.every / 2) < 5, 'two batches collected by a tap, the half-made one goes on: ' + JSON.stringify(r));
+  // left for a long time: it stops at the cap (the bubble gets the 满 badge) and nothing spoils
+  await ev(e => window.__adv(e * 1000 * 50), st0.every);
+  r = await ev(id => { const o = __g.HW.byId.get(id); return { n: __m.makeReady(o), bub: __g.bubbleKind(__g.HW, o, Date.now(), {}) }; }, cp.id);
+  ok(r.n === st0.hold && r.bub === 'egg!', 'a full hen house waits at its cap: ' + JSON.stringify(r));
+  await ev(id => { const o = __g.HW.byId.get(id); __g.centerOn(o.x + 1, o.y + 1); __g.cam.z = 2; __g.openCard(o); }, cp.id); await pg.waitForTimeout(400);
+  card = await pg.textContent('#card');
+  ok(/攒满了/.test(card) && await pg.isVisible('#card [data-act=collectMake]'), 'the card says it is full and offers 收鸡蛋: ' + card);
+  await pg.screenshot({ path: `${OUT}/m1_coop_full_card.png` });
+  r = await ev(() => ({ g: __g.S.goods }));
+  const keep = await ev(() => { window.__rnd = Math.random; Math.random = () => 0.001; __g.S.colDay = { d: '', n: {} }; return true; });
+  await pg.click('#card [data-act=collectMake]');
+  r = await ev(([id, g0]) => { Math.random = window.__rnd; const o = __g.HW.byId.get(id); return { got: __g.S.goods - g0, p: o.p, now: Date.now(), n: __m.makeReady(o), float: __g.floats.some(f => f.icon), day: __g.S.colDay.n.farm || 0 }; }, [cp.id, r.g]);
+  ok(keep && r.got === st0.hold * st0.make && Math.abs(r.p - r.now) < 5000 && r.n === 0, 'collecting a full one restarts its clock: ' + JSON.stringify(r));
+  ok(r.float && r.day >= 1, 'collecting can drop a 田园 collection item: ' + JSON.stringify(r));
+  await pg.waitForTimeout(300);
+  ok(await ev(() => [...__g.SPRITES.keys()].some(k => k.startsWith('rn|coop|0|')) && [...__g.SPRITES.keys()].some(k => k.startsWith('rn|coop|1|'))), 'the hen house is drawn from cached sprites (both looks)');
+  // quests at the end of the list: build one, collect 10 times, four kinds
+  r = await ev(() => { const Q = __g.QUESTS, i = Q.findIndex(q => q.t === '鸡鸣农家'); return { i, n: Q.length, a: Q[i].p(__m.QG), b: Q[i + 1].p(__m.QG), c: Q[i + 2].p(__m.QG), farmPlot: Q[3].p(__m.QG) }; });
+  ok(r.i === 37 && r.n >= 40 && r.a === 1 && r.b === 2 && r.c === 1, 'the three farm-building quests are appended and count: ' + JSON.stringify(r));
+  r = await ev(() => { const g = __g; let n = 0; for (const k of ['apiary', 'vegehouse', 'orchard']) for (let y = 38; y < 62 && n < 9; y++) { let done = false; for (let x = 34; x < 62; x++) if (g.canPlace(g.HW, k, x, y)) { g.addObj(k, x, y, { b: g.TYPES[k].steps, p: Date.now() }); n++; done = true; break; } if (done) break; }
+    const Q = g.QUESTS, i = Q.findIndex(q => q.t === '田园牧场'); return { n, c: Q[i].p(__m.QG) }; });
+  ok(r.n === 3 && r.c === 4, 'four kinds of farm buildings count for 田园牧场: ' + JSON.stringify(r));
+  // a neighbour's farm building: help there and bring home a basket of its produce
+  r = await ev(() => { const g = __g, w = g.nbWorld('mi'), fb = w.objs.filter(o => g.TYPES[o.t].make); if (!fb.length) return { fb: 0 };
+    g.showTown(w); const h = g.nbHelp('mi'); h.left = 5; h.done = []; h.targets = [fb[0].id]; const bub = g.bubbleKind(w, fb[0], Date.now(), h);
+    const g0 = g.S.goods; __m.helpNeighbor(fb[0]); const got = g.S.goods - g0; g.centerOn(fb[0].x + 1, fb[0].y + 1); g.cam.z = 1.4;
+    return { fb: fb.length, kinds: fb.map(o => o.t), bub, got, want: 4 + g.S.level, toast: document.querySelector('#toasts').textContent }; });
+  ok(r.fb >= 1 && r.bub === 'heart' && r.got === r.want && /带回一篮/.test(r.toast), 'helping at a neighbour\'s farm building brings goods home: ' + JSON.stringify(r));
+  await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/m2_neighbour_farm.png` });
+  await ev(() => __g.goHome());
+  // saves: an old save without the counter loads; a farm building without a clock gets one; a stranger's save keeps p
+  r = await ev(() => { const s = JSON.parse(JSON.stringify(__g.S)); delete s.stats.make; const o = s.objs.find(o => o.t === 'coop'); delete o.p;
+    const m = __g.migrate(s), mo = m.objs.find(q => q.id === o.id); return { make: m.stats.make, p: mo.p > 0, n: __m.makeReady(mo) }; });
+  ok(r.make === 0 && r.p && r.n === 0, 'older saves load with farm buildings and the new counter: ' + JSON.stringify(r));
+}
+// a friend's help left on a farm building (hen house…) is used when its goods are ready, with the bonus
+{
+  const r = await ev(() => { const g = __g, S = g.S, N = Math.sqrt(g.TERR.length); let spot = null;
+    for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'coop', x, y)) spot = [x, y];
+    if (!spot) return null; const T = g.TYPES.coop, o = g.addObj('coop', spot[0], spot[1]); o.b = T.steps; o.p = Date.now() - T.every * 1000 - 500;
+    S.hlp = S.hlp || {}; S.hlp[o.id] = { f: 'zhen', n: '阿珍' }; const g0 = S.goods; g.interact(o);
+    return { got: S.goods - g0, base: T.make, used: !S.hlp[o.id] }; });
+  ok(r && r.used && r.got > r.base, 'a help on a hen house is used when eggs are ready: ' + JSON.stringify(r));
 }
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
@@ -595,7 +909,7 @@ await scenario(async () => { const ctx = await browser.newContext(); await ctx.a
 // ---- #14 windows wait for each other instead of replacing one another
 await scenario(async () => { await ev(() => { __g.closeModal(); __g.closeSheet(); });
   const r = await ev(() => { const g = __g, S = g.S, s = __s;
-    S.wheel = { d: 0, s: 0, shown: 0 }; s.openWheel(); S.xp = s.xpNeed(S.level) - 1; s.addXP(5);   // e.g. the wheel's xp prize
+    S.level = Math.min(S.level, 20); S.wheel = { d: 0, s: 0, shown: 0 }; s.openWheel(); S.xp = s.xpNeed(S.level) - 1; s.addXP(5);   // e.g. the wheel's xp prize (below the top level)
     const a = { wheelStill: s.modalCur.kind === 'wheel', lvWaits: s.modalQ.some(e => e.kind === 'lv') };
     s.closeModal(); a.lvNext = s.modalCur && s.modalCur.kind === 'lv' && document.getElementById('modal').textContent.includes(String(S.level)); s.closeModal();
     // a set redeemed: the level-up and the rare building both show, one after the other
@@ -621,6 +935,85 @@ await scenario(async () => { const r = await ev(() => { __g.closeModal(); __g.cl
     return { a: a.length, b: b.length, same: JSON.stringify(back) === snap && JSON.stringify(old) === snap }; });
   ok(z.same && z.b * 3 < z.a, 'save codes are compressed and old codes still read: ' + JSON.stringify(z));
 });
+// ---- friend help left on buildings: NPC helps, using each kind, the avatar badge, friends-list flags, old saves
+// (its own page and fresh town, real clock)
+{
+  const HP = port(8826);
+  await serveGame(HP, { hook: 'window.__h={get S(){return S}, set S(v){S=v}, get HW(){return HW}, TYPES, CROPS, NEIGHBORS, addObj, canPlace, interact, buildStep, dailyGifts, addHelp, helpUse, incomeBonus, migrate, bootWorld, save, closeModal, openSheet, closeSheet, openCard, closeCard, centerOn, cam, nbHelp, nbWorld, showTown, goHome, helpNeighbor, get sheetKind(){return sheetKind}};' });
+  const hc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const hp = await hc.newPage(); hp.on('pageerror', e => errs.push('help: ' + e.message)); hp.on('console', m => { if (m.type() === 'error') errs.push('help: ' + m.text()); });
+  await hp.goto(`http://localhost:${HP}/`); await hp.waitForFunction(() => window.__h && __h.S && __h.HW);
+  const hv = (f, a) => hp.evaluate(f, a);
+  const NPCS = await hv(() => __h.NEIGHBORS.map(n => n.id));
+  const toasts = () => hv(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join(' | '));
+  // a town: a villa (rent ready), a cabin (rent later), a cabin being built, a shop sold out, a shop to stock, three farms
+  const B = await hv(() => { const g = __h, S = g.S, now = Date.now(); g.closeModal();
+    Object.assign(S, { level: 10, coins: 100000, goods: 500, energy: 50 }); S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => g.TYPES[o.t].cat !== 'wild'); g.bootWorld();
+    const mk = (t, x, y, ex) => g.canPlace(g.HW, t, x, y) ? g.addObj(t, x, y, { b: g.TYPES[t].steps || 0, ...ex }).id : null;
+    return { villa: mk('villa', 42, 49, { r: 0 }), cabin: mk('cabin', 45, 49, { r: now + 3600e3 }), site: mk('cabin', 47, 49, { b: 0 }), sold: mk('breakfast', 49, 49, { s: 1, e: 0 }),
+      empty: mk('breakfast', 51, 49, { s: 0, e: 0 }), ripe: mk('farm', 45, 52, { c: 'wheat', p: now - 700e3 }), dead: mk('farm', 47, 52, { c: 'wheat', p: now - 3 * 3600e3 }), bare: mk('farm', 49, 52, { c: null }) }; });
+  ok(Object.values(B).every(Boolean), 'help town built: ' + JSON.stringify(B));
+  // NPC friends leave their daily helps on free buildings (one each here); with no free building left it is coins, as before
+  let r = await hv(() => { const S = __h.S, keep = Math.random; S.hlp = {}; S.gifts = []; S.giftDay = ''; Math.random = () => 0.1; __h.dailyGifts(); Math.random = keep;
+    return { hlp: S.hlp, notes: S.gifts.filter(g => g.note).length }; });
+  const froms = Object.values(r.hlp).map(h => h.f);
+  ok(froms.length === 6 && new Set(froms).size === 6 && froms.every(f => NPCS.includes(f)) && r.notes === 0, 'six NPC friends left a help each: ' + JSON.stringify(r));
+  ok((await toasts()).includes('等 6 位好友来帮过忙：6 座建筑上留了帮忙'), 'NPC help summary toast: ' + await toasts());
+  await hp.screenshot({ path: `${OUT}/h0_help_summary.png` });
+  r = await hv(() => { const S = __h.S, keep = Math.random; S.gifts = []; S.giftDay = ''; Math.random = () => 0.1; __h.dailyGifts(); Math.random = keep;
+    return { n: Object.keys(S.hlp).length, notes: S.gifts.filter(g => g.note).map(g => g.note) }; });
+  ok(r.n === 8 && r.notes.length === 4 && r.notes.every(n => n === '帮你忙了 1 次'), 'no free building left → the old coin thank-you: ' + JSON.stringify(r));
+  // the badges: a friend's avatar with a heart on each helped building
+  await hv(() => { __h.closeSheet(); __h.centerOn(47, 50); __h.cam.z = 1.7; }); await hp.waitForTimeout(1600);   // after the +经验 floats
+  await hp.screenshot({ path: `${OUT}/h1_help_badges.png` });
+  // each kind of use
+  const use = (id) => hv(id => { const S = __h.S, o = S.objs.find(x => x.id === id), b = { c: S.coins, g: S.goods, e: S.energy, b: o.b };
+    __h.interact(o); return { coins: S.coins - b.c, goods: S.goods - b.g, energy: S.energy - b.e, step: (o.b || 0) - (b.b || 0), crop: o.c || null, s: o.s, kept: !!S.hlp[id] }; }, id);
+  const pay = await hv(id => { const o = __h.S.objs.find(x => x.id === id); return Math.round(__h.TYPES.villa.rent * (1 + __h.incomeBonus(o) / 100)); }, B.villa);
+  r = await use(B.villa); ok(r.coins === pay + Math.round(pay * 0.2) && !r.kept, 'villa rent with help: +20%: ' + JSON.stringify(r) + ' pay ' + pay);
+  ok((await toasts()).includes('多收 ' + Math.round(pay * 0.2) + ' 金币'), 'the toast says how much more');
+  const payS = await hv(id => { const o = __h.S.objs.find(x => x.id === id); return Math.round(__h.TYPES.breakfast.income * (1 + __h.incomeBonus(o) / 100)); }, B.sold);
+  r = await use(B.sold); ok(r.coins === payS + 30 && !r.kept, 'small shop with help: at least the old thank-you (10+2×level): ' + JSON.stringify(r) + ' pay ' + payS);
+  r = await use(B.ripe); ok(r.goods === 20 + 4 && !r.crop && !r.kept, 'ripe wheat with help: +20% goods: ' + JSON.stringify(r));
+  r = await use(B.dead); ok(r.goods === 20 && !r.crop && !r.kept, 'withered wheat saved, harvested in full: ' + JSON.stringify(r));
+  ok((await toasts()).includes('救回了枯萎的小麦'), 'the toast says the crop was saved');
+  r = await use(B.site); ok(r.step === 1 && r.energy === 0 && !r.kept, 'a free construction step: ' + JSON.stringify(r));
+  r = await use(B.site); ok(r.step === 1 && r.energy === -1, 'the next step costs energy again: ' + JSON.stringify(r));
+  r = await use(B.empty); ok(r.s === 1 && r.goods < 0 && r.kept, 'a shop to stock: stocked as usual, the help waits: ' + JSON.stringify(r));
+  r = await use(B.cabin); ok(r.coins === 0 && r.kept && await hv(() => !document.querySelector('#card').hidden), 'rent not due: the help waits, the card opens');
+  ok((await hp.textContent('#card')).includes('帮过忙') && (await hp.textContent('#card')).includes('收租时多收 20%，到时候点它就行'), 'card tells about the help: ' + await hp.textContent('#card'));
+  r = await use(B.bare); ok(r.kept, 'an empty farm: the help waits'); await hv(() => __h.closeSheet());
+  // the card's button: a withered crop with a help shows 救回来 instead of 犁地
+  await hv(id => { const o = __h.S.objs.find(x => x.id === id); o.c = 'corn'; o.p = Date.now() - 5 * 3600e3; __h.openCard(o); }, B.bare);
+  ok(await hp.isVisible('#card [data-act=plow]') && (await hp.textContent('#card [data-act=plow]')) === '救回来', 'card: 救回来 button');
+  { const g0 = await hv(() => __h.S.goods); await hp.click('#card [data-act=plow]');
+    r = await hv(([id, g0]) => ({ goods: __h.S.goods - g0, kept: !!__h.S.hlp[id] }), [B.bare, g0]); ok(r.goods === 45 && !r.kept, 'the card button saves the crop: ' + JSON.stringify(r)); }
+  await hv(() => __h.closeCard());
+  // a real friend's name is plain text on the card
+  await hv(id => { const S = __h.S, o = S.objs.find(x => x.id === id); delete S.hlp[id]; __h.addHelp(o, 'u:x', '<img src=x onerror=window.__xss=1>'); __h.openCard(o); }, B.cabin);
+  ok(await hv(() => !document.querySelector('#card img') && !window.__xss) && (await hp.textContent('#card')).includes('<img src=x o'), 'helper name escaped on the card');
+  await hv(() => __h.closeCard());
+  // friends list: NPC friends flag ripe crops and shops to collect among today's hearts; gone once helped
+  await hv(() => __h.openSheet('friends')); await hp.waitForTimeout(150);
+  const flags = await hv(() => [...document.querySelectorAll('#sheetBody .row')].map(r => ({ t: r.querySelector('.t1').textContent, needs: [...r.querySelectorAll('.need')].map(n => n.textContent) })));
+  ok(flags.length === 6 && flags.some(f => f.needs.some(n => /块地熟了|家店没收钱/.test(n))), 'NPC rows flag what needs help: ' + JSON.stringify(flags));
+  await hp.screenshot({ path: `${OUT}/h2_friends_flags.png` });
+  r = await hv(() => { const nb = __h.NEIGHBORS.find(n => __h.nbHelp(n.id).k.replace(/-/g, '')), h = __h.nbHelp(nb.id), c0 = __h.S.coins; __h.showTown(__h.nbWorld(nb.id));
+    for (const id of h.targets) __h.helpNeighbor(__h.nbWorld(nb.id).byId.get(id)); __h.goHome(); __h.closeModal(); __h.openSheet('friends');
+    const row = [...document.querySelectorAll('#sheetBody .row')].find(r => r.textContent.includes(nb.name));
+    return { left: h.left, coins: __h.S.coins - c0, needs: row.querySelectorAll('.need').length, lv: __h.S.level }; });
+  ok(r.left === 0 && r.needs === 0 && r.coins >= 5 * (20 + 5 * 10), 'helping all five clears the flags; helper rewards as before: ' + JSON.stringify(r));
+  await hv(() => __h.closeSheet());
+  // old saves: none of this before → nothing changes; junk in a save's helps is dropped; helps survive a reload
+  r = await hv(() => { const m = __h.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2, r: 0 }, { id: 2, t: 'farm', x: 47, y: 44, b: 0 }, { id: 3, t: 'road', x: 44, y: 46, b: 0 }], owned: Array(121).fill(true), coins: 10, nid: 4, mapv: 3 });
+    const j = __h.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2, r: 0 }, { id: 3, t: 'road', x: 44, y: 46, b: 0 }], owned: Array(121).fill(true), nid: 4, mapv: 3,
+      hlp: { 1: { f: 'u:abc', n: '一二三四五六七八九十十一十二十三' }, 3: { f: 'lin' }, 99: { f: 'zhen' }, abc: 5, 2: null } });
+    return { old: 'hlp' in m, kept: j.hlp }; });
+  ok(r.old === false && JSON.stringify(r.kept) === '{"1":{"f":"u:abc","n":"一二三四五六七八九十十一"}}', 'old saves load; a save\'s helps are cleaned: ' + JSON.stringify(r));
+  { const before = await hv(() => JSON.stringify(__h.S.hlp)); await hv(() => __h.save()); await hp.reload(); await hp.waitForFunction(() => window.__h && __h.S && __h.HW);
+    const after = await hv(() => JSON.stringify(__h.S.hlp)); ok(before === after && after.length > 2, 'helps survive a reload: ' + after); }
+  await hc.close();
+}
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);

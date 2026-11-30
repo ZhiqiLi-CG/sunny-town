@@ -292,6 +292,29 @@ begin
   return 5 - h;
 end $$;
 
+-- >>> 好友帮忙留在建筑上（2026-11-30，同 supabase/migrations/2026-11-30_help_tokens.sql）
+-- 和 st_help 一样计数（同一行 st_daily，每天 5 次），再带上帮的是哪座建筑（p_obj 是对方存档里的建筑编号），
+-- 收件箱里这条消息是 {cat, o}。新版游戏调用它；旧版缓存的游戏继续调用 st_help，照常有效。
+create or replace function public.st_help_at(p_id uuid, p_cat text, p_obj int) returns int
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := public.st_uid(); h int;
+begin
+  if not public.st_is_friend(u, p_id) then raise exception 'not_friend'; end if;
+  if p_cat not in ('house', 'shop', 'farm') then raise exception 'bad_cat'; end if;
+  if p_obj is null or p_obj <= 0 then raise exception 'bad_obj'; end if;
+  insert into public.st_daily (from_id, to_id, day, helps) values (u, p_id, public.st_today(), 1)
+  on conflict (from_id, to_id, day) do update set helps = public.st_daily.helps + 1
+  where public.st_daily.helps < 5
+  returning helps into h;
+  if h is null then return -1; end if;
+  insert into public.st_inbox (to_id, from_id, kind, data)
+  values (p_id, u, 'help', jsonb_build_object('cat', p_cat, 'o', p_obj));
+  return 5 - h;
+end $$;
+revoke execute on function public.st_help_at(uuid, text, int) from public, anon;
+grant execute on function public.st_help_at(uuid, text, int) to authenticated;
+-- <<< 好友帮忙留在建筑上
+
 -- 每天给每位好友送一份礼物；今天已经送过返回 false
 create or replace function public.st_gift(p_id uuid, p_kind text, p_item text default null) returns boolean
 language plpgsql security definer set search_path = '' as $$
