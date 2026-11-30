@@ -179,6 +179,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .cset.ready{box-shadow:0 0 0 3px #F4B21F inset}
 .cset .ch{display:flex;align-items:center;gap:8px}.cset .ch img{width:30px;height:30px}.cset .ch small{margin-left:auto;color:var(--muted);font-size:12px}
 .citems{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.seedg h3 small{font-family:var(--f-body);font-size:12px;font-weight:700;color:var(--muted);margin-left:8px}.seedg h3{margin-top:10px}.row.locked .ava{filter:grayscale(1);opacity:.5}.row.locked .t1{color:var(--muted)}
 .ci{position:relative;display:grid;justify-items:center;gap:2px;font-size:11px;font-weight:700;color:var(--ink);text-align:center}
 .ci img{width:44px;height:44px;border-radius:50%;background:#fff}.ci.miss img{filter:grayscale(1);opacity:.35}.ci.miss span{color:var(--muted)}
 .ci i{position:absolute;top:0;left:calc(50% + 12px);font-style:normal;font-size:10px;font-weight:900;background:#7A4FC2;color:#fff;border-radius:8px;padding:0 4px}
@@ -4162,7 +4163,7 @@ function drawWishwell(x,y,t){
 }
 
 const DRAW = {
-  farm: (o,t)=>drawFarm(o,t),
+  farm: o=>drawFarm(o),
   tree: (o,t)=>drawTree(o.x+0.5,o.y+0.5,1,'#4E9A3E','#6DB858'),
   sakura: (o,t)=>drawTree(o.x+0.5,o.y+0.5,1.05,'#E992B4','#F7C6D8'),
   wild: (o,t)=>drawWild(o),
@@ -8543,27 +8544,259 @@ function drawBridge(o,t){   // old arch bridge over the river; broken in the mid
   ctx.strokeStyle=shade(stone,-0.3); ctx.lineWidth=1.4;
   for (const [a,b] of [[x-0.05,x+w/2-0.2],[x+w/2+0.2,x+w-0.15]]){ const m=(a+b)/2; ctx.beginPath(); const p0=P(a,y+0.85,2), pm=P(m,y+0.85,-4), p1=P(b,y+0.85,2); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(pm[0],pm[1],p1[0],p1[1]); ctx.stroke(); }
 }
-function drawPlant(crop, st, px, py, wither){
-  const [sx,sy]=P(px,py,2);
-  if (wither){ line([sx,sy],[sx-3,sy-6],'#8A6B3F',1.4); line([sx,sy],[sx+3,sy-5],'#8A6B3F',1.4); return; }
-  if (st===0){ ell(sx-2,sy-2,2.2,1.2,'#7CC25C'); ell(sx+2,sy-2.5,2.2,1.2,'#6CB657'); return; }
-  const C=CROPS[crop], g='#5AA645';
-  switch(crop){
-    case 'lettuce': disc(sx,sy-3,2+st*1.3,st===3?'#7CC25C':g); if (st===3) disc(sx,sy-4,3.2,C.col); break;
-    case 'wheat': { const hh=4+st*4, col=st===3?C.col:'#8CC45E'; for (const d of [-2.5,0,2.5]){ line([sx+d,sy],[sx+d*1.2,sy-hh],col,1.3); if (st>=2) ell(sx+d*1.2,sy-hh,1.4,2.8,col); } break; }
-    case 'corn': { const hh=6+st*5; line([sx,sy],[sx,sy-hh],'#4E9A3E',2); ell(sx-3,sy-hh*0.5,4,1.4,g); ell(sx+3,sy-hh*0.65,4,1.4,g); if (st===3) ell(sx+1.5,sy-hh*0.55,2,4,C.col); break; }
-    case 'strawberry': disc(sx,sy-2,2.5+st,'#3F8A3A'); if (st===3){ disc(sx-2,sy-1,1.8,C.col); disc(sx+2,sy-2,1.8,C.col); disc(sx,sy-4,1.6,C.col);} break;
-    case 'pumpkin': ell(sx,sy-1,3+st,1.6+st*0.4,g); if (st===3){ ell(sx,sy-4,6,4.2,C.col); line([sx,sy-8],[sx,sy-6],'#4E7A2E',1.6); } break;
-    case 'grape': line([sx,sy],[sx,sy-14],'#8A5B36',1.4); disc(sx,sy-11,2+st*1.2,g); if (st===3){ for (const [dx,dy] of [[-1.5,-7],[1.5,-7],[0,-5],[0,-9]]) disc(sx+dx,sy+dy,1.7,C.col);} break;
-  }
+/* ---------- crops on the field ----------
+   PLANTS[k](x,y,st,v) paints one plant of crop k standing on the soil at screen point (x,y): st is the growth stage
+   0..3 (3 = ripe) or 'w' (withered), v = i*4+j its place in the 4x4 field (i along x, j along y). A planted field is
+   cached as one sprite per crop, stage and zoom step (drawFarm), so a painter may use a few dozen shapes. Ripe
+   produce is big and in strong colours so a ready field reads at a glance; withered plants keep their shape in
+   browns. A crop without a painter gets plGeneric in its CROPS colour. Helpers are prefixed pl*. */
+const DRY = {l:'#D2BC84', d:'#B09260', s:'#8E7350', f:'#6A4A2E'};   // withered: light leaf, dark leaf, stem, fruit
+function plLeaf(x,y,rx,ry,a,col){ ctx.beginPath(); ctx.ellipse(x,y,rx,ry,a,0,Math.PI*2); ctx.fillStyle=col; ctx.fill(); }
+function plLine(x0,y0,x1,y1,col,lw){ ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.stroke(); }
+function plArc(x0,y0,cx,cy,x1,y1,col,lw){ ctx.beginPath(); ctx.moveTo(x0,y0); ctx.quadraticCurveTo(cx,cy,x1,y1); ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.stroke(); }
+const plShadow = (x,y,r) => ell(x+1.2,y+0.6,r,r*0.42,'rgba(60,34,14,.26)');
+const plShine = (x,y,r) => ell(x,y,r,r*0.66,'rgba(255,255,255,.6)');
+function plSprout(x,y,a,b){ plLine(x,y,x,y-2.2,b,0.9); plLeaf(x-1.9,y-2.6,2.1,1.1,-0.4,a); plLeaf(x+1.9,y-2.9,2.1,1.1,0.4,b); }
+function plClip(x,y,rx,ry,f){ ctx.save(); ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2); ctx.clip(); f(); ctx.restore(); }
+function plBush(x,y,r,h,a,b){ disc(x-r*0.85,y-h,r,a); disc(x+r*0.85,y-h-0.3,r,a); disc(x,y-h-r*0.85,r,b); }   // three-ball shrub
+function plGeneric(col){ return (x,y,st)=>{
+  if (st==='w'){ plBush(x,y,1.8,1.6,DRY.d,DRY.l); return; }
+  if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+  plBush(x,y,1.6+st*0.4,1.4+st*0.6,'#4E9E3E','#6DB851');
+  if (st===3) for (const [dx,dy] of [[-2,-3],[2,-3.6],[0,-5.6]]){ disc(x+dx,y+dy,1.7,col); plShine(x+dx-0.6,y+dy-0.6,0.6); } }; }
+const PLANTS = {
+  lettuce(x,y,st){
+    if (st==='w'){ plShadow(x,y,4); ell(x,y-1.4,4.6,2.2,DRY.d); ell(x-0.6,y-2,3.2,1.5,DRY.l); disc(x+1.6,y-1.6,0.8,DRY.f); return; }
+    if (st===0) return plSprout(x,y,'#8ACB66','#6CB657');
+    if (st===1){ plLeaf(x-2.3,y-1.8,2.6,1.5,-0.4,'#5FAE48'); plLeaf(x+2.3,y-1.9,2.6,1.5,0.4,'#5FAE48'); plLeaf(x,y-3,2.1,1.8,0,'#7CC25C'); return; }
+    if (st===2){ plShadow(x,y,4.4); ell(x,y-2.8,4.8,3.1,'#4E9E3E'); ell(x,y-3.6,3.4,2.4,'#6DB851'); return; }
+    plShadow(x,y,5.6); ell(x,y-3,6,3.6,'#4FA23F');
+    for (const [dx,dy] of [[-4.4,-3.4],[4.4,-3.4],[-2.6,-5.6],[2.6,-5.6],[0,-6.4]]) disc(x+dx,y+dy,2.4,'#6EBF4E');
+    ell(x,y-4.6,3.8,3,'#A6E070'); plShine(x-1.4,y-5.8,1.4);
+  },
+  radish(x,y,st){
+    const L='#4E9E3E', L2='#6DB851', R='#E5486E';
+    if (st==='w'){ plLeaf(x-2.6,y-2.4,1.3,3,-1.1,DRY.l); plLeaf(x+2.6,y-2.2,1.3,3,1.1,DRY.d); disc(x,y-1.4,2.4,'#9E6E62'); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    const h=[0,3,4.2,4.8][st], b=st===3?y-5.2:y-1.2, w=1.2+st*0.25;
+    plLeaf(x-2,b-h*0.8,w,h,-0.45,L); plLeaf(x+2,b-h*0.8,w,h,0.45,L); plLeaf(x,b-h*0.95,w,h*1.05,0,L2);
+    if (st===2) ell(x,y-0.8,2.2,1.3,R);
+    if (st===3){ plShadow(x,y,3.6); plLine(x,y,x+0.4,y+2.2,'#F4E6EA',0.9); disc(x,y-2.6,3.9,R); ell(x+0.6,y-0.6,2.4,1.1,'#C93558'); plShine(x-1.4,y-3.8,1.3); }
+  },
+  wheat(x,y,st,v){
+    const lean=((v*5)%3-1)*0.6;
+    if (st==='w'){ for (const d of [-2.6,0,2.6]) plArc(x+d,y,x+d,y-6,x+d+3.6,y-6.4,DRY.d,1.1); return; }
+    if (st===0){ for (const d of [-1.4,0,1.4]) plLine(x+d,y,x+d*1.6,y-3.6,'#8CC45E',1); return; }
+    const hh=[0,7,11,13.5][st], col=st===3?'#D8B048':'#7DBA52', ear=st===3?'#F2CF5A':'#A8D068';
+    for (const d of [-2.8,-0.9,0.9,2.8]){ const tx=x+d*1.25+lean, ty=y-hh+Math.abs(d)*0.6;
+      plLine(x+d,y,tx,ty,col,1.2);
+      if (st>=2){ plLeaf(tx,ty-1.6,1.45,3,lean*0.15,ear); if (st===3) plLine(tx,ty-4.2,tx+lean*0.6,ty-6.6,'#E9C55A',0.6); } }
+    if (st===3) plShine(x-3.4+lean,y-hh-1.2,0.7);
+  },
+  eggplant(x,y,st){
+    const L='#3F8A3A', L2='#58A54A', E='#5B2B8C';
+    if (st==='w'){ plShadow(x,y,3.6); plLeaf(x-2,y-2,2.8,1.6,-0.5,DRY.d); plLeaf(x+2,y-2.2,2.8,1.6,0.5,DRY.l); plLeaf(x+1.8,y-1,1.2,2.4,0.3,'#5A4050'); return; }
+    if (st===0) return plSprout(x,y,'#6CB657','#4F9E43');
+    if (st===1){ plLeaf(x-2.2,y-2.4,2.6,1.6,-0.5,L); plLeaf(x+2.2,y-2.6,2.6,1.6,0.5,L); plLeaf(x,y-3.8,2.2,1.9,0,L2); return; }
+    plShadow(x,y,4.4); plLine(x,y,x,y-7,'#5E6B3A',1.2);
+    plLeaf(x-3,y-4.4,3.2,1.9,-0.5,L); plLeaf(x+3,y-5,3.2,1.9,0.5,L); plLeaf(x,y-7.6,2.8,2.2,0,L2);
+    if (st===2){ disc(x+1.6,y-6.2,1.2,'#B48AE0'); disc(x+1.6,y-6.2,0.45,'#F4D35E'); plLeaf(x-1.6,y-3,0.9,1.6,0.2,'#8C6BB8'); return; }
+    for (const [dx,dy,s] of [[-2.2,-2.6,1],[2.5,-3.2,0.85]]){ plLeaf(x+dx,y+dy,1.8*s,3.7*s,0.3,E); plLeaf(x+dx-0.7*s,y+dy-0.9*s,0.5*s,1.7*s,0.3,'rgba(255,255,255,.5)'); plLeaf(x+dx+0.9*s,y+dy-3.3*s,1.6*s,0.8*s,0.3,'#4F9E43'); }
+  },
+  carrot(x,y,st){
+    const F='#5DB548', F2='#8FD45C', O='#F07F22';
+    if (st==='w'){ for (const a of [-1.1,-0.3,0.5,1.2]) plLine(x,y-0.6,x+Math.sin(a)*4.4,y-1-Math.cos(a)*2.4,DRY.d,0.9); ell(x,y-0.6,2.2,1.3,'#A8693A'); return; }
+    const n=st===0?3:6, h=[3.2,6,9,11][st];
+    if (st===3) plShadow(x,y,3.4);
+    for (let i=0;i<n;i++){ const a=(i/(n-1)-0.5)*1.6, tx=x+Math.sin(a)*h*0.5, ty=y-1.6-Math.cos(a)*h;
+      plLine(x,y-1.6,tx,ty,st===0?'#7CC25C':F,0.9); if (st>0){ plLeaf(tx,ty,1.5,0.9,a,i%2?F2:F); plLeaf((x+tx)/2,(y-1.6+ty)/2,1.1,0.6,a+0.6,F2); } }
+    if (st===2) ell(x,y-0.9,1.9,1.1,O);
+    if (st===3){ ell(x,y-1.3,3.1,2.1,O); ell(x+0.5,y-0.6,2.4,1.1,'#D2661A'); ell(x-0.9,y-2,1.3,0.7,'#FFB060'); }
+  },
+  corn(x,y,st){
+    const S='#4E9A3E', L='#5FAE48', L2='#7CC25C';
+    if (st==='w'){ plArc(x,y,x+0.5,y-8,x+3.4,y-11,DRY.s,1.6); plLeaf(x-2.4,y-4,3.4,1.1,0.5,DRY.l); plLeaf(x+2.6,y-7,3.4,1.1,-0.4,DRY.d); return; }
+    if (st===0){ plLeaf(x,y-2.6,0.9,2.7,0.15,'#6CB657'); plLeaf(x+1.2,y-1.8,0.7,1.9,0.7,'#8ACB66'); return; }
+    const hh=[0,7,13,17][st];
+    plLine(x,y,x,y-hh,S,1.8);
+    plArc(x,y-hh*0.35,x-3.5,y-hh*0.55,x-5,y-hh*0.3,L,1.6); plArc(x,y-hh*0.55,x+3.6,y-hh*0.75,x+5.2,y-hh*0.5,L2,1.6);
+    if (st>=2) plArc(x,y-hh*0.8,x-3,y-hh,x-4.4,y-hh*0.82,L,1.4);
+    if (st===3){ plShadow(x,y,3); for (const d of [-1.6,0,1.6]) plLine(x,y-hh,x+d,y-hh-3,'#D9B45A',0.8);
+      plLeaf(x+2.2,y-hh*0.5,1.9,3.9,0.35,'#F2CF3E'); plShine(x+1.7,y-hh*0.5-1.6,0.6); plLeaf(x+3,y-hh*0.5+1,1.2,3.4,0.4,'#7DBE55');
+      plLeaf(x-2,y-hh*0.7,1.6,3.3,-0.35,'#F2CF3E'); plLeaf(x-2.7,y-hh*0.7+0.9,1,2.8,-0.4,'#7DBE55'); }
+  },
+  tomato(x,y,st){
+    const L='#4A963E', L2='#64AE4E';
+    if (st!==0) plLine(x+1.4,y+0.4,x+1.4,y-14,'#A0764A',1.3);   // the stake
+    if (st==='w'){ plArc(x,y,x-1,y-6,x+1.4,y-9,DRY.s,1.2); plLeaf(x-2,y-4,2.4,1.2,0.9,DRY.l); plLeaf(x+2.6,y-6.4,2.4,1.2,-0.8,DRY.d); disc(x-1.2,y-2.4,1.4,'#7A3A2A'); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    const hh=st===1?6:12;
+    plArc(x,y,x-1.4,y-hh*0.5,x+1.2,y-hh,'#4E8A36',1.2);
+    plLeaf(x-2,y-hh*0.35,2.4,1.4,-0.4,L); plLeaf(x+2.6,y-hh*0.55,2.4,1.4,0.4,L2); plLeaf(x-1.6,y-hh*0.8,2.2,1.3,-0.3,L2); plLeaf(x+1.6,y-hh,2,1.3,0.3,L);
+    if (st===1) return;
+    plShadow(x,y,3.4);
+    if (st===2){ for (const [dx,dy] of [[-2,-4.4],[1.4,-7]]) disc(x+dx,y+dy,1.4,'#9ACD5A'); disc(x+0.6,y-10.4,0.9,'#F4D35E'); return; }
+    for (const [dx,dy,r] of [[-2.2,-4.2,2.4],[1.6,-6.6,2.2],[-1.4,-9.2,2],[2.6,-2.8,1.9]]){ disc(x+dx,y+dy,r,'#E8452F'); plShine(x+dx-r*0.35,y+dy-r*0.4,r*0.32); plLeaf(x+dx,y+dy-r*0.9,0.9,0.4,0,'#3F8A3A'); }
+  },
+  strawberry(x,y,st){
+    const L='#3F8A3A', L2='#55A245', R='#E2434B';
+    if (st!==0) ell(x,y-0.4,5.2,2.3,st==='w'?'#C9B27E':'#E8D49A');   // straw mulch under the plant
+    if (st==='w'){ disc(x-1.4,y-2,2,DRY.d); disc(x+1.6,y-2.2,2,DRY.l); disc(x,y-3.4,1.6,DRY.d); disc(x+0.4,y-1,1,'#6E2E2A'); return; }
+    if (st===0) return plSprout(x,y,'#6CB657','#4F9E43');
+    const r=st===1?1.9:2.5;
+    disc(x-r,y-r*0.9,r,L); disc(x+r,y-r,r,L); disc(x,y-r*1.9,r,L2);
+    if (st===1) return;
+    if (st===2){ for (const [dx,dy] of [[-1.8,-1.4],[2,-3.6]]){ disc(x+dx,y+dy,1,'#FFFFFF'); disc(x+dx,y+dy,0.4,'#F4C430'); } return; }
+    plShadow(x,y,3.6);
+    for (const [dx,dy,s] of [[-2.4,-1.4,1],[2.4,-1.8,1],[0,-3.8,0.9]]){ const cx=x+dx, cy=y+dy;
+      ctx.beginPath(); ctx.moveTo(cx-2.3*s,cy-1.2*s); ctx.quadraticCurveTo(cx-2.5*s,cy+1.4*s,cx,cy+2.7*s); ctx.quadraticCurveTo(cx+2.5*s,cy+1.4*s,cx+2.3*s,cy-1.2*s); ctx.quadraticCurveTo(cx,cy-2.4*s,cx-2.3*s,cy-1.2*s); ctx.fillStyle=R; ctx.fill();
+      plLeaf(cx,cy-1.6*s,1.9*s,0.7*s,0,'#3F8A3A'); disc(cx-0.9*s,cy-0.2*s,0.6*s,'rgba(255,255,255,.55)'); disc(cx+0.8*s,cy+0.7*s,0.3,'#FCE38A'); disc(cx-0.3*s,cy+1.5*s,0.3,'#FCE38A'); }
+  },
+  blueberry(x,y,st){
+    const L='#356F42', L2='#4C8C50', B='#3F5FC4';
+    if (st==='w'){ for (const a of [-0.7,0,0.7]) plLine(x,y,x+Math.sin(a)*4.4,y-6-Math.cos(a)*1.6,DRY.s,0.9); disc(x-2,y-5,0.9,'#4A4A5E'); disc(x+1.6,y-6.4,0.9,'#4A4A5E'); return; }
+    if (st===0){ plLine(x,y,x,y-3.4,'#7A5C3A',0.9); plLeaf(x-1.4,y-3,1.5,0.8,-0.5,'#5FAE48'); plLeaf(x+1.4,y-3.6,1.5,0.8,0.5,'#4F9E43'); return; }
+    const r=st===1?2.3:3, h=st===1?3.4:5.2;
+    plShadow(x,y,r+1.2); plLine(x,y,x,y-h,'#6E5236',1.1); plBush(x,y,r,h,L,L2);
+    if (st===2) for (const [dx,dy] of [[-2,-4.4],[1.8,-6.4],[-0.4,-8.2]]) disc(x+dx,y+dy,0.8,'#E8F2DA');
+    if (st===3) for (const [cx,cy] of [[-2.6,-4.4],[2,-5.4],[-0.4,-8.6]]) for (const [dx,dy] of [[0,0],[1.5,0.5],[0.6,1.6]]){ disc(x+cx+dx,y+cy+dy,1.4,B); disc(x+cx+dx-0.45,y+cy+dy-0.45,0.45,'#AFC2F4'); }
+  },
+  potato(x,y,st){
+    const L='#5FA84A', L2='#7BBE57';
+    if (st==='w'){ plLeaf(x-1.6,y-1.6,3,1.2,-0.3,DRY.d); plLeaf(x+1.8,y-1.8,3,1.2,0.3,DRY.l); ell(x+0.6,y+1.4,2,1.3,'#9C7A4A'); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    const r=st===1?1.8:2.4;
+    disc(x-r,y-r,r,L); disc(x+r,y-r*1.1,r,L); disc(x-r*0.4,y-r*2.1,r,st===3?'#A9BE55':L2); disc(x+r*0.7,y-r*2.2,r*0.9,st===3?'#C2C25E':L);
+    if (st===2) for (const [dx,dy] of [[-1.6,-4.6],[1.8,-5.4],[0,-6.2]]){ disc(x+dx,y+dy,0.95,'#F1E8FF'); disc(x+dx,y+dy,0.35,'#F4C430'); }
+    if (st===3) for (const [dx,dy,rx] of [[-3,1.2,2.5],[2.7,1.6,2.3],[-0.2,2.8,2.1]]){ ell(x+dx+0.4,y+dy+0.5,rx,rx*0.64,'#A87C45'); ell(x+dx,y+dy,rx,rx*0.66,'#E8C584'); disc(x+dx-rx*0.4,y+dy-0.2,0.35,'#A87C45'); disc(x+dx+rx*0.35,y+dy+0.3,0.35,'#A87C45'); plShine(x+dx-rx*0.35,y+dy-rx*0.3,rx*0.3); }
+  },
+  sunflower(x,y,st){
+    const S='#4E8A36', L='#5FAE48', L2='#7CC25C';
+    if (st==='w'){ plArc(x,y,x+0.4,y-10,x+3,y-11.4,DRY.s,1.4); plLeaf(x-2.4,y-5,2.6,1.2,0.6,DRY.l); disc(x+3.4,y-10,2.4,DRY.f);
+      for (let i=0;i<5;i++){ const a=Math.PI*(0.15+i*0.18); plLeaf(x+3.4+Math.cos(a)*2.9,y-10+Math.sin(a)*2.9,0.7,1.5,a+Math.PI/2,DRY.l); } return; }
+    if (st===0){ plLine(x,y,x,y-2.6,'#6CA34A',0.9); disc(x-1.6,y-3,1.4,'#8ACB66'); disc(x+1.6,y-3.2,1.4,'#7CC25C'); return; }
+    const hh=[0,8,13,17][st];
+    plLine(x,y,x,y-hh,S,1.6); plLeaf(x-2.8,y-hh*0.35,3,1.7,-0.5,L); plLeaf(x+2.8,y-hh*0.5,3,1.7,0.5,L2);
+    if (st>=2) plLeaf(x-2.4,y-hh*0.7,2.4,1.4,-0.4,L2);
+    if (st===2){ disc(x,y-hh-1,2.2,'#6EA84A'); for (const a of [-0.9,0,0.9]) plLeaf(x+Math.sin(a)*1.8,y-hh-1-Math.cos(a)*1.8,0.7,1.4,a,'#8ACB66'); return; }
+    if (st===1) return;
+    const cy=y-hh-1.6; plShadow(x,y,2.6);
+    for (let i=0;i<10;i++){ const a=i/10*Math.PI*2; plLeaf(x+Math.cos(a)*3.7,cy+Math.sin(a)*3.5,1.2,2.4,a+Math.PI/2,i%2?'#F7C431':'#F2B21F'); }
+    disc(x,cy,2.8,'#7A4A22'); disc(x-0.7,cy-0.7,1.3,'#9A6232');
+  },
+  pumpkin(x,y,st){
+    const L='#5AA645', L2='#74B957', O='#F08A2C';
+    if (st==='w'){ ell(x,y-1.8,4.8,2.6,'#8A5A32'); ell(x-1.4,y-2.6,1.6,0.8,'#A0703F'); plLeaf(x-4,y-1,2.4,1.2,-0.3,DRY.d); return; }
+    if (st===0){ plLine(x,y,x,y-1.8,'#6CA34A',0.9); disc(x-1.8,y-2.2,1.6,'#7CC25C'); disc(x+1.8,y-2.5,1.6,'#6CB657'); return; }
+    const r=st===1?2.3:3;
+    disc(x-r*1.1,y-r*0.7,r,L); disc(x+r*1.1,y-r*0.8,r,L2); disc(x,y-r*1.4,r*0.9,L);
+    plArc(x+r*1.6,y-r,x+r*2.4,y-r*2,x+r*1.7,y-r*2.4,'#6CA34A',0.7);   // tendril
+    if (st===1) return;
+    if (st===2){ ell(x+0.4,y-1.2,2.6,1.9,'#8DBF4A'); disc(x-2,y-4.6,1.2,'#F4C430'); return; }
+    plShadow(x,y,5.4); ell(x,y-3.8,6,4.2,O);
+    ctx.strokeStyle='#C96A1C'; ctx.lineWidth=0.8; for (const k of [-1,1]){ ctx.beginPath(); ctx.ellipse(x+k*2.4,y-3.8,2.2,4,0,0,Math.PI*2); ctx.stroke(); }
+    plShine(x-3.4,y-5.4,1.2); plLine(x,y-7.6,x+0.9,y-9.6,'#5E7A2E',1.6);
+  },
+  pineapple(x,y,st){
+    const L='#5E9A6B', L2='#4C8A5C';
+    const spikes=(n,h,a,b)=>{ for (let i=0;i<n;i++){ const q=(i/(n-1)-0.5)*2.4; ctx.beginPath(); ctx.moveTo(x-1,y-0.6); ctx.lineTo(x+Math.sin(q)*h*0.8,y-1-Math.cos(q)*h); ctx.lineTo(x+1,y-0.6); ctx.closePath(); ctx.fillStyle=i%2?a:b; ctx.fill(); } };
+    if (st==='w'){ spikes(5,4,DRY.l,DRY.d); ell(x,y-3.4,2,2.6,DRY.f); return; }
+    if (st===0) return spikes(3,3,'#7AB27F',L);
+    spikes(st===1?6:8, st===1?5.5:7.5, L, L2);
+    if (st===2){ ell(x,y-3.6,1.5,2.2,'#D9567A'); return; }
+    if (st===1) return;
+    plShadow(x,y,3.6); const cy=y-6.8;
+    ell(x,cy,3.6,4.7,'#F2B530');
+    plClip(x,cy,3.6,4.7,()=>{ ctx.strokeStyle='#C98A1F'; ctx.lineWidth=0.6; ctx.beginPath(); for (let k=-6;k<=6;k+=2.2){ ctx.moveTo(x+k-4,cy-5); ctx.lineTo(x+k+4,cy+5); ctx.moveTo(x+k+4,cy-5); ctx.lineTo(x+k-4,cy+5); } ctx.stroke(); });
+    plShine(x-1.3,cy-1.8,1.1);
+    for (const [a,h] of [[-0.6,3.6],[0,4.8],[0.6,3.6]]){ ctx.beginPath(); ctx.moveTo(x-1,cy-4); ctx.lineTo(x+Math.sin(a)*h,cy-4.2-Math.cos(a)*h); ctx.lineTo(x+1,cy-4); ctx.fillStyle='#3F8A4E'; ctx.fill(); }
+  },
+  watermelon(x,y,st,v){
+    const L='#4E9E3E', L2='#6DB851';
+    const melon=(cx,cy,rx,ry)=>{ ell(cx,cy,rx,ry,'#3E9640'); plClip(cx,cy,rx,ry,()=>{ ctx.strokeStyle='#1F5E25'; ctx.lineWidth=Math.max(0.6,ry*0.22);
+      for (const k of [-0.7,-0.25,0.25,0.7]){ ctx.beginPath(); ctx.moveTo(cx-rx,cy+k*ry*0.3); ctx.quadraticCurveTo(cx,cy+k*ry*1.9,cx+rx,cy+k*ry*0.3); ctx.stroke(); } }); plShine(cx-rx*0.4,cy-ry*0.5,rx*0.24); };
+    if (st==='w'){ plLeaf(x-3,y-1.4,2.6,1.2,-0.3,DRY.l); ell(x+0.4,y-2,4.4,2.8,'#8C8A4E'); plLine(x-1,y-3.4,x+1.6,y-1.4,'#5E5A34',0.7); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    const r=st===1?2.2:2.8;
+    disc(x-r*1.2,y-r*0.6,r,L); disc(x+r*1.2,y-r*0.8,r,L2); disc(x+r*0.2,y-r*1.6,r*0.9,L);
+    plArc(x-r*1.8,y-r,x-r*2.6,y-r*2,x-r*1.9,y-r*2.4,'#6CA34A',0.7);
+    if (st===1) return;
+    if (st===2) return melon(x+0.6,y-1.6,2.9,1.9);
+    plShadow(x,y,6);
+    if (v===6 || v===9){   // a couple of melons are cut open
+      ell(x,y-2.4,5.6,3.2,'#3E9640'); ell(x,y-3,5,2.5,'#F4F0C8'); ell(x,y-3.1,4.3,2,'#E8454F');
+      for (const [dx,dy] of [[-2,-3.4],[0,-2.6],[2,-3.4],[-1,-3.9],[1,-3.9]]) ell(x+dx,y+dy,0.4,0.6,'#2B2B2B'); return; }
+    melon(x,y-3,6.2,4.1);
+  },
+  grape(x,y,st,v){
+    plLine(x,y+0.4,x,y-15,'#8A5B36',1.6);   // trellis post, with a wire to the next post along x
+    if ((v>>2)<3) plLine(x,y-13.4,x+TW*0.24,y-13.4+TH*0.24,'#B9A58A',0.6);
+    if (st==='w'){ disc(x-1.6,y-12,2.6,DRY.d); disc(x+1.8,y-12.6,2.4,DRY.l); for (const [dx,dy] of [[-1,-8.6],[0.4,-7.4],[1.4,-8.8]]) disc(x+dx,y+dy,1.1,'#4A3446'); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    if (st===1){ plArc(x,y,x+2.4,y-4,x,y-8,'#6E8A3A',1); disc(x-1.6,y-6,1.9,'#5FAE48'); disc(x+1.8,y-8.2,1.9,'#7CC25C'); return; }
+    disc(x-2.6,y-12.6,3,'#4E9E3E'); disc(x+2.6,y-13,3,'#5FAE48'); disc(x,y-14.6,2.8,'#6DB851');
+    const C=st===3?'#6B3FA8':'#A9D46A', H=st===3?'#A98BE0':'#D6EE9E', s=st===3?1:0.7;
+    for (const cx of [-2.5,2.3]) for (const [dx,dy] of [[-1.4,0],[0,0],[1.4,0],[-0.7,1.4],[0.7,1.4],[0,2.8]]){ const px=x+cx+dx*s, py=y-10.6+dy*s; disc(px,py,1.5*s,C); disc(px-0.45*s,py-0.45*s,0.5*s,H); }
+  },
+  cotton(x,y,st){
+    const L='#4E8F43', L2='#6AA852', ST='#8A5A3C';
+    if (st==='w'){ for (const a of [-0.6,0.1,0.7]) plLine(x,y,x+Math.sin(a)*4,y-7-Math.cos(a),'#8A7A64',0.9); disc(x-2,y-6.6,1.4,'#B9B2A2'); disc(x+2.4,y-7,1.4,'#B0A898'); return; }
+    if (st===0) return plSprout(x,y,'#7CC25C','#5FAE48');
+    const h=st===1?4:8;
+    for (const a of [-0.6,0,0.6]) plLine(x,y,x+Math.sin(a)*3.6,y-h-Math.cos(a)*1.2,ST,0.9);
+    if (st<3){ disc(x-2.2,y-h+0.6,2.2,L); disc(x+2.2,y-h,2.2,L2); disc(x,y-h-1.6,2,L); if (st===2){ disc(x-1.4,y-h-1.4,1,'#F6D2E0'); disc(x+2,y-h-0.6,0.9,'#FBEFC0'); } return; }
+    plShadow(x,y,3.8); disc(x-2.8,y-5,1.4,'#5E8F45'); disc(x+2.6,y-4.4,1.3,'#6E9A4C');
+    for (const [dx,dy] of [[-2.6,-8],[2.4,-8.6],[0,-10.6],[-0.6,-6],[3,-5.6]]){ const bx=x+dx, by=y+dy;
+      plLeaf(bx,by+1.1,1.6,0.7,0,'#7A4A30'); disc(bx-0.9,by,1.45,'#E9E5DC'); disc(bx+0.9,by,1.45,'#F4F1EA'); disc(bx,by-0.9,1.5,'#FFFFFF'); }
+  },
+  rice(x,y,st){
+    ell(x,y-0.2,3.8,1.5,'rgba(255,255,255,.3)');   // ripple on the flooded paddy
+    if (st==='w'){ for (const d of [-2,-0.7,0.7,2]) plArc(x+d*0.4,y,x+d,y-4,x+d*2.4,y-4.4,'#9E906A',0.9); return; }
+    const h=[3.6,7,10,11][st], n=st===0?4:6;
+    for (let k=0;k<n;k++){ const a=(k/(n-1)-0.5)*1.1; plLine(x+Math.sin(a)*0.6,y,x+Math.sin(a)*h*0.5,y-Math.cos(a)*h,st===3?'#A8B84E':k%2?'#5DAA48':'#7CC25C',0.9); }
+    if (st<2) return;
+    const col=st===3?'#EBC24A':'#B5D36A', lw=st===3?1.9:1.1;
+    for (const s of [-1,0.2,1]){ const x0=x+s*1.2, y0=y-h+1; plArc(x0,y0,x0+s*2.6+0.4,y0-2.6,x0+s*4+0.6,y0+2.2,col,lw); if (st===3) disc(x0+s*4+0.6,y0+2.2,0.9,'#F4D46A'); }
+  },
+  tea(x,y,st){
+    const D='#2E6E3A', M='#3F8A47';
+    if (st==='w'){ plShadow(x,y,4); ell(x,y-2.8,4.8,3.2,'#8C7A4A'); ell(x-0.8,y-3.8,3,1.6,'#A8955E'); return; }
+    if (st===0){ plLine(x,y,x,y-3.4,'#7A5C3A',0.9); plLeaf(x-1.4,y-3.2,1.6,0.8,-0.5,'#4F9E43'); plLeaf(x+1.4,y-3.8,1.6,0.8,0.5,'#3F8A3A'); return; }
+    const rx=[0,3.6,5,5.8][st], ry=[0,2.6,3.4,3.8][st];
+    plShadow(x,y,rx); ell(x,y-ry,rx,ry,D); ell(x,y-ry*1.4,rx*0.92,ry*0.62,M);   // a clipped, flat-topped bush
+    if (st===3) for (const [dx,dy,a] of [[-3.8,-5.6,-0.4],[-1.8,-6.6,-0.2],[0.6,-7,0.1],[2.9,-6.4,0.3],[4.2,-5.2,0.5],[-2.6,-4.6,-0.3],[1.6,-5.4,0.2],[-0.4,-5.8,0]]) plLeaf(x+dx,y+dy,1.4,0.85,a,'#B4EA62');
+  },
+};
+function drawPlant(crop, st, px, py, wither, v){
+  const [sx,sy]=P(px,py,2), f=PLANTS[crop] || (PLANTS[crop]=plGeneric(CROPS[crop].col));
+  f(sx,sy,wither?'w':st,v||0);
 }
-function drawFarm(o,t){
-  const x=o.x,y=o.y;
+// the field and its 16 plants, drawn back to front; st is the stage, w withered (drawFarm caches this per crop and stage)
+function farmField(x,y,crop,st,w){
   box(x+0.06,y+0.06,x+1.94,y+1.94,0,2,'#9A6A43');
-  for (let i=0;i<4;i++){ const yy=y+0.28+i*0.48; line(P(x+0.15,yy,2.1),P(x+1.85,yy,2.1),'#7C5333',2); }
-  if (!o.c) return;
-  const st=cropStage(o,t), w=cropState(o,t)==='wither';
-  for (let s=0;s<=6;s++) for (let i=0;i<4;i++){ const j=s-i; if (j<0||j>3) continue; drawPlant(o.c, st, x+0.28+i*0.48, y+0.28+j*0.48, w); }
+  const wet=crop==='rice';   // a flooded paddy
+  if (wet) poly(topQ(x+0.14,y+0.14,x+1.86,y+1.86,2.02),'#86BBC4');
+  for (let i=0;i<4;i++){ const yy=y+0.28+i*0.48; line(P(x+0.15,yy,2.1),P(x+1.85,yy,2.1),wet?'rgba(124,83,51,.45)':'#7C5333',wet?1.4:2); }
+  if (!crop) return;
+  ctx.lineCap='round';
+  for (let s=0;s<=6;s++) for (let i=0;i<4;i++){ const j=s-i; if (j<0||j>3) continue; drawPlant(crop, st, x+0.28+i*0.48, y+0.28+j*0.48, w, i*4+j); }
+  ctx.lineCap='butt';
+}
+// One drawImage per field: the field is cached as a sprite per crop, stage and zoom step, so many farms stay cheap.
+// (t is the animation clock in seconds; crop growth goes by the wall clock.)
+function drawFarm(o){
+  const now=Date.now(), c=o.c && CROPS[o.c] ? o.c : null, w=!!c && cropState(o,now)==='wither', st=c && !w ? cropStage(o,now) : 0;
+  if (!o.id || o.pv) return farmField(o.x,o.y,c,st,w);   // ghost and previews: draw directly
+  const S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key='fm|'+(c||'')+'|'+(w?'w':st)+'|'+S;
+  let sp=SPRITES.get(key);
+  if (!sp){
+    if (SPRITES.size>900) SPRITES.clear();
+    const l=-TW-6, r=TW+6, tp=-34, bt=2*TH+8;
+    const cn=document.createElement('canvas'); cn.width=Math.ceil((r-l)*S); cn.height=Math.ceil((bt-tp)*S);
+    const keep=ctx; ctx=cn.getContext('2d'); ctx.setTransform(S,0,0,S,-l*S,-tp*S); ctx.lineJoin='round';
+    farmField(0,0,c,st,w); ctx=keep; sp={c:cn,l,tp,w:r-l,h:bt-tp}; SPRITES.set(key,sp);
+  }
+  const [ox,oy]=P(o.x,o.y); ctx.drawImage(sp.c,ox+sp.l,oy+sp.tp,sp.w,sp.h);
 }
 /* ================= 农产建筑 countryside production buildings =================
    TYPES with make (cat 'farm', content.js) produce `make` goods every `every` seconds on their own, without seeds, and keep
@@ -10247,6 +10480,113 @@ function iconURL(k, set){   // a collection icon as an image for the panels
   if (f[k]) f[k]([48,48],2.6); else { disc(48,48,30,'#E9DFF7'); ctx.fillStyle='#7A4FC2'; ctx.font='900 40px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('?',48,50); }
   ctx=keep; return iconURLs[key]=c.toDataURL();
 }
+// ---- crop icons for the seed sheet: CROP_ICONS[k](c,s) draws crop k's produce centred at c, s=1 fits 32x32 (same frame and
+// helpers as ITEM_ICONS). cropIconURL(k) puts it on a tinted badge and caches it as an image; a crop without a
+// painter gets a badge in its CROPS colour with the first character of its name.
+const icLeafP = (x,y,len,w,a) => { ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(w,-len*0.5,0,-len); ctx.quadraticCurveTo(-w,-len*0.5,0,0); ctx.closePath(); ctx.restore(); };   // pointed leaf from (x,y)
+const CROP_ICONS = {
+  lettuce:(c,s)=>icT(c,s,()=>{
+    icBody(()=>icCircP(0,2,12.5),'#4FA23F',1.6,1.2);
+    for (const [x,y,r] of [[-6,-1,6],[6,-1,6],[0,-5,6.5],[-3.5,5,6],[3.5,5,6]]) icBody(()=>icCircP(x,y,r),'#6DBF4E',1,1);
+    icBody(()=>icCircP(0,0.5,5.8),'#B4E57E',1,1);
+    for (const a of [-2.4,-1.6,-0.8,0.8,1.6,2.4]) { ctx.beginPath(); ctx.moveTo(Math.sin(a)*3,0.5-Math.cos(a)*3); ctx.lineTo(Math.sin(a)*10,0.5-Math.cos(a)*9); icStroke('rgba(60,130,50,.55)',0.9); }
+    icHi(-3,-2.6,1.5,2.4,-0.5); }),
+  radish:(c,s)=>icT(c,s,()=>{
+    icBody(()=>icLeafP(-1,-2,13,4.4,-0.45),'#4E9E3E',0.8,0.6); icBody(()=>icLeafP(1,-2,13,4.4,0.45),'#5FAE48',0.8,0.6); icBody(()=>icLeafP(0,-2,14,4,0),'#6DB851',0.8,0.6);
+    ctx.beginPath(); ctx.moveTo(0,10); ctx.quadraticCurveTo(0.6,13.5,1.6,15.5); icStroke('#F1D4DC',1.4);
+    icBody(()=>icCircP(0,3.5,8.8),'#E5486E',2,1.6); ell(0.6,9.6,3.4,2,'#F7DDE5');
+    icHi(-3.4,0.6,1.7,2.8,-0.4); }),
+  wheat:(c,s)=>icT(c,s,()=>{
+    const st=[[-7,-6],[-3.5,-9],[0,-11],[3.5,-9],[7,-6]];
+    for (const [x,y] of st){ ctx.beginPath(); ctx.moveTo(x*0.15,14); ctx.lineTo(x,y+4); icStroke('#C99A3A',1.3); }
+    for (const [x,y] of st){ const a=x*0.07;
+      icRot(x,y,a,()=>{ icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,0,2.6,5.4,0,0,Math.PI*2); },'#F2CF5A',0.8,0.8); ctx.beginPath(); ctx.moveTo(0,-5); ctx.lineTo(0,-9); icStroke('#E0B848',0.7);
+        for (const k of [-2.5,0,2.5]){ ctx.beginPath(); ctx.moveTo(-2.4,k); ctx.lineTo(2.4,k-1); icStroke('rgba(185,135,40,.55)',0.6); } }); }
+    icRR(-4.2,6,8.4,2.6,1.2,'#C0563A'); }),
+  eggplant:(c,s)=>icT(c,s,()=>{ ctx.rotate(-0.55);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(0,-9); ctx.bezierCurveTo(6,-9,8,4,7,9); ctx.bezierCurveTo(6,15,-6,15,-7,9); ctx.bezierCurveTo(-8,4,-6,-9,0,-9); ctx.closePath(); },'#6B3A9E',1.8,1.2,'#4A2470');
+    icHi(-3.2,1,1.4,4.6,0.05);
+    poly([[-5.5,-7],[0,-12],[5.5,-7],[2.5,-5.5],[0,-7.5],[-2.5,-5.5]],'#4E9E43');
+    icRR(-1.2,-16,2.4,5,1,'#5E7A2E'); }),
+  carrot:(c,s)=>icT(c,s,()=>{ ctx.rotate(-0.5);
+    for (const [a,l] of [[-0.5,10],[0,12],[0.5,10]]){ icBody(()=>icLeafP(0,-6,l,3.2,a),'#5DB548',0.6,0.6); }
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-5.6,-6); ctx.quadraticCurveTo(0,-9,5.6,-6); ctx.quadraticCurveTo(4,4,1,13.5); ctx.quadraticCurveTo(0,15,-1,13.5); ctx.quadraticCurveTo(-4,4,-5.6,-6); ctx.closePath(); },'#F07F22',1.6,1,'#C9611A');
+    for (const [y,w] of [[-1.5,3.2],[3,2.6],[7.5,1.8]]){ ctx.beginPath(); ctx.moveTo(-w,y); ctx.lineTo(w*0.2,y+0.6); icStroke('rgba(150,70,15,.55)',0.9); }
+    icHi(-2.6,-2.6,1.2,3.4,0.1); }),
+  corn:(c,s)=>icT(c,s,()=>{ ctx.rotate(-0.35);
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,-2,5.8,11.5,0,0,Math.PI*2); },'#F2CF3E',1.4,1,'#D9AE2A');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0,-2,5.8,11.5,0,0,Math.PI*2); ctx.clip(); for (let r=-12;r<=9;r+=2.6) for (let k=-1;k<=1;k++) disc(k*2.5,r,1,'rgba(255,236,150,.9)'); ctx.restore();
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-6.5,2); ctx.quadraticCurveTo(-4,12,0,15); ctx.quadraticCurveTo(-1.5,6,-1,-2); ctx.closePath(); },'#6AAE47',0.8,0.6);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(6.5,0); ctx.quadraticCurveTo(4,12,0,15); ctx.quadraticCurveTo(2,6,2.5,-3); ctx.closePath(); },'#7DBE55',0.8,0.6);
+    icHi(-2.4,-6,1.1,3.6,0); }),
+  tomato:(c,s)=>icT(c,s,()=>{
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,2.5,12,10.2,0,0,Math.PI*2); },'#E8452F',2,1.6,'#B92E1E');
+    icStarP(0,-6.5,6.6,2.4,1,0.6,5); icFill('#3F8A3A'); icRR(-1,-11.5,2,4.5,1,'#4E7A2E');
+    icHi(-5.4,-1,2.2,3.4,-0.7); }),
+  strawberry:(c,s)=>icT(c,s,()=>{
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-11,-4); ctx.quadraticCurveTo(-11.5,6,0,14.5); ctx.quadraticCurveTo(11.5,6,11,-4); ctx.quadraticCurveTo(0,-10,-11,-4); ctx.closePath(); },'#E2434B',2,1.6,'#B52A35');
+    for (const [x,y] of [[-6,-1],[-1,-2],[4,-1],[-3.5,3.5],[1.5,3.5],[6,3],[-1,8],[3,8]]) ell(x,y,0.7,1.1,'#FCE38A');
+    icStarP(0,-6.5,7.5,2.8,1,0.6,6); icFill('#3F8A3A'); icRR(-1,-12,2,4.5,1,'#4E7A2E');
+    icHi(-5.6,1,1.4,3,-0.4); }),
+  blueberry:(c,s)=>icT(c,s,()=>{
+    icBody(()=>icLeafP(3,-6,11,4,0.9),'#4C8C50',0.6,0.6);
+    for (const [x,y,r] of [[-5,3.5,6.6],[5.5,4.5,6],[-0.5,-4,6.4]]){ icBody(()=>icCircP(x,y,r),'#3F5FC4',1.6,1.2,'#2C4296');
+      icStarP(x+r*0.15,y-r*0.2,1.9,0.8,0.3,0.2,5); icFill('#2C3F86'); icHi(x-r*0.45,y-r*0.45,r*0.2,r*0.32,-0.6); } }),
+  potato:(c,s)=>icT(c,s,()=>{
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(6.5,6.5,5.4,4.2,0.3,0,Math.PI*2); },'#D9AE6E',1.2,1,'#A87C45');
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(-2,-0.5,11,8.2,-0.35,0,Math.PI*2); },'#E2BC7C',1.8,1.4,'#B08550');
+    for (const [x,y] of [[-6,-2],[1,-4.5],[-1,3],[4.5,1]]){ ctx.beginPath(); ctx.arc(x,y,1.1,0.3,Math.PI-0.3); icStroke('#A87C45',0.9); }
+    icHi(-6,-4,1.6,2.8,-0.9); }),
+  sunflower:(c,s)=>icT(c,s,()=>{
+    for (let i=0;i<12;i++){ const a=i/12*Math.PI*2; icRot(Math.cos(a)*9,Math.sin(a)*9,a+Math.PI/2,()=>{ ctx.beginPath(); ctx.ellipse(0,0,2.9,5.4,0,0,Math.PI*2); icFill(i%2?'#F7C431':'#F2B21F'); }); }
+    icBody(()=>icCircP(0,0,6.6),'#7A4A22',1.2,1,'#5A3416');
+    for (const [x,y] of [[-2.5,-2],[0.5,-3],[3,-1],[-3,1.5],[0,0.5],[2.6,2.4],[-0.6,3.6]]) disc(x,y,0.7,'#4A2A10');
+    icHi(-2.4,-3,1.3,0.8,-0.5); }),
+  pumpkin:(c,s)=>icT(c,s,()=>{
+    for (const x of [-6,6]) icBody(()=>{ ctx.beginPath(); ctx.ellipse(x,3,7,9,0,0,Math.PI*2); },'#E07A22',1.4,1.2,'#B95E14');
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,3,6.4,10,0,0,Math.PI*2); },'#F08A2C',1.4,1.2,'#C96A1C');
+    icRR(-1.7,-11.5,3.4,6.5,1.2,'#5E7A2E'); icBody(()=>icLeafP(1.5,-7,7,3,1.1),'#5AA645',0.6,0.6);
+    icHi(-3.2,-1,1.2,3.4,0.1); }),
+  pineapple:(c,s)=>icT(c,s,()=>{
+    for (const [a,l,col] of [[-0.7,9,'#5E9A6B'],[0.7,9,'#5E9A6B'],[-0.3,11,'#3F8A4E'],[0.3,11,'#3F8A4E'],[0,12.5,'#4C8A5C']]) icBody(()=>icLeafP(0,-4,l,2.6,a),col,0.5,0.5);
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,5.5,8,9.5,0,0,Math.PI*2); },'#F2B530',1.6,1.2,'#C98A1F');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0,5.5,8,9.5,0,0,Math.PI*2); ctx.clip(); ctx.beginPath();
+    for (let k=-16;k<=16;k+=4.2){ ctx.moveTo(k-10,-5); ctx.lineTo(k+10,16); ctx.moveTo(k+10,-5); ctx.lineTo(k-10,16); } icStroke('rgba(160,100,20,.7)',0.8); ctx.restore();
+    icHi(-3.4,2,1.3,3.4,0.15); }),
+  watermelon:(c,s)=>icT(c,s,()=>{ ctx.rotate(-0.25);
+    const sl=r=>{ ctx.beginPath(); ctx.moveTo(-r,-3); ctx.arc(0,-3,r,0,Math.PI); ctx.closePath(); };
+    icBody(()=>sl(14),'#3E9640',0,1.6,'#1F5E25'); ctx.beginPath(); sl(12.2); icFill('#F4F0C8'); ctx.beginPath(); sl(11); icFill('#E8454F');
+    for (const [x,y,a] of [[-6,1,0.4],[-2,4,0.1],[2.5,4,-0.1],[6.5,1,-0.4],[0,-0.5,0],[-4,-1.2,0.2],[4,-1.2,-0.2]]) icRot(x,y,a,()=>ell(0,0,0.8,1.3,'#2B2B2B'));
+    icHi(-7,-1.8,2.4,0.7,0); }),
+  grape:(c,s)=>icT(c,s,()=>{
+    icBody(()=>icLeafP(1,-8,10,5,0.95),'#5FAE48',0.6,0.6); ctx.beginPath(); ctx.moveTo(0,-13); ctx.quadraticCurveTo(-1,-10,0,-7); icStroke('#7A5C34',1.6);
+    for (const [x,y] of [[-6.6,-3.5],[-2.2,-3.5],[2.2,-3.5],[6.6,-3.5],[-4.4,1.5],[0,1.5],[4.4,1.5],[-2.2,6.5],[2.2,6.5],[0,11]])
+      { icBody(()=>icCircP(x,y,3.7),'#7B4FB8',0.9,0.9,'#563090'); icHi(x-1.2,y-1.2,0.8,1.1,-0.6); } }),
+  cotton:(c,s)=>icT(c,s,()=>{
+    ctx.beginPath(); ctx.moveTo(0,8); ctx.lineTo(0.6,15.5); icStroke('#7A4A30',1.6);
+    for (const a of [-1,0,1]) icBody(()=>icLeafP(0,9,8,3,Math.PI+a*0.9),'#8A5A3C',0.5,0.5);
+    for (const [x,y,r] of [[-6,1,6],[6,1,6],[0,4.5,6],[-3,-5,6.2],[3.4,-5,6]]) icBody(()=>icCircP(x,y,r),'#FFFFFF',1.4,1.2,'#D9D4C8');
+    icHi(-4,-7,1.6,1,-0.4); }),
+  rice:(c,s)=>icT(c,s,()=>{
+    for (const x of [-3,0,3]){ ctx.beginPath(); ctx.moveTo(x*0.4,15); ctx.quadraticCurveTo(x,2,x*1.1,-8); icStroke('#A8B84E',1.3); }
+    for (const [x0,d] of [[-3.3,-1],[0,1],[3.3,1]]){ const q=(u,a,b,c)=>(1-u)*(1-u)*a+2*u*(1-u)*b+u*u*c, X=u=>q(u,x0,x0+d*5,x0+d*8.5), Y=u=>q(u,-8,-15,-2);
+      ctx.beginPath(); ctx.moveTo(x0,-8); ctx.quadraticCurveTo(x0+d*5,-15,x0+d*8.5,-2); icStroke('#C9A23A',1);
+      for (let k=1;k<=6;k++){ const u=k/6, a=Math.atan2(Y(u)-Y(u-0.05),X(u)-X(u-0.05));
+        icRot(X(u),Y(u),a,()=>icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,0,2.5,1.5,0,0,Math.PI*2); },'#EBC24A',0.5,0.5,'#C9A23A')); } } }),
+  tea:(c,s)=>icT(c,s,()=>{
+    ctx.beginPath(); ctx.moveTo(0,15); ctx.quadraticCurveTo(-1,4,1,-8); icStroke('#6E8A3A',1.6);
+    icBody(()=>icLeafP(0,6,14,6.4,-1.05),'#4E9E43',1.2,1);
+    icBody(()=>icLeafP(0.6,1,13,6,1.0),'#5DAA4A',1.2,1);
+    icBody(()=>icLeafP(1,-3,11,3.4,0.12),'#B4EA62',0.8,0.8,'#8CC64A');
+    for (const [x,y,a,l] of [[0,6,-1.05,12],[0.6,1,1.0,11]]){ ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0,-1); ctx.lineTo(0,-l); icStroke('rgba(255,255,255,.45)',0.8); ctx.restore(); } }),
+};
+function cropIconURL(k){
+  const key='c:'+k; if (iconURLs[key]) return iconURLs[key];
+  const C=CROPS[k], f=CROP_ICONS[k], c=document.createElement('canvas'); c.width=c.height=96; const keep=ctx; ctx=c.getContext('2d'); ctx.lineJoin='round'; ctx.lineCap='round';
+  disc(48,48,46,shade(C.col,0.72)); disc(48,48,40,shade(C.col,0.84));
+  if (f) f([48,49],2.55); else { disc(48,48,30,C.col); ctx.fillStyle='#FFFFFF'; ctx.font='900 36px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(C.name[0],48,50); }
+  ctx=keep; return iconURLs[key]=c.toDataURL();
+}
 function toast(msg){ const el=document.createElement('div'); el.className='toast'; el.textContent=msg; const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),2600); }
 function addXP(n){
   if (!n) return; S.xp+=n;
@@ -10972,6 +11312,8 @@ function openSheet(kind){
 }
 function closeSheet(){ $('sheet').hidden=true; sheetKind=null; seedTarget=null; sheetTarget=null; for (const b of document.querySelectorAll('[data-dock]')) b.classList.remove('on'); }
 let seedTarget=null, sheetTarget=null, guideTab='start';
+// the seed sheet groups crops by how long they take, i.e. by when the player comes back: [longest growth time (s), name, hint]
+const SEED_BANDS = [[900,'在线时','几分钟回来看一眼'],[3600,'歇一会儿','喝杯茶、午休的工夫'],[10800,'隔几个小时','下午或傍晚再来'],[21600,'半天','上班、上学前种下'],[43200,'过夜','睡前种，第二天收'],[Infinity,'出门一两天','两三天内回来收就行']];
 function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
 // Re-rendering a sheet (e.g. when friends arrive from the server) must not wipe what the player is typing.
 function renderSheet(){
@@ -11014,8 +11356,12 @@ function drawSheet(){
   } else if (sheetKind==='mats'){ drawMats(title,body);
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
-    body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
-      return `<div class="row"><span class="ava" style="background:${C.col}">${C.name[0]}</span><div class="grow"><div class="t1">${C.name}${locked?` · ${C.lv} 级解锁`:''}</div><div class="t2">${fmtTime(C.t)} 成熟 · 收获 ${C.goods} 货物 · ${C.xp} 经验</div></div><button class="btn${locked?' soft':''}" data-seed="${k}" ${locked||S.coins<C.cost?'disabled':''}>${coinIc}${C.cost}</button></div>`; }).join('')}</div>`;
+    const row=k=>{ const C=CROPS[k], locked=S.level<C.lv;
+      return `<div class="row${locked?' locked':''}"><img class="ava" alt="" src="${cropIconURL(k)}"><div class="grow"><div class="t1">${C.name}${locked?` · ${C.lv} 级解锁`:''}</div><div class="t2">${fmtTime(C.t)}成熟 · ${C.goods} 货物 · ${C.xp} 经验 · 熟后能放 ${fmtTime(witherAfter(C)-C.t)}</div></div><button class="btn${locked?' soft':''}" data-seed="${k}" ${locked||S.coins<C.cost?'disabled':''}>${coinIc}${C.cost}</button></div>`; };
+    const ks=Object.keys(CROPS).sort((a,b)=>CROPS[a].t-CROPS[b].t||CROPS[a].lv-CROPS[b].lv);
+    body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。按下次回来的时间挑：成熟以后在「能放」的时间里收，就不会枯萎。</p>` +
+      SEED_BANDS.map(([max,name,hint],i)=>{ const g=ks.filter(k=>CROPS[k].t<=max && (i===0 || CROPS[k].t>SEED_BANDS[i-1][0]));
+        return g.length ? `<div class="seedg"><h3>${name}<small>${hint}</small></h3><div class="list">${g.map(row).join('')}</div></div>` : ''; }).join('');
   } else if (sheetKind==='friends'){
     title.textContent='好友';
     const real=NET.on?NET.friends.length:0;

@@ -7,7 +7,8 @@ fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, BADGES, checkBadges, badgeState, badgeUnclaimed, badgeOwed, claimBadges, buyBadgeDecor, badgeTitle, get badgeChecks(){return badgeChecks}, get badgeHello(){return badgeHello}, get W(){return W}, get H(){return H}};\nstart();\n`;
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
 const FARM_HOOK = 'window.__m={makeReady, collectMake, QG, MAKE_ICONS, RANCH, helpNeighbor, renderCard, get mode(){return mode}};\n';   // farm buildings
-await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + HOOK.replace('\nstart();\n', '') });
+const CROP_HOOK = 'window.__crop={CROPS, cropState, cropStage, witherAfter};\n';   // crops
+await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -479,6 +480,51 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   ok(await ev(() => ['sunbuddy', 'medalclock', 'podium', 'trophyfount'].every(k => [...__g.SPRITES.keys()].some(s => s.startsWith('bd|' + k + '|')))), 'exclusive decor is drawn from cached sprites');
   await pg.screenshot({ path: `${OUT}/b3_badge_decor.png` });
   await clearToasts();
+}
+// ---- crops: through the seed sheet, every crop plants, grows, ripens and harvests; the field shows its stage
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); });
+  const farm = await ev(() => { const g = __g, S = g.S, N = Math.sqrt(g.TERR.length); S.level = 30; S.coins = 1e6; let spot = null;
+    for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'farm', x, y)) spot = [x, y];
+    if (!spot) return null; const o = g.addObj('farm', spot[0], spot[1]); g.centerOn(spot[0] + 1, spot[1] + 1); g.cam.z = 1; return { id: o.id }; });
+  ok(!!farm, 'a free spot for a farm');
+  const keys = await ev(() => Object.keys(__crop.CROPS));
+  ok(keys.length >= 16, 'there are plenty of crops: ' + keys.length);
+  // the seed sheet: every crop once, each with its drawn icon, grouped by when to come back, shortest first
+  await ev(id => __g.interact(__g.HW.byId.get(id)), farm.id);
+  const sheet = await ev(() => ({ kind: __g.sheetKind, seeds: [...document.querySelectorAll('#sheetBody [data-seed]')].map(b => b.dataset.seed),
+    icons: [...document.querySelectorAll('#sheetBody .row img.ava')].filter(i => i.src.startsWith('data:image/png')).length, groups: document.querySelectorAll('#sheetBody .seedg h3').length }));
+  ok(sheet.kind === 'seeds' && sheet.seeds.length === keys.length && keys.every(k => sheet.seeds.includes(k)), 'the seed sheet lists every crop: ' + sheet.seeds.join(','));
+  ok(sheet.icons === keys.length && sheet.groups >= 5, 'each seed has a crop icon, in groups: ' + JSON.stringify({ icons: sheet.icons, groups: sheet.groups }));
+  const ts = await ev(seeds => seeds.map(k => __crop.CROPS[k].t), sheet.seeds);
+  ok(ts.every((t, i) => !i || t >= ts[i - 1]), 'seeds are listed from short to long');
+  await pg.screenshot({ path: `${OUT}/c1_seed_sheet.png` });
+  await ev(() => __g.closeSheet());
+  const bad = [];
+  for (const k of keys) {
+    await ev(id => __g.interact(__g.HW.byId.get(id)), farm.id);   // empty field → seed sheet
+    const c0 = await ev(() => __g.S.coins);
+    await pg.click(`#sheetBody [data-seed=${k}]`);
+    const r = await ev(([id, k, c0]) => { const o = __g.HW.byId.get(id), C = __crop.CROPS[k], out = { planted: o.c === k && __g.S.coins === c0 - C.cost, sheetClosed: !__g.sheetKind };
+      o.p -= C.t * 600; out.half = [__crop.cropState(o), __crop.cropStage(o)];   // time passes for this field only
+      o.p -= C.t * 400 + 1000; out.ripe = [__crop.cropState(o), __crop.cropStage(o)];
+      const g0 = __g.S.goods; __g.interact(o); out.harvest = __g.S.goods - g0 === C.goods && !o.c;
+      // planted again and left too long, it withers and is plowed back to an empty field
+      o.c = k; o.p = Date.now() - (__crop.witherAfter(C) + 1) * 1000; out.wither = __crop.cropState(o); __g.interact(o); out.plowed = !o.c;
+      return out; }, [farm.id, k, c0]);
+    if (!(r.planted && r.sheetClosed && r.half[0] === 'grow' && r.half[1] === 2 && r.ripe[0] === 'ripe' && r.ripe[1] === 3 && r.harvest && r.wither === 'wither' && r.plowed)) bad.push(k + ' ' + JSON.stringify(r));
+  }
+  ok(bad.length === 0, 'every crop plants, grows, ripens, harvests and withers: ' + bad.join(' | '));
+  // the field on the map follows the crop's stage (one cached sprite per crop and stage)
+  const stages = [];
+  for (const f of [0.3, 1.1]) {
+    await ev(([id, f]) => { const o = __g.HW.byId.get(id), C = __crop.CROPS.sunflower; o.c = 'sunflower'; o.p = Date.now() - C.t * 1000 * f; __g.SPRITES.clear(); }, [farm.id, f]);
+    await pg.waitForTimeout(250);
+    stages.push(await ev(() => [...__g.SPRITES.keys()].filter(k => k.startsWith('fm|sunflower|')).map(k => k.split('|')[2]).join()));
+  }
+  ok(stages[0] === '1' && stages[1] === '3', "the field is drawn at the crop's stage: " + JSON.stringify(stages));
+  await pg.screenshot({ path: `${OUT}/c2_ripe_field.png` });
+  await ev(id => { const o = __g.HW.byId.get(id); o.c = null; o.p = 0; }, farm.id);
 }
 // every data-act name is handled once: a duplicate `case` silently shadows the later one
 {
