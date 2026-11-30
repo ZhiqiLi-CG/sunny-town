@@ -744,6 +744,7 @@ ok(await pg.isVisible('#modal [data-act=demoW]') && await pg.isVisible('#modal [
     return [a.status, a.headers.get('content-type'), (await a.arrayBuffer()).byteLength, b.status]; });
   ok(r[0] === 200 && r[1] === 'video/mp4' && r[2] > 1e6 && r[2] < 15e6 && r[3] === 200, 'demo video and poster are served: ' + JSON.stringify(r)); }
 ok(await pg.isVisible('#modal [data-act=openGuide]'), 'welcome window offers the guide');
+ok((await pg.textContent('#modal .about')).includes('非官方开源同人作品'), 'welcome window says it is an unofficial fan remake');
 await pg.click('#modal [data-act=openGuide]'); await pg.waitForTimeout(200);
 ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisible('#modal')), 'welcome window opens the guide');
 await pg.click('#sheetBody .demoBtn[data-act=demoVideo]'); await pg.waitForTimeout(150);

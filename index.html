@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="晴天小镇：一款等距视角的网页城市经营小游戏。修路、盖房、种地、开店，把小镇建成五星小镇。">
+<meta name="description" content="晴天小镇：一款等距视角的网页城市经营小游戏。修路、盖房、种地、开店，把小镇建成五星小镇。非官方开源同人作品，灵感来自开心城市。An unofficial open-source fan remake inspired by 开心城市.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 15 16 5l12 10v13H4z' fill='%23D65A35'/%3E%3Cpath d='M8 17h16v11H8z' fill='%23F4E9D8'/%3E%3Cpath d='M14 21h5v7h-5z' fill='%234C9E44'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#4C9E44">
 <link rel="manifest" href="manifest.webmanifest">
@@ -338,6 +338,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 .gl{display:block;width:100%;max-width:420px;margin:0 auto 10px;font-family:var(--f-body)}
 .gl .gl-t{font-size:15px;font-weight:900;fill:var(--ink)} .gl .gl-s{font-size:11px;font-weight:700;fill:var(--muted)}
 .gl .gl-l{font-size:12px;font-weight:800;fill:#4E6153} .gl .gl-a{stroke:#6E7F72;stroke-width:2.2}
+.modal .about{margin:2px 0 0;font-size:11px;color:var(--muted)}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 /* friend help: what a friend's town needs (friends list), the heart on cards and notes */
 .needs{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
@@ -12409,7 +12410,7 @@ function drawSheet(){
       ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里${NET.on?'，也会同步到云端':''}。换设备时也可以复制存档码，在另一边粘贴读取。</p>
       <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
-      <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>${backupHTML()}`;
+      <textarea id="loadCode" placeholder="把存档码粘贴到这里"></textarea><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn" data-act="loadSave">读取存档</button><button class="btn red" data-act="reset" id="resetBtn">重新开始</button></div>${backupHTML()}${ABOUT_HTML}`;
     const ta=$('saveCode'); encodeSaveZ().then(c=>{ if (ta.isConnected) ta.value=c; }).catch(()=>{ ta.value=encodeSave(); });
   }
 }
@@ -12469,12 +12470,15 @@ function guideLoop(){
 /* ================= welcome and sign-up ================= */
 // The first visit offers to register (bind an email to the guest account), to log in to a town made elsewhere,
 // or to just start playing; guests who skip are reminded once at level 5 and once at level 10 (inside the level-up window).
+// who made this: shown at the bottom of the welcome window and in 设置 → 关于
+const ABOUT_LINE = '非官方开源同人作品，灵感来自开心城市', ABOUT_EN = 'An unofficial open-source fan remake inspired by 开心城市.';
+const ABOUT_HTML = `<h3>关于</h3><p class="note">晴天小镇是${ABOUT_LINE}，与开心网没有关系。<br>${ABOUT_EN}<br>源代码：<a href="https://github.com/ZhiqiLi-CG/sunny-town" target="_blank" rel="noopener">github.com/ZhiqiLi-CG/sunny-town</a></p>`;
 function welcomeModal(){
   const reg = NET.configured() ? `<div class="reg"><b>注册一下，小镇不会丢</b><p>不注册也能玩，但进度只存在这台设备上。留个邮箱，换手机、清理浏览器都能找回小镇和好友。</p>
     <div class="frm"><input class="inp" id="regEmail" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="regBind">注册</button></div>
     <button class="lnk" data-act="regLogin">在别的设备上注册过？用邮箱登录</button></div>` : '';
   showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。跟着左上角的任务一步步来就好。</p><button class="btn soft demoPill" data-act="demoW">▶ 先看看示例视频（1 分 40 秒）</button>${reg}
-    <div class="gpick"><button class="btn${reg?' soft':''}" data-act="closeModal">${reg?'先玩一会儿':'开始经营'}</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div>`);
+    <div class="gpick"><button class="btn${reg?' soft':''}" data-act="closeModal">${reg?'先玩一会儿':'开始经营'}</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div><p class="about">${ABOUT_LINE}</p>`);
 }
 // the demo video (media/demo.mp4, 720p H.264) loads only when the player presses play
 function demoModal(back){
