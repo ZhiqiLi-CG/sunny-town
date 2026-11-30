@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const PORT = port(8820), OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, BADGES, checkBadges, badgeState, badgeUnclaimed, badgeOwed, claimBadges, buyBadgeDecor, badgeTitle, get badgeChecks(){return badgeChecks}, get badgeHello(){return badgeHello}, get W(){return W}, get H(){return H}};\nstart();\n`;
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
 await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
@@ -389,6 +389,88 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     const after = await ev(([id, c]) => ({ gone: !__g.HW.byId.get(id), refund: __g.S.coins - c, modal: !document.querySelector('#modal').hidden }), [r.id, r.c]);
     ok(after.gone && after.refund > 0 && !after.modal, '确认拆除 demolishes (no other window opens): ' + JSON.stringify(after));
   }
+}
+// ---- 徽章册: tiers, an old save's badges granted quietly, claiming and spending points, the 徽章 tab, no per-frame cost
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.closeCard(); __g.setMode('select'); });
+  const town = await ev(() => JSON.stringify(__g.S));   // the big test town, put back afterwards
+  const clearToasts = () => ev(() => document.querySelectorAll('#toasts .toast').forEach(e => e.remove()));
+  // tiers on a new town: 30 roads → bronze with an icon toast, 400 → straight to gold, and a tier never drops
+  await clearToasts();
+  const r1 = await ev(() => { const g = __g, s = g.newState(); s.welcomed = true; g.S = s; g.bootWorld(); g.checkBadges();
+    const B = g.badgeState(), init = B.init, n0 = Object.keys(B.got).length;
+    s.stats.roads = 29; g.checkBadges(); const t0 = B.got.road || 0;
+    s.stats.roads = 30; const f1 = g.checkBadges().map(([b, t]) => b.k + t);
+    const toast1 = [...document.querySelectorAll('#toasts .toast.bt')].map(e => ({ t: e.textContent, img: !!e.querySelector('img[src^="data:image/png"]') }));
+    s.stats.roads = 400; const f3 = g.checkBadges().map(([b, t]) => b.k + t);
+    s.stats.roads = 10; g.checkBadges(); const kept = B.got.road, b = document.getElementById('colBadge');
+    return { init, n0, t0, f1, toast1, f3, kept, owed: g.badgeOwed('road'), unclaimed: g.badgeUnclaimed(), dock: b.textContent, dockHidden: b.hidden }; });
+  ok(r1.init === 1 && r1.n0 === 0 && r1.t0 === 0, 'a new town starts with no badges: ' + JSON.stringify(r1));
+  ok(r1.f1.join() === 'road1' && r1.toast1.length === 1 && /筑路工/.test(r1.toast1[0].t) && /铜牌/.test(r1.toast1[0].t) && r1.toast1[0].img, '30 roads earn the bronze 筑路工 with a small icon toast: ' + JSON.stringify(r1.toast1));
+  ok(r1.f3.join() === 'road3' && r1.kept === 3 && r1.owed === 35, '400 roads jump to gold (5+10+20 points owed), tiers never drop: ' + JSON.stringify(r1));
+  ok(r1.unclaimed === 1 && r1.dock === '1' && !r1.dockHidden && await ev(() => document.getElementById('modal').hidden), 'the 收藏 dock button counts the unclaimed badge, no window opens');
+  await pg.screenshot({ path: `${OUT}/b4_badge_toast.png`, clip: { x: 340, y: 40, width: 600, height: 150 } });
+  // an old save (no badge data): what its stats already earned is granted at once, quietly, then one summary toast
+  await clearToasts();
+  const r2 = await ev(() => { const g = __g;
+    const old = { objs: [], owned: [true], coins: 25000, level: 12, nid: 1, stats: { roads: 200, rent: 700, harvest: 50, shop: 40, thief: 6, thiefMax: 2, help: 12, wheel: 9, built: { cabin: 6, bakery: 4, farm: 5 } } };
+    g.S = g.migrate(JSON.parse(JSON.stringify(old))); g.bootWorld(); g.closeModal();
+    const fresh = g.checkBadges(), B = g.badgeState();
+    return { n: fresh.length, got: B.got, toasts: document.querySelectorAll('#toasts .toast.bt').length, hello: g.badgeHello, unclaimed: g.badgeUnclaimed() }; });
+  ok(r2.n >= 10 && r2.got.road === 2 && r2.got.rent === 2 && r2.got.level === 1 && r2.got.bigcatch === 2 && r2.toasts === 0 && r2.hello && r2.unclaimed === r2.n, 'an old save gets the badges it already earned, without a popup each: ' + JSON.stringify(r2));
+  await pg.waitForTimeout(2300);   // the loop's next badge tick shows the one summary (no window is open)
+  const r3 = await ev(() => [...document.querySelectorAll('#toasts .toast.bt')].map(e => e.textContent));   // badge toasts (an earlier test's wheel spin may still be finishing)
+  ok(r3.length === 1 && /徽章册开张啦/.test(r3[0]) && new RegExp(`点亮 ${r2.n} 枚徽章`).test(r3[0]), 'one summary toast for the old save: ' + JSON.stringify(r3));
+  // claiming the points, then spending them in the exchange
+  const r4 = await ev(() => { const g = __g, B = g.badgeState(), owed = g.BADGES.reduce((a, b) => a + g.badgeOwed(b.k), 0), p0 = B.p;
+    const got = g.claimBadges(); return { owed, p0, got, p: B.p, left: g.badgeUnclaimed(), dockHidden: document.getElementById('colBadge').hidden }; });
+  ok(r4.owed > 0 && r4.got === r4.owed && r4.p === r4.p0 + r4.owed && r4.left === 0 && r4.dockHidden, 'claiming adds the points and clears the dock count: ' + JSON.stringify(r4));
+  const r5 = await ev(() => { const g = __g, B = g.badgeState(), S = g.S; B.p = 200; const inv0 = S.inv.flowerclock || 0;
+    const a = g.buyBadgeDecor('flowerclock'), p1 = B.p, b = g.buyBadgeDecor('trophyfount'), p2 = B.p;
+    const t1 = g.badgeTitle('warm'), p3 = B.p, t2 = g.badgeTitle('legend'), worn = B.title;
+    g.badgeTitle('warm'); const off = B.title; g.badgeTitle('warm');
+    return { a, p1, b, p2, inv: (S.inv.flowerclock || 0) - inv0, fount: S.inv.trophyfount || 0, t1, p3, t2, worn, off, on: B.title, p4: B.p }; });
+  ok(r5.a && r5.p1 === 80 && !r5.b && r5.p2 === 80 && r5.inv === 1 && !r5.fount, 'badge points buy the flower clock (120); the fountain (260) is refused: ' + JSON.stringify(r5));
+  ok(r5.t1 && r5.p3 === 50 && !r5.t2 && r5.worn === 'warm' && r5.off === '' && r5.on === 'warm' && r5.p4 === 50, 'a title is bought once, then worn or taken off for free: ' + JSON.stringify(r5));
+  // the 收藏 sheet: 收藏 | 徽章 tabs; the book lists every badge by group with its icon, the exchange its decor and titles
+  await ev(() => { __g.closeModal(); __g.closeSheet(); });
+  await pg.click('[data-dock=collect]'); await pg.waitForTimeout(200);
+  ok((await pg.$$eval('#sheetTabs [data-ctab]', b => b.map(x => x.textContent.trim().slice(0, 2)))).join() === '收藏,徽章', '收藏 sheet has the tabs 收藏 | 徽章');
+  await pg.click('[data-ctab=badge]'); await pg.waitForTimeout(400);
+  const r6 = await ev(() => ({ title: document.getElementById('sheetTitle').textContent, cells: document.querySelectorAll('#sheetBody .bcell').length, groups: document.querySelectorAll('#sheetBody .bgrp').length,
+    lit: document.querySelectorAll('#sheetBody .bcell:not(.lock)').length, imgs: [...document.querySelectorAll('#sheetBody .bcell img')].every(i => i.complete && i.naturalWidth === 96),
+    card: document.querySelector('#sheetBody .mcard').textContent, n: __g.BADGES.length }));
+  ok(r6.title === '徽章册' && r6.cells === r6.n && r6.n >= 30 && r6.groups === 8 && r6.lit >= 10 && r6.imgs && /热心镇长/.test(r6.card), 'the 徽章 tab lists every badge by group with drawn icons, and the mayor card wears the title: ' + JSON.stringify(r6));
+  await pg.screenshot({ path: `${OUT}/b1_badge_book.png` });
+  await pg.click('[data-act=badgeSeg][data-v=shop]'); await pg.waitForTimeout(400);
+  const r7 = await ev(() => ({ items: document.querySelectorAll('#sheetBody .bshop .item').length, titles: document.querySelectorAll('#sheetBody .btitles button').length, place: !!document.querySelector('#sheetBody [data-act=placeRare][data-v=flowerclock]') }));
+  ok(r7.items === 4 && r7.titles === 3 && r7.place, 'the exchange lists 4 decor and 3 titles, and offers to place the clock: ' + JSON.stringify(r7));
+  await pg.screenshot({ path: `${OUT}/b2_badge_exchange.png` });
+  await pg.click('[data-act=badgeSeg][data-v=book]'); await ev(() => __g.closeSheet());
+  // no per-frame cost: the save changes every frame for 1.5 s, the check runs at most once (it is on a 2 s tick) and is cheap
+  const r8 = await ev(async () => { const g = __g, c0 = g.badgeChecks, t0 = performance.now(); let frames = 0;
+    await new Promise(done => { const f = () => { g.S.ts = Date.now() + frames; frames++; if (performance.now() - t0 < 1500) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+    const checks = g.badgeChecks - c0, t1 = performance.now(); for (let i = 0; i < 20; i++) g.checkBadges(); return { frames, checks, ms: +((performance.now() - t1) / 20).toFixed(3) }; });
+  const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), fr = src.slice(src.indexOf('function frame('), src.indexOf('requestAnimationFrame(frame)'));
+  ok(r8.frames >= 20 && r8.checks <= 1 && r8.ms < 2 && !/checkBadges\(/.test(fr) && /\(badgeT\+=dt\)>2/.test(fr), 'the badge check is not per frame: one 2 s tick, re-checking only a changed save, under 2 ms: ' + JSON.stringify(r8));
+  // back to the big town: the exclusive decor placed from the store through the real flow, drawn from cached sprites
+  await ev(t => { __g.S = JSON.parse(t); __g.bootWorld(); __g.closeModal(); }, town);
+  r = await ev(() => { const g = __g, S = g.S, ks = ['sunbuddy', 'flowerclock', 'podium', 'trophyfount'], pos = { podium: [0, 0], trophyfount: [2, 0], flowerclock: [0, 2], sunbuddy: [2, 2] }; let cx = null;
+    const clear = (x, y) => { for (let j = y - 1; j < y + 7; j++) for (let i = x - 1; i < x + 7; i++) if (!g.canPlace(g.HW, 'tree', i, j)) return false; return true; };   // open ground around, nothing in front
+    for (let y = 30; y < 60 && !cx; y++) for (let x = 30; x < 60 && !cx; x++) if (clear(x, y)) cx = [x, y];
+    for (let y = 36; y < 60 && !cx; y++) for (let x = 36; x < 58 && !cx; x++) if (ks.every(k => g.canPlace(g.HW, k, x + pos[k][0], y + pos[k][1]))) cx = [x, y];
+    if (!cx) return null;
+    for (const k of ks) { S.inv[k] = (S.inv[k] || 0) + 1; const T = g.TYPES[k]; g.setMode('place', { t: k, inv: true }); g.setGhost({ x: cx[0] + pos[k][0] + Math.floor((T.w - 1) / 2), y: cx[1] + pos[k][1] + Math.floor((T.h - 1) / 2) }); g.confirmPlace(); g.setMode('select'); }
+    const placed = ks.filter(k => S.objs.some(o => o.t === k && o.x === cx[0] + pos[k][0] && o.y === cx[1] + pos[k][1]));
+    const o = S.objs.find(o => o.t === 'flowerclock'), c0 = S.coins; g.demolish(o); const stored = !S.objs.includes(o) && S.inv.flowerclock > 0 && S.coins === c0;
+    if (stored) { S.inv.flowerclock--; g.addObj('flowerclock', o.x, o.y); }
+    g.centerOn(cx[0] + 2, cx[1] + 2); g.cam.z = 2.2;
+    return { placed, stored, rare: ks.every(k => g.TYPES[k].rare && g.TYPES[k].badge && !g.TYPES[k].cost) }; });
+  ok(r && r.placed.length === 4 && r.stored && r.rare, 'the four exclusive pieces are placed from the store; demolishing one only stores it: ' + JSON.stringify(r));
+  await clearToasts(); await pg.waitForTimeout(600);
+  ok(await ev(() => ['sunbuddy', 'flowerclock', 'podium', 'trophyfount'].every(k => [...__g.SPRITES.keys()].some(s => s.startsWith('bd|' + k + '|')))), 'exclusive decor is drawn from cached sprites');
+  await pg.screenshot({ path: `${OUT}/b3_badge_decor.png` });
+  await clearToasts();
 }
 // every data-act name is handled once: a duplicate `case` silently shadows the later one
 {

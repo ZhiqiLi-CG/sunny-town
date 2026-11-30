@@ -184,6 +184,39 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .ci i{position:absolute;top:0;left:calc(50% + 12px);font-style:normal;font-size:10px;font-weight:900;background:#7A4FC2;color:#fff;border-radius:8px;padding:0 4px}
 .crw{display:flex;align-items:center;gap:8px}.crw img{width:112px;height:78px;object-fit:contain}.crw div{display:grid;line-height:1.25}.crw small{color:var(--muted);font-size:11px}.crw .btn{margin-left:auto}
 .modal p b{color:var(--ink)}
+/* 徽章册 badge book: the second tab of the 收藏 sheet */
+.mcard{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,#FFF4D2,#EAF6E6);border-radius:18px;padding:12px 14px;margin:0 0 10px}
+.mcard .mava{position:relative;flex:none;width:54px;height:54px;border-radius:50%;background:var(--leaf);color:#fff;display:grid;place-items:center;font-family:var(--f-display);font-size:24px;box-shadow:0 3px 0 var(--leaf-d)}
+.mcard .mt{flex:1;min-width:0;display:grid;gap:3px;justify-items:start}
+.mcard .mt b{font-size:16px;font-weight:900}
+.mcard .mt small{color:var(--muted);font-size:12px;font-weight:700}
+.mtitle{display:inline-block;padding:1px 9px;border-radius:9px;background:linear-gradient(#8D63D6,#6A43B5);color:#fff;font-size:12px;font-weight:800}
+.mtitle.none{background:var(--panel);color:var(--muted)}
+.bseg{display:flex;gap:6px;margin:0 0 10px}
+.bseg button{border:0;border-radius:14px;padding:6px 14px;background:var(--panel2);font-weight:800;font-size:13px}
+.bseg button.on{background:var(--sun);color:var(--ink);box-shadow:0 2px 0 var(--sun-d)}
+.bgrp h3 small{font-family:var(--f-body);font-size:12px;font-weight:800;color:var(--muted);margin-left:8px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;margin-bottom:4px}
+.bcell{display:grid;grid-template-columns:52px 1fr;gap:1px 8px;align-items:center;background:var(--panel2);border-radius:14px;padding:7px 9px;min-width:0}
+.bcell>img{grid-row:span 3;width:52px;height:52px}
+.bcell.lock>img{filter:grayscale(1);opacity:.42}
+.bcell.new{box-shadow:0 0 0 2px var(--sun) inset;background:#FFF8E1}
+.bcell .bn{display:flex;align-items:center;gap:5px;font-weight:900;font-size:14px;min-width:0}
+.bcell .bd{font-size:11px;color:var(--muted);line-height:1.35}
+.bcell .bp{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.bcell .bp .btn{padding:3px 9px;font-size:12px;margin-left:auto}
+.bbar{flex:1;height:6px;border-radius:3px;background:#fff;overflow:hidden;min-width:30px}.bbar i{display:block;height:100%;background:var(--sun);border-radius:3px}
+.btier{display:inline-flex;gap:2px}.btier i{width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.1) inset}
+.btier i.t1.on{background:#D08A4E}.btier i.t2.on{background:#B8C2CC}.btier i.t3.on{background:#F2B92E}
+.bdone{color:var(--leaf-d)}
+.bshop .item{cursor:default}.bshop .item .btn{justify-content:center;margin-top:4px}
+.btitles{display:flex;flex-wrap:wrap;gap:8px}
+.btitles button{border:2px solid var(--line);border-radius:14px;background:var(--panel);padding:6px 12px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+.btitles button.own{border-color:#B79BE6}.btitles button.on{border-color:#6A43B5;background:#F1EAFB}
+.btitles small{color:var(--muted);font-size:11px;font-weight:800}
+.toast.bt{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;text-align:left}
+.toast.bt img{width:34px;height:34px;flex:none}
+.toast.bt small{display:block;font-size:11px;font-weight:800;color:#FFE08A}
 
 @media (max-width:560px){
   .brand{display:none}
@@ -291,6 +324,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
     <symbol id="m-helmet" viewBox="0 0 24 24"><path d="M4 16a8 8 0 0 1 16 0z" fill="#F4B21F"/><path d="M11 8.1h2V16h-2z" fill="#D99A12"/><rect x="2.5" y="15.5" width="19" height="3" rx="1.5" fill="#E09F14"/></symbol>
     <symbol id="m-container" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="19" height="11" rx="1" fill="#E8733A"/><path d="M6 8v8M9.5 8v8M13 8v8M16.5 8v8" stroke="#B9531F" stroke-width="1.3"/><rect x="2.5" y="17.3" width="19" height="1.8" fill="#9C4518"/></symbol>
     <symbol id="m-chart" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="#F3E3B8"/><path d="M9 4v14M15 6v14" stroke="#D9C38E" stroke-width="1"/><path d="M5.5 14c2-3 4 0 6-2.5s3.5-1.5 6-4" stroke="#3F7FA8" stroke-width="1.4" fill="none" stroke-dasharray="1.6 1.4"/><path d="M16 6.6l1.6 1.6M17.6 6.6L16 8.2" stroke="#E8513E" stroke-width="1.4"/></symbol>
+    <symbol id="i-bp" viewBox="0 0 24 24"><path d="M8.2 13l-3 8 3.4-1.4 1.6 3 2.4-7.4zM15.8 13l3 8-3.4-1.4-1.6 3-2.4-7.4z" fill="#E8513E"/><circle cx="12" cy="9.5" r="7.2" fill="#F4B21F"/><circle cx="12" cy="9.5" r="5" fill="#FFD95A"/><path d="M12 6.2l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="#E0951A"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V20h11V9.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -352,6 +386,7 @@ function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math
 
 /* ================= content (content.js) ================= */
 const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, CASES} = window.SUNNY_CONTENT;
+const {BADGE_GROUPS={}, BADGES=[], BADGE_SHOP=[], BADGE_TITLES={}} = window.SUNNY_CONTENT;   // 徽章册 (empty with an older cached content.js)
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -8407,7 +8442,7 @@ function dropItem(k,o,verb){
   colBadge(); return it;
 }
 const colReady = k => Object.keys(COLLECTIONS[k].items).every(it=>S.col[it]>0);
-function colBadge(){ const n=Object.keys(COLLECTIONS).filter(colReady).length, b=$('colBadge'); if (!b) return; b.hidden=!n; b.textContent=n; }
+function colBadge(){ const n=Object.keys(COLLECTIONS).filter(colReady).length+badgeUnclaimed(), b=$('colBadge'); if (!b) return; b.hidden=!n; if (b.textContent!==String(n)) b.textContent=n; }   // ready sets + unclaimed badges
 function redeemSet(k){
   const C=COLLECTIONS[k], R=TYPES[C.reward]; if (!R || !colReady(k)) return;
   for (const it in C.items){ S.col[it]--; if (!S.col[it]) delete S.col[it]; }
@@ -8418,6 +8453,427 @@ function redeemSet(k){
 }
 function rareModal(k,head,line){
   showModal(`<img class="rare" alt="" src="${preview(k)}"><div class="big">${head}</div><p>${line}。它已经放进仓库。</p><div class="row2"><button class="btn sun" data-act="placeRare" data-v="${k}">现在就摆</button><button class="btn soft" data-act="closeModal">稍后再摆</button></div>`);
+}
+
+/* ================= 徽章册 badge book =================
+   The second tab of the 收藏 sheet. BADGES (content.js) are read off S.stats and the town itself. Nothing is checked per
+   frame: the loop calls badgeTick() at most every 2 s, and it only re-checks when the save changed (S.ts, set by touch).
+   S.badges = {got:{k: tier reached}, cl:{k: tiers whose points were claimed}, p: badge points left to spend,
+   own:{title: 1}, title: the worn title, init: 1 once the first check ran}. The first check on a save (an older save,
+   or a cloud copy from before badges) grants what its stats already earned quietly, then one summary toast.
+   Icons are drawn once per (badge, tier) and kept as data URLs, like iconURL. The exclusive decor (TYPES with
+   badge:true) is painted like the festival pieces: BD[k] = {st, lv}, a cached static sprite plus a tiny live layer. */
+const BADGE_BY = Object.fromEntries(BADGES.map(b=>[b.k,b]));
+const TIER_NAME = ['', '铜', '银', '金'];
+const tierLabel = (b,t) => b.at.length>1 && TIER_NAME[t] ? TIER_NAME[t]+'牌' : '';
+let badgeT=0, badgeTs=null, badgeHello=false, badgeChecks=0, badgeSeg='book', colTab='col', badgeMemo={};
+const badgeLast = {};   // progress of every badge at the last check, shown in the book
+function badgeState(){
+  let B=S.badges; if (!B || typeof B!=='object') B=S.badges={};
+  if (!B.got || typeof B.got!=='object') B.got={};
+  if (!B.cl || typeof B.cl!=='object') B.cl={};
+  if (!(B.p>=0)) B.p=0;
+  if (!B.own || typeof B.own!=='object') B.own={};
+  if (typeof B.title!=='string') B.title='';
+  return B;
+}
+// what a badge's v(g) can look at (content.js explains each); pop is counted once per check
+const BG = {get S(){ return S; },
+  built:pred=>{ const b=S.stats.built||{}; let n=0; for (const k in b){ const T=TYPES[k]; if (T && pred(T,k)) n+=b[k]||0; } return n; },
+  count:pred=>countBuilt(pred),
+  pop:()=>badgeMemo.pop!=null ? badgeMemo.pop : (badgeMemo.pop=popStats().pop),
+  stars:()=>starsOf(BG.pop()),
+  kinds:()=>{ const b=S.stats.built||{}; let n=0; for (const k in b){ const T=TYPES[k]; if (T && b[k]>0 && T.cat!=='road' && T.cat!=='fixed' && T.cat!=='wild' && T.cat!=='special') n++; } return n; },
+  open:()=>{ let n=0; for (const o of S.objs) if (o.open && TYPES[o.t].cat==='fixed') n++; return n; },
+  helpsToday:()=>{ const nb=S.nb; if (!nb || nb.day!==dayKey() || !nb.d) return 0; let n=0; for (const id in nb.d){ const h=nb.d[id]; if (h && Array.isArray(h.done)) n+=h.done.length; } return n; },
+  recent:(a,ms)=>{ if (!Array.isArray(a)) return 0; const t=Date.now()-ms; let n=0; for (const x of a) if (x>t) n++; return n; },
+  rares:()=>{ const s=new Set(); for (const o of S.objs){ const T=TYPES[o.t]; if (T.rare && !T.badge) s.add(o.t); }
+    for (const k in S.inv){ const T=TYPES[k]; if (T && T.rare && !T.badge && S.inv[k]>0) s.add(k); } return s.size; },
+};
+// one pass over BADGES: raise tiers (never lower them) and announce the new ones. inSheet: called while drawing the book.
+function checkBadges(inSheet){
+  if (!S || !BADGES.length) return [];
+  const B=badgeState(), quiet=!B.init, fresh=[]; badgeChecks++; badgeMemo={};
+  for (const b of BADGES){
+    let v=0; try { v=+b.v(BG)||0; } catch(e){}
+    badgeLast[b.k]=v;
+    let t=0; while (t<b.at.length && v>=b.at[t]) t++;
+    if (t>(B.got[b.k]||0)){ B.got[b.k]=t; fresh.push([b,t]); }
+  }
+  if (quiet){ B.init=1; if (fresh.length) badgeHello=true; }
+  else if (fresh.length) badgeToast(fresh);
+  if (fresh.length){ touch(); badgeTs=S.ts; if (!inSheet && sheetKind==='collect') renderSheet(); }
+  colBadge();
+  return fresh;
+}
+function badgeTick(){
+  if (!S) return;
+  if (S.ts!==badgeTs){ badgeTs=S.ts; checkBadges(); }
+  if (badgeHello && $('modal').hidden){   // the summary for an older save waits until no window covers the toasts
+    badgeHello=false; const B=badgeState(), lit=BADGES.filter(b=>B.got[b.k]>0); if (!lit.length) return;
+    const top=lit.reduce((a,b)=>B.got[b.k]/b.at.length>B.got[a.k]/a.at.length?b:a);
+    iconToast(badgeIcon(top.k,B.got[top.k]),'徽章册开张啦',`按小镇以前的记录，你已经点亮 ${lit.length} 枚徽章。到「收藏 · 徽章」领徽章点、换限定装饰`,5200);
+  }
+}
+function badgeUnclaimed(){ const B=S&&S.badges; if (!B || !B.got) return 0; const c=B.cl||{}; let n=0; for (const k in B.got) if (BADGE_BY[k] && (B.got[k]||0)>(c[k]||0)) n++; return n; }
+function badgeOwed(k){ const b=BADGE_BY[k], B=badgeState(); let p=0; if (b) for (let i=B.cl[k]||0;i<(B.got[k]||0);i++) p+=b.pts[i]||0; return p; }
+function badgeClaim(k){ const B=badgeState(), p=badgeOwed(k); if (!BADGE_BY[k] || (B.got[k]||0)<=(B.cl[k]||0)) return 0; B.cl[k]=B.got[k]; B.p+=p; return p; }
+function claimBadges(k){   // the 领取 buttons: one badge, or every unclaimed one
+  let p=0; if (k) p=badgeClaim(k); else for (const b of BADGES) p+=badgeClaim(b.k);
+  if (!p) return 0; toast(`领到 ${p} 徽章点，现在一共 ${badgeState().p} 点`); touch(); badgeTs=S.ts; colBadge(); if (sheetKind) renderSheet(); return p;
+}
+function buyBadgeDecor(k){   // exclusive decor goes to the store; the book then offers 摆放
+  const it=BADGE_SHOP.find(x=>x.k===k), T=TYPES[k], B=badgeState(); if (!it || !T) return false;
+  if (B.p<it.p){ toast(`徽章点不够：${T.name}要 ${it.p} 点，现在有 ${B.p} 点`); return false; }
+  B.p-=it.p; S.inv[k]=(S.inv[k]||0)+1; touch();
+  toast(`换到了限定装饰「${T.name}」，已经放进仓库，点「摆放」放到镇上`); if (sheetKind) renderSheet(); return true;
+}
+function badgeTitle(k){   // buy a title once, then tap to wear it or take it off
+  const T=BADGE_TITLES[k], B=badgeState(); if (!T) return false;
+  if (B.own[k]){ B.title = B.title===k ? '' : k; touch(); if (sheetKind) renderSheet(); return true; }
+  if (B.p<T.p){ toast(`徽章点不够：称号「${T.name}」要 ${T.p} 点，现在有 ${B.p} 点`); return false; }
+  B.p-=T.p; B.own[k]=1; B.title=k; touch(); toast(`得到称号「${T.name}」，已经戴在镇长名片上`); if (sheetKind) renderSheet(); return true;
+}
+// a toast with a picture: never a window, it fades by itself and lets taps through
+function iconToast(src,head,msg,ms){
+  const el=document.createElement('div'), im=new Image(), sp=document.createElement('span'), sm=document.createElement('small');
+  el.className='toast bt'; im.alt=''; im.src=src; sm.textContent=head; sp.append(sm,msg); el.append(im,sp);
+  const box=$('toasts'); box.appendChild(el); while (box.children.length>3) box.firstChild.remove(); setTimeout(()=>el.remove(),ms||3400);
+}
+function badgeToast(fresh){   // several at once (a big level-up): one toast for all, with the shiniest icon
+  const [b,t]=fresh.reduce((a,x)=>x[1]/x[0].at.length>=a[1]/a[0].at.length?x:a), tl=tierLabel(b,t);
+  iconToast(badgeIcon(b.k,t), fresh.length>1?`获得 ${fresh.length} 枚徽章`:'获得徽章', `${b.name}${tl?` · ${tl}`:''}${fresh.length>1?' 等':''}，到「收藏 · 徽章」领徽章点`);
+}
+
+/* ---- badge icons: a medal on a ribbon in the group's colour; bronze / silver / gold ring by tier, a rosette for gold
+   and for one-step badges; the picture in the middle is BADGE_ICONS[k] (local frame, centre 0,0, inside radius ~9) ---- */
+const badgeIcons = {};
+const TIER_METAL = [null, ['#E2A066','#A9622D'], ['#E6ECF2','#9AA6B3'], ['#FFD24D','#D3940F']];   // face, rim
+function badgeIcon(k,tier){
+  const b=BADGE_BY[k], t=Math.max(1,Math.min(tier||1,b?b.at.length:1)), key=k+'|'+t; if (badgeIcons[key]) return badgeIcons[key];
+  const c=document.createElement('canvas'); c.width=c.height=96; const keep=ctx; ctx=c.getContext('2d'); ctx.lineJoin='round'; ctx.lineCap='round';
+  try { icT([48,46],2.9,()=>bdMedal(b,t)); } finally { ctx=keep; }
+  return badgeIcons[key]=c.toDataURL();
+}
+function bdMedal(b,t){
+  const col=((b && BADGE_GROUPS[b.g]) || {}).col || '#7A4FC2', one=!b || b.at.length===1, M=TIER_METAL[one?3:t];
+  for (const m of [-1,1]){   // ribbon tails
+    ctx.beginPath(); ctx.moveTo(m*1.4,2); ctx.lineTo(m*8,2); ctx.lineTo(m*10.6,15.4); ctx.lineTo(m*7.5,13.3); ctx.lineTo(m*4.8,15.8); ctx.closePath(); icFill(m<0?col:shade(col,-0.2));
+    line([m*4.4,3.4],[m*6.8,13.8],'rgba(255,255,255,.5)',1); }
+  if (one || t===3) for (let i=0;i<18;i++){ const a=i/18*Math.PI*2; disc(Math.cos(a)*13.1,-2+Math.sin(a)*13.1,2.5,i%2?col:shade(col,0.3)); }
+  icBody(()=>icCircP(0,-2,12.4),M[0],1.3,1.3,M[1]);
+  ctx.beginPath(); ctx.arc(0,-2,10.5,0,Math.PI*2); icStroke('rgba(0,0,0,.14)',0.7);
+  disc(0,-2,9.8,shade(col,0.8));
+  ctx.save(); ctx.beginPath(); ctx.arc(0,-2,9.8,0,Math.PI*2); ctx.clip(); ctx.translate(0,-2);
+  (BADGE_ICONS[b&&b.k] || BADGE_ICONS._)(); ctx.restore();
+  icHi(-6.6,-10.8,2.8,1.1,-0.62);
+}
+const BADGE_ICONS = {
+  _:()=>icBody(()=>icStarP(0,0.4,7.6,3.4,1.2,0.8),'#FFD45C',0.8,0.8,'#E09A1A'),
+  /* 建设 */
+  road:()=>{ poly([[-3.2,-10],[3.2,-10],[9,10],[-9,10]],'#6E7884'); poly([[-3.2,-10],[-2.2,-10],[-7.4,10],[-9,10]],'#59626D');
+    for (const [y0,y1] of [[-8.4,-5.4],[-3.2,0.4],[2.6,7]]){ const w0=0.4+(y0+9)*0.05, w1=0.4+(y1+9)*0.05; poly([[-w0,y0],[w0,y0],[w1,y1],[-w1,y1]],'#FFE07A'); }
+    poly([[4.4,7],[8.8,7],[6.6,-1.6]],'#FF8A3C'); poly([[5.4,3.6],[7.8,3.6],[7.4,1.9],[5.8,1.9]],'#FFFFFF'); icRR(3.8,6.6,5.6,1.6,0.6,'#E8513E'); },
+  house:()=>{ ctx.fillStyle='#A8433A'; ctx.fillRect(3.2,-7.6,2.2,4.4);
+    icBody(()=>{ ctx.beginPath(); ctx.rect(-6.2,-1.2,12.4,8.4); },'#FFF3DC',1,0.6,'#E8D2AE');
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-8.6,0.4); ctx.lineTo(0,-7.8); ctx.lineTo(8.6,0.4); ctx.closePath(); },'#E8513E',0.9,1,'#B83A2C');
+    icRR(-1.7,2,3.4,5.2,1,'#9A6A43'); disc(0.9,4.8,0.45,'#F4C542');
+    icRR(-5,1.4,2.6,2.4,0.5,'#7CC6EA'); icRR(2.5,1.4,2.6,2.4,0.5,'#7CC6EA'); disc(0,-2.6,1.3,'#FFF3DC'); },
+  tall:()=>{ line([0,-9.6],[0,-7],'#7D8790',0.9); disc(0,-9.4,0.9,'#E8513E');
+    icBody(()=>icRRp(-4.6,-7.2,9.2,14.6,1),'#86BCE0',1.4,0,'#5E93BE');
+    for (let r=0;r<5;r++) for (let c=0;c<3;c++) icRR(-3.4+c*2.4,-5.8+r*2.5,1.5,1.5,0.3,(r+c)%3?'#E6F5FF':'#FFE59A');
+    icRR(-9,7,18,4,0.6,'#6DBE4F'); },
+  green:()=>{ icRR(-1,0.5,2,6.5,0.6,'#9A6A43');
+    icBody(()=>{ ctx.beginPath(); rrC(-2.7,-1.6,3.8); rrC(2.7,-1.8,3.8); rrC(0,-4.8,4.2); },'#5DB548',1.1,1.1,'#3F8F3A');
+    icHi(-2.2,-5.6,1.5,0.9,-0.5); icFlower(-5.6,5.6,1.3,'#F06C9B'); icFlower(5.4,5.4,1.3,'#FFFFFF','#F4B21F'); },
+  landmark:()=>{ line([-5.4,7.6],[0,-0.6],'#7D8790',1.3); line([5.4,7.6],[0,-0.6],'#7D8790',1.3); line([-7,7.6],[7,7.6],'#7D8790',1.2);
+    ctx.beginPath(); for (let i=0;i<8;i++){ const a=i/8*Math.PI*2; ctx.moveTo(0,-0.6); ctx.lineTo(Math.cos(a)*6.4,-0.6+Math.sin(a)*6.4); } icStroke('#B9C0CA',0.6);
+    ctx.beginPath(); ctx.arc(0,-0.6,6.4,0,Math.PI*2); icStroke('#E8513E',1.3);
+    const cs=['#F4B21F','#3F9FD6','#F06C9B','#6DBE4F']; for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.2; icRR(Math.cos(a)*6.4-1.3,-0.6+Math.sin(a)*6.4-0.5,2.6,2.4,0.8,cs[i%4]); }
+    disc(0,-0.6,1.3,'#FFFFFF'); },
+  expand:()=>{ ctx.beginPath(); ctx.moveTo(-10,8); ctx.quadraticCurveTo(-4,-1.6,1.6,1.2); ctx.quadraticCurveTo(6.4,3.4,10,8); ctx.closePath(); icFill('#6DBE4F');
+    ctx.beginPath(); ctx.moveTo(1.6,1.2); ctx.quadraticCurveTo(6.4,3.4,10,8); ctx.lineTo(3,8); ctx.closePath(); icFill('#4E9E3E');
+    line([0.6,1],[0.6,-8.4],'#7A5236',1.2);
+    ctx.beginPath(); ctx.moveTo(1,-8.4); ctx.quadraticCurveTo(4,-8.8,7,-6.8); ctx.quadraticCurveTo(4,-5.6,1,-4.6); ctx.closePath(); icFill('#E8513E');
+    icFlower(-4.6,4.6,0.9,'#FFFFFF','#F4B21F'); icFlower(4.8,5.8,0.8,'#F4B21F'); },
+  /* 经营 */
+  rent:()=>{ for (const y of [5.4,3.1,0.8]){ ell(-3.2,y+1.1,5,1.9,'#C98E10'); ell(-3.2,y,5,1.9,'#FFD45C'); ell(-4,y-0.3,2.6,0.6,'rgba(255,255,255,.5)'); }
+    icBody(()=>icCircP(3.6,-2.8,5),'#FFD45C',0.9,0.9,'#D99A16'); disc(3.6,-2.8,3.7,'#FFE58A');
+    poly([[3.6,-5.6],[6,-3.2],[5.2,-3.2],[5.2,-0.8],[2,-0.8],[2,-3.2],[1.2,-3.2]],'#D99A16'); icHi(1.8,-5.4,0.9,1.5,0.6); },
+  sales:()=>{ icRR(-7,-1.6,14,8.8,1,'#FFF6E6'); icRR(-7,6,14,1.6,0.5,'#D9CDB6');
+    icRR(-5.6,1,5,4,0.6,'#7CC6EA'); line([-3.1,1],[-3.1,5],'#FFFFFF',0.6); icRR(1.4,0.6,4.2,6.6,0.7,'#9A6A43'); disc(4.6,4,0.4,'#F4C542');
+    const w=14/6; for (let i=0;i<6;i++){ const x=-7+i*w; ctx.beginPath(); ctx.moveTo(x,-6.6); ctx.lineTo(x+w,-6.6); ctx.lineTo(x+w,-2.6); ctx.arc(x+w/2,-2.6,w/2,0,Math.PI); ctx.closePath(); icFill(i%2?'#FFFFFF':'#E8513E'); }
+    icRR(-7.6,-8,15.2,1.8,0.6,'#B83A2C'); },
+  shops:()=>{ ctx.beginPath(); ctx.arc(-1.6,-3.4,2.6,Math.PI,0); icStroke('#B0485A',1.3);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-6.4,-3.6); ctx.lineTo(3.4,-3.6); ctx.lineTo(4.4,7.4); ctx.lineTo(-7.6,7.4); ctx.closePath(); },'#F28DB2',1.3,0.4,'#D6608A');
+    icBody(()=>icStarP(-1.8,2.2,2.8,1.25,0.5,0.3),'#FFF3C4',0.4,0.4,'#F4C542');
+    ctx.beginPath(); ctx.arc(4.6,-1.2,2.2,Math.PI,0); icStroke('#2F7FB8',1.2);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(1.4,-1.4); ctx.lineTo(7.8,-1.4); ctx.lineTo(8.6,7.4); ctx.lineTo(1.8,7.4); ctx.closePath(); },'#7CC6EA',0.9,0.3,'#4A9FCF');
+    ctx.beginPath(); ctx.moveTo(3.4,2.4); ctx.lineTo(4.8,3.8); ctx.lineTo(7.2,1.2); icStroke('#FFFFFF',0.9); },
+  star2:()=>{ line([-4,-9],[-4,-4],'#7D8790',0.9); line([4,-9],[4,-4],'#7D8790',0.9); disc(-4,-9.2,0.8,'#7D8790'); disc(4,-9.2,0.8,'#7D8790');
+    icBody(()=>icRRp(-7.6,-4.6,15.2,9.6,1.8),'#B4483A',1,1,'#8E2A22'); icRRp(-6.2,-3.2,12.4,6.8,1); icStroke('#F4C542',0.8);
+    for (const x of [-2.8,2.8]) icBody(()=>icStarP(x,0.2,2.8,1.2,0.5,0.3),'#FFD45C',0.4,0.4,'#E0A21F'); },
+  star3:()=>{ ctx.beginPath(); ctx.moveTo(-9.4,2.4); ctx.quadraticCurveTo(0,6.2,9.4,2.4); ctx.lineTo(9.4,6.2); ctx.quadraticCurveTo(0,10,-9.4,6.2); ctx.closePath(); icFill('#E8513E');
+    ctx.beginPath(); ctx.moveTo(-9.4,4.3); ctx.quadraticCurveTo(0,8.1,9.4,4.3); icStroke('rgba(255,255,255,.5)',0.6);
+    for (const [x,y,r] of [[-5.2,-0.8,2.9],[0,-4.2,3.6],[5.2,-0.8,2.9]]) icBody(()=>icStarP(x,y,r,r*0.45,0.5,0.3),'#FFD45C',0.5,0.5,'#E0A21F'); },
+  rich:()=>{ for (const x of [-4.4,1.6]) icRR(x,3.4,2.2,3.6,0.8,'#E58FA8');
+    ctx.beginPath(); ctx.moveTo(-7,0.6); ctx.quadraticCurveTo(-9.4,-0.4,-8.6,-2.2); icStroke('#E58FA8',1);
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(-0.6,0.8,6.8,5.2,0,0,Math.PI*2); },'#F7A8C4',1,1,'#E07FA2');
+    poly([[-3.4,-3.6],[-2.2,-6.6],[-0.4,-4]],'#E58FA8');
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(5.6,1.4,1.9,2.4,0,0,Math.PI*2); },'#F28DB2',0.5,0.5,'#D6608A'); disc(5.4,0.8,0.45,'#B0485A'); disc(5.4,2.1,0.45,'#B0485A');
+    disc(2.6,-1,0.75,'#5A3E2B'); ell(2.4,1.6,1.1,0.6,'rgba(240,108,155,.6)');
+    icRR(-2.6,-4.4,4,1,0.5,'#B0485A');
+    icBody(()=>icCircP(-0.6,-7.2,2.3),'#FFD45C',0.5,0.5,'#D99A16'); icHi(-3.2,-0.8,1.4,2.4,0.4); },
+  /* 农场 */
+  harvest:()=>{ const tips=[[-6,-6],[-3,-8.2],[0.4,-8.8],[3.8,-8],[6.6,-5.6]];
+    for (const [x,y] of tips) line([0,7.6],[x,y],'#C9A24A',0.9);
+    for (const [x,y] of tips){ const dy=y-7.6, L=Math.hypot(x,dy), ux=x/L, uy=dy/L, a=Math.atan2(dy,x);
+      for (const k of [0.62,0.74,0.86,0.98]){ const px=x*k, py=7.6+dy*k; for (const s of [-1,1]){ ctx.beginPath(); ctx.ellipse(px-uy*s*0.9,py+ux*s*0.9,1.3,0.7,a+s*0.5,0,Math.PI*2); icFill(s<0?'#F2C94C':'#E2B23A'); } } }
+    icRR(-2.6,2.2,5.2,1.8,0.6,'#E8513E'); },
+  fields:()=>{ const pt=(u,v)=>[-10+10*u+10*v,1.6-5*u+5*v];
+    poly([pt(0,0),pt(1,0),pt(1,1),pt(0,1)],'#B9824E'); poly([pt(1,0),pt(1,1),[pt(1,1)[0],pt(1,1)[1]+2],[pt(1,0)[0],pt(1,0)[1]+2]],'#946338');
+    for (let i=1;i<5;i++) line(pt(i/5,0.04),pt(i/5,0.96),'#9A6A3A',0.9);
+    for (let i=0;i<5;i++) for (let j=1;j<4;j++){ const [x,y]=pt(i/5+0.1,j/4); line([x,y],[x,y-1.5],'#4C9E44',0.6); ell(x-0.8,y-1.7,0.9,0.5,'#6DBE4F'); ell(x+0.8,y-1.8,0.9,0.5,'#5DB548'); } },
+  clear:()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-6.4,7.4); ctx.quadraticCurveTo(-4.6,4,-4.4,-0.6); ctx.lineTo(4.4,-0.6); ctx.quadraticCurveTo(4.6,4,6.4,7.4); ctx.closePath(); },'#B07A4A',1,0,'#8C5A32');
+    ell(0,-0.6,4.4,1.8,'#E8C28C'); ctx.beginPath(); ctx.ellipse(0,-0.6,2.6,1,0,0,Math.PI*2); icStroke('#C99A62',0.6); disc(0,-0.6,0.5,'#C99A62');
+    line([-1.4,-1.2],[-1.8,-4.4],'#4C9E44',0.7); ell(-2.8,-4.8,1.2,0.6,'#6DBE4F'); ell(-0.8,-5,1.2,0.6,'#5DB548');
+    icRot(2.4,-1.4,0.8,()=>{ icRR(-0.6,-7.4,1.2,7.4,0.6,'#9A6A43'); icBody(()=>{ ctx.beginPath(); ctx.moveTo(-0.7,-1.8); ctx.lineTo(-4.2,-3); ctx.quadraticCurveTo(-4.8,-0.2,-4.2,2.2); ctx.lineTo(-0.7,0.8); ctx.closePath(); },'#C9D1DA',0.6,0.6,'#97A3B2'); }); },
+  barn:()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-7,7.4); ctx.lineTo(-7,-0.6); ctx.lineTo(-4.2,-5); ctx.lineTo(0,-7.4); ctx.lineTo(4.2,-5); ctx.lineTo(7,-0.6); ctx.lineTo(7,7.4); ctx.closePath(); },'#D6452F',1.2,0.6,'#A8331F');
+    ctx.beginPath(); ctx.moveTo(-7.6,-0.2); ctx.lineTo(-4.4,-5.4); ctx.lineTo(0,-8); ctx.lineTo(4.4,-5.4); ctx.lineTo(7.6,-0.2); icStroke('#FFF6E6',1.2);
+    icRR(-3.2,1.2,6.4,6.2,0.4,'#FFF6E6'); icRR(-2.4,1.9,4.8,5.5,0.2,'#D6452F'); line([-2.4,1.9],[2.4,7.4],'#FFF6E6',0.8); line([2.4,1.9],[-2.4,7.4],'#FFF6E6',0.8);
+    icRR(-1.4,-4.4,2.8,2.4,0.5,'#FFF6E6'); icRR(-0.9,-3.9,1.8,1.6,0.3,'#7A4A2E'); },
+  /* 交通运输 */
+  train:()=>{ disc(-5.2,-8.4,1.7,'#C9D2DC'); disc(-2.8,-9.4,1.2,'#DDE4EA');
+    icRR(-6.4,-6.6,2.4,4,0.4,'#4A4F57'); icRR(-6.9,-7.2,3.4,1.2,0.4,'#33373E');
+    icBody(()=>icRRp(-8.4,-3,11.4,7,1.6),'#3F7FA8',1,1,'#2C5F80'); disc(-8.2,0.5,1.4,'#F4C542');
+    icBody(()=>icRRp(1.6,-7,6.4,11,1.2),'#2F6B8F',1,1,'#24546F'); icRR(2.8,-5.6,4,3.2,0.6,'#CDEBFA');
+    icRR(-9.4,3.6,18.8,1.6,0.6,'#E8513E');
+    for (const x of [-5.6,-1.6,4.4]){ disc(x,6.2,2,'#4A4F57'); disc(x,6.2,0.8,'#C9CED6'); } },
+  ship:()=>{ icRR(-5.8,-3.6,3.2,4.6,0.4,'#F4B21F'); icRR(-2.4,-3.6,3.2,4.6,0.4,'#3F9FD6'); icRR(1,-2,3,3,0.4,'#6DBE4F'); icRR(-5.8,-6.4,3.2,2.6,0.4,'#E8513E');
+    icRR(4.4,-6.8,2.8,7.6,0.4,'#FFFFFF'); icRR(4.8,-5.8,2,1.2,0.3,'#7CC6EA'); line([5.8,-6.8],[5.8,-8.8],'#4A4F57',0.8);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-9,0.8); ctx.lineTo(9,0.8); ctx.lineTo(6.6,5.6); ctx.lineTo(-7,5.6); ctx.closePath(); },'#E8513E',0,1,'#B83A2C'); icRR(-8.4,0.8,16.8,1.2,0.4,'#2F3A48');
+    ctx.beginPath(); ctx.moveTo(-10,6.8); for (let i=0;i<5;i++) ctx.quadraticCurveTo(-8+i*4,5,-6+i*4,6.8); icStroke('#3F9FD6',1.2); },
+  voyage:()=>{ ctx.beginPath(); for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.2; ctx.moveTo(Math.cos(a)*2,Math.sin(a)*2); ctx.lineTo(Math.cos(a)*8,Math.sin(a)*8); } icStroke('#9A6A43',1.5);
+    for (let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.2; disc(Math.cos(a)*8,Math.sin(a)*8,1.25,'#B07A4A'); }
+    ctx.beginPath(); ctx.arc(0,0,5.6,0,Math.PI*2); icStroke('#8C5A32',2.6); ctx.beginPath(); ctx.arc(0,0,5.6,0,Math.PI*2); icStroke('#C9905A',1);
+    disc(0,0,2.2,'#F4C542'); disc(-0.6,-0.6,0.8,'#FFF1B8'); },
+  oil:()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(0,-8.6); ctx.bezierCurveTo(3.2,-4,6.4,-0.6,6.4,2.4); ctx.arc(0,2.4,6.4,0,Math.PI); ctx.bezierCurveTo(-6.4,-0.6,-3.2,-4,0,-8.6); ctx.closePath(); },'#3D4350',1.2,0.8,'#23272F');
+    icHi(-2.6,1.4,1.1,2.6,0.25); disc(-1.2,5.4,0.7,'rgba(255,255,255,.4)'); icSpark(5,-5.6,2.2,'#F4B21F'); },
+  allfix:()=>{ ell(0,7.6,11,4,'#7CC6EA'); line([-6,7.2],[-3,7.2],'rgba(255,255,255,.7)',0.7); line([3,8.4],[6.4,8.4],'rgba(255,255,255,.7)',0.7);
+    for (const x of [-6.4,4.6]) icRR(x,2.6,1.8,4.6,0.3,'#B4483A');
+    ctx.beginPath(); ctx.moveTo(-7.6,1); ctx.quadraticCurveTo(0,-11,7.6,1); icStroke('#C9473A',1.6);
+    for (const [x,y] of [[-5,-2.3],[-2.5,-4.3],[0,-5],[2.5,-4.3],[5,-2.3]]) line([x,y],[x,0.8],'#C9473A',0.6);
+    icRR(-10,0.6,20,2.2,0.6,'#8E2A22'); icRR(-2.4,-1.2,3.6,1.9,0.7,'#F4B21F'); disc(-1.4,0.8,0.5,'#33373E'); disc(0.4,0.8,0.5,'#33373E'); },
+  /* 治安医疗 */
+  thief:()=>{ icRot(2.9,2.9,-0.785,()=>{ icRR(-1.3,0,2.6,5.4,1.2,'#9A6A43'); icRR(-1.6,0,3.2,1.5,0.5,'#5A6470'); });
+    disc(-1.6,-1.6,6.4,'#5A6470'); disc(-1.6,-1.6,5,'#DFF3FF');
+    for (const [x,y] of [[-3.4,0.4],[-0.4,-3.2]]){ ctx.beginPath(); ctx.ellipse(x,y,1.1,1.7,-0.3,0,Math.PI*2); icFill('#8C9AA8'); disc(x-0.7,y-2.2,0.45,'#8C9AA8'); disc(x+0.3,y-2.4,0.45,'#8C9AA8'); }
+    icHi(-3.8,-4.4,1.4,0.8,-0.6); },
+  blitz:()=>{ for (const a of [-2.6,-2.1,-1.05,-0.55]) line([Math.cos(a)*6.4,-1+Math.sin(a)*6.4],[Math.cos(a)*8.8,-1+Math.sin(a)*8.8],'#F4B21F',1.3);
+    icRR(-6.6,3.4,13.2,3.6,1,'#4A4F57'); icRR(-5.6,4.4,11.2,1,0.4,'#6E7884');
+    const dome=()=>{ ctx.beginPath(); ctx.moveTo(-4.6,3.6); ctx.lineTo(-4.6,-1); ctx.arc(0,-1,4.6,Math.PI,0); ctx.lineTo(4.6,3.6); ctx.closePath(); };
+    icBody(dome,'#E8513E',1,0.6,'#B83A2C'); ctx.save(); ctx.beginPath(); ctx.rect(0,-7,6,11); ctx.clip(); dome(); icFill('#3F7FE0'); ctx.restore();
+    icHi(-2.2,-2.6,1,2,0.3); disc(0,-5.6,0.9,'#FFFFFF'); },
+  bigcatch:()=>{ for (const x of [-3.8,3.8]){ ctx.beginPath(); ctx.arc(x,2.4,3.8,0,Math.PI*2); icStroke('#7D8790',2.4); ctx.beginPath(); ctx.arc(x,2.4,3.8,0,Math.PI*2); icStroke('#D3DAE2',0.9); }
+    for (const x of [-4.8,2.8]) icRR(x,-3.2,2,2.8,0.5,'#7D8790');
+    ctx.beginPath(); ctx.ellipse(-1.4,-4.6,1.2,0.8,0,0,Math.PI*2); ctx.moveTo(2.6,-4.6); ctx.ellipse(1.4,-4.6,1.2,0.8,0,0,Math.PI*2); icStroke('#97A3B2',0.8);
+    icSpark(0,-8.2,1.8,'#F4B21F'); },
+  heal:()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-8,3.4); ctx.quadraticCurveTo(-7.6,-5.4,0,-6.4); ctx.quadraticCurveTo(7.6,-5.4,8,3.4); ctx.quadraticCurveTo(0,0.6,-8,3.4); ctx.closePath(); },'#FFFFFF',1,1,'#D3DAE3');
+    ctx.beginPath(); ctx.moveTo(-8,3.4); ctx.quadraticCurveTo(0,0.6,8,3.4); ctx.lineTo(7.6,5.8); ctx.quadraticCurveTo(0,3.2,-7.6,5.8); ctx.closePath(); icFill('#F06C9B');
+    ctx.fillStyle='#E8513E'; ctx.fillRect(-1.1,-4.8,2.2,5.6); ctx.fillRect(-2.9,-3,5.8,2.2); },
+  cure:()=>{ ctx.beginPath(); ctx.moveTo(-2.6,-4.4); ctx.lineTo(-2.6,-6.6); ctx.quadraticCurveTo(-2.6,-7.6,-1.6,-7.6); ctx.lineTo(1.6,-7.6); ctx.quadraticCurveTo(2.6,-7.6,2.6,-6.6); ctx.lineTo(2.6,-4.4); icStroke('#9A2A22',1.4);
+    icBody(()=>icRRp(-7.6,-4.6,15.2,11.2,2),'#E8513E',1.2,1,'#B0342A'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-1.4,-2.6,2.8,6.8); ctx.fillRect(-3.4,-0.6,6.8,2.8); icHi(-5.4,-2.6,1,1.8,0.2); },
+  upgrade:()=>{ icRot(-2.6,2,-0.7,()=>{ icRR(-0.8,-1.4,1.6,8.6,0.7,'#9A6A43'); icBody(()=>icRRp(-3.8,-4.2,7.6,3,0.6),'#97A3B2',0.6,0.6,'#6E7884'); });
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(3.4,-8.6); ctx.lineTo(8.8,-2.8); ctx.lineTo(5.6,-2.8); ctx.lineTo(5.6,5); ctx.lineTo(1.2,5); ctx.lineTo(1.2,-2.8); ctx.lineTo(-2,-2.8); ctx.closePath(); },'#5DB548',1,0.8,'#3F8F3A');
+    icHi(2.4,-3.6,0.7,1.6,0.5); },
+  /* 好友 */
+  help:()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(0,7.6); ctx.bezierCurveTo(-11,0,-6.4,-9.4,0,-4); ctx.bezierCurveTo(6.4,-9.4,11,0,0,7.6); ctx.closePath(); },'#F06C9B',1.2,1,'#D04A7A');
+    disc(-2.6,-0.6,0.9,'#5A2A3A'); disc(2.6,-0.6,0.9,'#5A2A3A'); ctx.beginPath(); ctx.arc(0,0.8,1.8,0.2*Math.PI,0.8*Math.PI); icStroke('#5A2A3A',0.8);
+    ell(-4.2,1.4,1.1,0.6,'rgba(255,255,255,.45)'); ell(4.2,1.4,1.1,0.6,'rgba(255,255,255,.45)'); icHi(-4.2,-4,1.2,1.8,-0.5); icSpark(6.6,-6.4,1.8,'#F4B21F'); },
+  gift:()=>{ icBody(()=>icRRp(-6.4,-1.4,12.8,8.6,1),'#7CC6EA',1.2,0.6,'#4A9FCF'); icRR(-7.4,-4.2,14.8,3.2,1,'#5BB0DE');
+    icRR(-1.2,-4.2,2.4,11.4,0.3,'#F06C9B');
+    ctx.beginPath(); ctx.ellipse(-2.8,-5.6,2.8,1.6,-0.5,0,Math.PI*2); ctx.moveTo(5.6,-5.6); ctx.ellipse(2.8,-5.6,2.8,1.6,0.5,0,Math.PI*2); icFill('#F06C9B'); disc(0,-5,1.2,'#D04A7A'); },
+  busy:()=>{ icRot(1.6,-0.6,0.62,()=>{ icRR(-0.7,-9.4,1.4,9.6,0.7,'#B07A4A'); icRR(-2.2,-0.8,4.4,1.7,0.5,'#E8513E');
+      icBody(()=>{ ctx.beginPath(); ctx.moveTo(-2.2,0.8); ctx.lineTo(2.2,0.8); ctx.lineTo(4.4,8.4); ctx.quadraticCurveTo(0,9.4,-4.4,8.4); ctx.closePath(); },'#F2C46B',0.8,0,'#D9A54A');
+      for (const x of [-1.6,0,1.6]) line([x*0.8,1.6],[x*1.6,8.2],'#C9963F',0.5); });
+    icSpark(-5.6,-3.6,2.2,'#F4B21F'); icSpark(-6.6,3.2,1.4,'#F4B21F'); icSpark(6.2,4.8,1.2,'#F4B21F'); },
+  /* 收藏抽奖 */
+  col:()=>{ icBody(()=>icRRp(-7.2,-1,14.4,8.2,1),'#B07A4A',1,0.6,'#8C5A32');
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-7.2,-0.6); ctx.lineTo(-7.2,-2.6); ctx.quadraticCurveTo(-7.2,-7,0,-7); ctx.quadraticCurveTo(7.2,-7,7.2,-2.6); ctx.lineTo(7.2,-0.6); ctx.closePath(); },'#C98A52',1,0.6,'#9A6A3A');
+    for (const x of [-4.8,3.6]) icRR(x,-6.2,1.2,13.4,0.3,'#F4C542');
+    icRR(-7.2,-1.3,14.4,1.4,0.3,'#F4C542'); icRR(-1.6,-2.4,3.2,3.6,0.6,'#F4C542'); disc(0,-0.8,0.6,'#8C5A32');
+    icSpark(-4.4,-8.6,1.8,'#FFFFFF'); icSpark(5.6,-8,1.4,'#FFF3C4'); },
+  lucky:()=>{ ctx.beginPath(); ctx.moveTo(0.6,0); ctx.quadraticCurveTo(2.4,5,5.8,8); icStroke('#3F8F3A',1.3);
+    for (let i=0;i<4;i++) icRot(0,-0.6,-Math.PI/4+i*Math.PI/2,()=>{ ctx.beginPath(); rrC(4.4,-1.6,2.5); rrC(4.4,1.6,2.5); ctx.moveTo(0,0); ctx.lineTo(3.6,-2.8); ctx.lineTo(3.6,2.8); ctx.closePath(); icFill(i%2?'#5DB548':'#6DC454'); line([0.6,0],[5.4,0],'#3F8F3A',0.5); });
+    disc(0,-0.6,1,'#3F8F3A'); icHi(-3,-4.6,1,1.6,-0.8); },
+  wheel:()=>{ const cs=['#FFD95A','#F9A9CB','#9ED2F2','#A8DC8E']; for (let i=0;i<8;i++){ ctx.beginPath(); ctx.moveTo(0,1); ctx.arc(0,1,7.4,i*Math.PI/4,(i+1)*Math.PI/4); ctx.closePath(); icFill(cs[i%4]); }
+    ctx.beginPath(); ctx.arc(0,1,7.4,0,Math.PI*2); icStroke('#E8513E',1.4); for (let i=0;i<8;i++){ const a=i*Math.PI/4; disc(Math.cos(a)*7.4,1+Math.sin(a)*7.4,0.6,'#FFF3C4'); }
+    disc(0,1,1.6,'#FFFFFF'); disc(0,1,0.7,'#E8513E');
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(0,-4.2); ctx.lineTo(-2.2,-9.2); ctx.lineTo(2.2,-9.2); ctx.closePath(); },'#E8513E',0.4,0.4,'#B83A2C'); },
+  rare:()=>{ poly([[-7,-2.6],[-3.8,-6.4],[3.8,-6.4],[7,-2.6]],'#B9F0F7'); poly([[-7,-2.6],[7,-2.6],[0,7.6]],'#45BFD9');
+    poly([[-3.8,-6.4],[-1.4,-2.6],[1.4,-2.6],[3.8,-6.4]],'#E3FAFD'); poly([[-1.4,-2.6],[1.4,-2.6],[0,7.6]],'#7FD8EA'); poly([[1.4,-2.6],[7,-2.6],[0,7.6]],'#2FA2C2');
+    ctx.beginPath(); ctx.moveTo(-7,-2.6); ctx.lineTo(-3.8,-6.4); ctx.lineTo(3.8,-6.4); ctx.lineTo(7,-2.6); ctx.lineTo(0,7.6); ctx.closePath(); icStroke('rgba(30,110,140,.5)',0.6);
+    icSpark(-5.6,-6.8,2,'#F4B21F'); icSpark(6,2.8,1.4,'#F4B21F'); },
+  /* 小镇荣誉 */
+  level:()=>{ for (let i=0;i<3;i++){ const y=5.2-i*4.6, c=i===2?'#F4B21F':i?'#3F9FD6':'#2F7FB8';
+      icBody(()=>{ ctx.beginPath(); ctx.moveTo(-6.6,y); ctx.lineTo(0,y-4.6); ctx.lineTo(6.6,y); ctx.lineTo(6.6,y+2.7); ctx.lineTo(0,y-1.9); ctx.lineTo(-6.6,y+2.7); ctx.closePath(); },c,0.6,0.8,shade(c,-0.25)); } },
+  stars:()=>{ icBody(()=>icStarP(0,0.6,8.6,4.2,1.6,1),'#FFD45C',1,1,'#E09A1A');
+    disc(-2.2,-0.2,0.85,'#5A3E2B'); disc(2.2,-0.2,0.85,'#5A3E2B'); ctx.beginPath(); ctx.arc(0,1.2,2,0.15*Math.PI,0.85*Math.PI); icStroke('#5A3E2B',0.9);
+    ell(-3.6,1.8,1.1,0.6,'rgba(240,108,155,.55)'); ell(3.6,1.8,1.1,0.6,'rgba(240,108,155,.55)'); icHi(-2.6,-4,0.9,1.7,0.4); },
+  variety:()=>{ poly([[-8.4,-4.6],[0,-2.6],[0,7],[-8.4,5]],'#FFFFFF'); poly([[8.4,-4.6],[0,-2.6],[0,7],[8.4,5]],'#F1ECE2');
+    ctx.beginPath(); ctx.moveTo(-8.4,5); ctx.lineTo(0,7); ctx.lineTo(8.4,5); ctx.lineTo(8.4,6.8); ctx.lineTo(0,8.8); ctx.lineTo(-8.4,6.8); ctx.closePath(); icFill('#1F8A84');
+    line([0,-2.6],[0,7],'#C9C2B4',0.6);
+    poly([[-6.8,-0.6],[-4.6,-2.8],[-2.4,-0.6]],'#E8513E'); icRR(-6.2,-0.6,3.2,3.4,0.2,'#F4C542'); icRR(-5.1,1,1,1.8,0.2,'#9A6A43');
+    for (let i=0;i<4;i++){ const y=-1.2+i*2; line([1.6,y],[6.8,y-1.24],'#C9CED6',0.8); } },
+};
+
+/* ---- exclusive decor of the badge book: BD[k] = {st(x,y), lv(x,y,t)}; st is cached as a sprite per type and zoom
+   step, lv is drawn every frame on top (it stands still under reduceMotion). Painters get the top-left tile (x,y). ---- */
+const BD = {};
+function bdDraw(o,t){
+  const T=TYPES[o.t], f=BD[T.draw];
+  if (!o.id || o.pv){ f.st(o.x,o.y); if (f.lv) f.lv(o.x,o.y,t); return; }   // ghost and previews: draw directly
+  const S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key='bd|'+T.draw+'|'+S;
+  let sp=SPRITES.get(key);
+  if (!sp){
+    if (SPRITES.size>900) SPRITES.clear();
+    const l=-T.h*TW/2-30, r=T.w*TW/2+30, tp=-(T.hz+44), bt=(T.w+T.h)*TH/2+16;
+    const c=document.createElement('canvas'); c.width=Math.ceil((r-l)*S); c.height=Math.ceil((bt-tp)*S);
+    const keep=ctx; ctx=c.getContext('2d'); ctx.setTransform(S,0,0,S,-l*S,-tp*S); ctx.lineJoin='round';
+    f.st(0,0); ctx=keep; sp={c,l,tp,w:r-l,h:bt-tp}; SPRITES.set(key,sp);
+  }
+  const [ox,oy]=P(o.x,o.y); ctx.drawImage(sp.c,ox+sp.l,oy+sp.tp,sp.w,sp.h);
+  if (f.lv) f.lv(o.x,o.y,t);
+}
+// trophy cup standing on (sx,sy), about 16s tall: base, stem, handles, bowl with a star
+function bdCup(sx,sy,s,col,dk){
+  ctx.fillStyle=dk; ctx.fillRect(sx-3.8*s,sy-2.2*s,7.6*s,2.2*s); ctx.fillStyle=col; ctx.fillRect(sx-2.8*s,sy-3.5*s,5.6*s,1.5*s);
+  ctx.fillStyle=shade(col,-0.1); ctx.fillRect(sx-0.9*s,sy-7.4*s,1.8*s,4*s);
+  ctx.beginPath(); ctx.ellipse(sx-5.2*s,sy-11.8*s,2.1*s,2.7*s,0,0,Math.PI*2); ctx.moveTo(sx+7.3*s,sy-11.8*s); ctx.ellipse(sx+5.2*s,sy-11.8*s,2.1*s,2.7*s,0,0,Math.PI*2); ctx.strokeStyle=dk; ctx.lineWidth=1.3*s; ctx.stroke();
+  const g=ctx.createLinearGradient(sx-5.6*s,0,sx+5.6*s,0); g.addColorStop(0,shade(col,0.35)); g.addColorStop(0.45,col); g.addColorStop(1,dk);
+  ctx.beginPath(); ctx.moveTo(sx-5.6*s,sy-15.4*s); ctx.lineTo(sx+5.6*s,sy-15.4*s); ctx.quadraticCurveTo(sx+5.2*s,sy-7.8*s,sx,sy-7.2*s); ctx.quadraticCurveTo(sx-5.2*s,sy-7.8*s,sx-5.6*s,sy-15.4*s); ctx.fillStyle=g; ctx.fill();
+  ell(sx,sy-15.4*s,5.6*s,1.5*s,shade(col,0.3)); ell(sx,sy-15.3*s,4.5*s,1*s,dk);
+  icStarP(sx,sy-11.4*s,2*s,0.9*s,0.4*s,0.2*s); ctx.fillStyle='rgba(255,255,255,.72)'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(sx-4.2*s,sy-14.2*s); ctx.quadraticCurveTo(sx-4*s,sy-10*s,sx-1.8*s,sy-8.4*s); ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineWidth=0.9*s; ctx.stroke();
+}
+// 小晴雕像: the town's sunny mascot on a stone pedestal, holding a little medal
+BD.sunbuddy={
+  st(x,y){ decoShadow(x,y,10);
+    box(x+0.2,y+0.2,x+0.8,y+0.8,0,4,'#DCD3C2'); box(x+0.27,y+0.27,x+0.73,y+0.73,4,15,'#F3EDE0');
+    poly(faceY(x+0.38,x+0.62,y+0.732,7,12),'#F4C542'); poly(faceY(x+0.41,x+0.59,y+0.734,8,11),'#E0A21F');
+    const c=P(x+0.5,y+0.5,15), h=[c[0],c[1]-19];
+    ell(c[0]-3.6,c[1]-0.6,2.8,1.4,'#D9861A'); ell(c[0]+3.6,c[1]-0.6,2.8,1.4,'#D9861A');
+    line([c[0]-2.8,c[1]-1.2],[c[0]-2.2,c[1]-8],'#E0951A',2); line([c[0]+2.8,c[1]-1.2],[c[0]+2.2,c[1]-8],'#E0951A',2);
+    ctx.beginPath(); for (let i=0;i<12;i++){ const a=i/12*Math.PI*2+0.13, a1=a-0.17, a2=a+0.17; ctx.moveTo(h[0]+Math.cos(a1)*10,h[1]+Math.sin(a1)*10); ctx.lineTo(h[0]+Math.cos(a)*15.5,h[1]+Math.sin(a)*15.5); ctx.lineTo(h[0]+Math.cos(a2)*10,h[1]+Math.sin(a2)*10); }
+    ctx.fillStyle='#FFB627'; ctx.fill();
+    const g=ctx.createRadialGradient(h[0]-3,h[1]-3,1,h[0],h[1],11.5); g.addColorStop(0,'#FFF3A8'); g.addColorStop(0.62,'#FFD24A'); g.addColorStop(1,'#F2A922');
+    ctx.beginPath(); ctx.arc(h[0],h[1],11,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+    line([h[0]-8,h[1]+6],[h[0]-2.6,h[1]+11],'#E0951A',1.8); line([h[0]+8,h[1]+6],[h[0]+2.6,h[1]+11],'#E0951A',1.8);
+    ctx.lineCap='round'; ctx.strokeStyle='#7A4A1E'; ctx.lineWidth=1.2;
+    for (const s of [-1,1]){ ctx.beginPath(); ctx.arc(h[0]+s*3.8,h[1]+0.4,1.9,Math.PI*1.12,Math.PI*1.88); ctx.stroke(); ell(h[0]+s*6.2,h[1]+3,2.1,1.2,'rgba(240,108,120,.5)'); }
+    ctx.beginPath(); ctx.arc(h[0],h[1]+2.8,3.2,0.15*Math.PI,0.85*Math.PI); ctx.strokeStyle='#7A4A1E'; ctx.stroke(); ctx.lineCap='butt';
+    poly([[h[0]-2,h[1]+9.4],[h[0]+2,h[1]+9.4],[h[0]+1.1,h[1]+12.6],[h[0]-1.1,h[1]+12.6]],'#E8513E');
+    disc(h[0],h[1]+14,2.6,'#D3940F'); disc(h[0],h[1]+13.8,2,'#FFE07A'); disc(h[0]-0.5,h[1]+13.3,0.6,'#FFFFFF');
+    ell(h[0]-4.4,h[1]-5.8,3,1.6,'rgba(255,255,255,.55)');
+  },
+  lv(x,y,t){ const c=P(x+0.5,y+0.5,34); rrTwinkle(c[0]-15,c[1]-11,4,t,0.1); rrTwinkle(c[0]+15,c[1]-3,3.2,t,0.6); }
+};
+// 花钟: a floral clock on a tilted bed; the hands show the real time (drawn live, they move once a minute)
+const bdDial = (x,y) => { const c=P(x+1,y+1,0); return [c[0],c[1]-10]; };
+BD.flowerclock={
+  st(x,y){ const c=P(x+1,y+1,0), f=bdDial(x,y);
+    ell(c[0]+4,c[1]+3,42,20,'rgba(40,70,30,.16)');
+    ell(c[0],c[1]+1,39,19.5,'#B7AE9C'); ctx.fillStyle='#CEC6B4'; ctx.fillRect(c[0]-39,c[1]-3,78,4); ell(c[0],c[1]-3,39,19.5,'#E4DDCD'); ell(c[0],c[1]-3,35.5,17.5,'#8CCB64');
+    for (let i=0;i<=16;i++){ const a=Math.PI*1.04+i/16*Math.PI*0.92; disc(f[0]+Math.cos(a)*33,f[1]-3+Math.sin(a)*19,4.2,i%2?'#3F8F3A':'#4A9A42'); disc(f[0]+Math.cos(a)*33-1,f[1]-4.4+Math.sin(a)*19,2,'#5DB04F'); }
+    ell(f[0],f[1]+3.6,31,19,'#5E9E44'); ell(f[0],f[1],31,19,'#7CC35A');
+    for (let i=0;i<48;i++){ const a=i/48*Math.PI*2; disc(f[0]+Math.cos(a)*27.5,f[1]+Math.sin(a)*16.6,2.3,i%2?'#E8513E':'#F2765F'); }
+    ell(f[0],f[1],24,14.4,'#9ED67E');
+    for (let i=0;i<24;i++){ const a=i/24*Math.PI*2+0.13; disc(f[0]+Math.cos(a)*13,f[1]+Math.sin(a)*7.8,1.3,i%3?'#B07CE0':'#D6B3F2'); }
+    ell(f[0],f[1],9,5.4,'#F7E08A');
+    for (let h=0;h<12;h++){ const a=h/12*Math.PI*2-Math.PI/2, p=[f[0]+Math.cos(a)*20.6,f[1]+Math.sin(a)*12.4], r=h%3?1.15:1.8;
+      for (let k=0;k<5;k++){ const b=k*Math.PI*0.4-Math.PI/2; disc(p[0]+Math.cos(b)*r,p[1]+Math.sin(b)*r*0.7,r*0.85,h%3?'#FFFFFF':'#FFE07A'); } disc(p[0],p[1],r*0.6,h%3?'#F4B21F':'#E8513E'); }
+    poly([[c[0]+14,c[1]+12],[c[0]+24,c[1]+7],[c[0]+24,c[1]+1],[c[0]+14,c[1]+6]],'#8C5A32'); poly([[c[0]+14.8,c[1]+10.6],[c[0]+23.2,c[1]+6.4],[c[0]+23.2,c[1]+2.2],[c[0]+14.8,c[1]+6.4]],'#F6EBD2');
+    line([c[0]+19,c[1]+11],[c[0]+19,c[1]+15],'#6E4A2E',1.4);
+    feText('花钟',c[0]+19,c[1]+6.4,4.6,'#7A4A2E','R');
+  },
+  lv(x,y,t){ const f=bdDial(x,y), d=new Date(), m=(d.getMinutes()+d.getSeconds()/60)/60*Math.PI*2, h=((d.getHours()%12)+d.getMinutes()/60)/12*Math.PI*2;
+    const hand=(a,L,w)=>{ const e=[f[0]+Math.sin(a)*L*1.63,f[1]-Math.cos(a)*L]; line([f[0]+1,f[1]+1.2],[e[0]+1,e[1]+1.2],'rgba(30,60,20,.25)',w); line(f,e,'#2F4A2A',w); disc(e[0],e[1],w*0.62,'#2F4A2A'); };
+    hand(h,8.6,2.6); hand(m,13.2,1.7); disc(f[0],f[1],2.7,'#E3B94A'); disc(f[0]-0.7,f[1]-0.6,1,'#FFF1B8'); }
+};
+// 领奖台: a 1-2-3 podium with gold, silver and bronze cups, a red carpet and bunting; confetti drifts down
+BD.podium={
+  st(x,y){ groundShadow(x+0.15,y+0.5,x+1.85,y+1.4);
+    poly(topQ(x+0.18,y+0.5,x+1.86,y+1.42,0.3),'#E9E1CF');
+    poly(topQ(x+0.8,y+1.3,x+1.25,y+1.98,0.6),'#C9302C'); line(P(x+0.8,y+1.98,0.7),P(x+1.25,y+1.98,0.7),'#F4C542',1.2);
+    const A=P(x+0.2,y+0.34,0), B=P(x+1.8,y+0.34,0);
+    for (const p of [A,B]){ line(p,[p[0],p[1]-44],'#8C6A4A',1.8); disc(p[0],p[1]-45,1.7,'#F4C542'); }
+    const a=[A[0],A[1]-41], b=[B[0],B[1]-41], cols=['#E8513E','#F4B21F','#3F9FD6','#6DBE4F','#F06C9B','#7A4FC2'];
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2+14,b[0],b[1]); ctx.strokeStyle='#6E5A4A'; ctx.lineWidth=0.8; ctx.stroke();
+    for (let i=1;i<12;i++){ const k=i/12, q=[(1-k)*(1-k)*a[0]+2*k*(1-k)*(a[0]+b[0])/2+k*k*b[0], (1-k)*(1-k)*a[1]+2*k*(1-k)*((a[1]+b[1])/2+14)+k*k*b[1]];
+      poly([[q[0]-2.6,q[1]-1.2],[q[0]+2.6,q[1]+0.2],[q[0]-0.2,q[1]+6.4]],cols[i%6]); }
+    const y0=y+0.62, y1=y+1.3;
+    box(x+0.22,y0,x+0.77,y1,0,15,'#EEF1F4'); poly(topQ(x+0.22,y0,x+0.77,y1,15.2),'#C9D2DB');
+    box(x+0.77,y0,x+1.32,y1,0,24,'#FFF4D2'); poly(topQ(x+0.77,y0,x+1.32,y1,24.2),'#F4C542');
+    box(x+1.32,y0,x+1.87,y1,0,10,'#F8E8DA'); poly(topQ(x+1.32,y0,x+1.87,y1,10.2),'#D9965A');
+    for (const [u,z,n,col] of [[0.495,7.5,'2','#8E9AA6'],[1.045,12,'1','#C98E10'],[1.595,5,'3','#A9622D']]){ const p=P(x+u,y1,z); feText(n,p[0],p[1],z>10?11:9,col,'L'); }
+    for (const [u,z,s,col,dk] of [[0.495,15,0.82,'#E4EAF0','#93A0AE'],[1.045,24,1.08,'#FFD24D','#D3940F'],[1.595,10,0.78,'#E8A66C','#A9622D']]){ const p=P(x+u,y+0.96,z); bdCup(p[0],p[1]+2,s,col,dk); }
+  },
+  lv(x,y,t){ const c=P(x+1,y+0.96,24); rrTwinkle(c[0]-6,c[1]-14,4.4,t,0.25);
+    if (reduceMotion) return; const cols=['#E8513E','#F4B21F','#3F9FD6','#6DBE4F','#F06C9B'];
+    for (let i=0;i<7;i++){ const k=(t*0.16+i/7)%1, sx=c[0]-30+i*10+Math.sin(t*1.7+i)*3, sy=c[1]-46+k*54;
+      ctx.globalAlpha=k<0.15?k/0.15:k>0.8?(1-k)/0.2:1; ctx.save(); ctx.translate(sx,sy); ctx.rotate(t*3+i); ctx.fillStyle=cols[i%5]; ctx.fillRect(-1.4,-0.8,2.8,1.6); ctx.restore(); }
+    ctx.globalAlpha=1; }
+};
+// 奖杯喷泉: a golden trophy on a stone column in a round basin; water spills from the cup's lip
+BD.trophyfount={
+  st(x,y){ const c=P(x+1,y+1,0), rx=36, ry=18;
+    ell(c[0]+4,c[1]+2,rx+3,ry+2,'rgba(40,70,30,.16)');
+    ell(c[0],c[1],rx,ry,'#B4AB9A'); ctx.fillStyle='#D0C8B8'; ctx.fillRect(c[0]-rx,c[1]-8,rx*2,8); ell(c[0],c[1]-8,rx,ry,'#ECE6D8');
+    ctx.beginPath(); ctx.ellipse(c[0],c[1]-4,rx-0.4,ry-0.2,0,0.08*Math.PI,0.92*Math.PI); ctx.strokeStyle='#E3B94A'; ctx.lineWidth=1.4; ctx.stroke();
+    ell(c[0],c[1]-8,rx-4.5,ry-2.4,'#5FB2DE'); ell(c[0]-9,c[1]-11,rx*0.34,ry*0.24,'rgba(255,255,255,.32)'); ell(c[0]+12,c[1]-4,rx*0.2,ry*0.14,'rgba(255,255,255,.2)');
+    ell(c[0],c[1]-9,9.5,4.8,'#4C9BC8');
+    ctx.fillStyle='#E4DDCD'; ctx.fillRect(c[0]-6,c[1]-31,12,22); ctx.fillStyle='#CDC5B4'; ctx.fillRect(c[0]+1.5,c[1]-31,4.5,22); ell(c[0],c[1]-9,6,3,'#CDC5B4');
+    for (const z of [-14,-24]){ ctx.fillStyle='rgba(120,100,70,.18)'; ctx.fillRect(c[0]-6,c[1]+z,12,1); }
+    ell(c[0],c[1]-31,8.4,3.8,'#D3940F'); ell(c[0],c[1]-32,8,3.4,'#F4C542');
+    bdCup(c[0],c[1]-32,2.5,'#FFD24D','#D3940F');
+  },
+  lv(x,y,t){ const c=P(x+1,y+1,0), ph=reduceMotion?0:t;
+    ctx.strokeStyle='rgba(206,236,252,.9)'; ctx.lineWidth=1.5;
+    for (let i=0;i<6;i++){ const s=i<3?-1:1, k=i%3, p0=[c[0]+s*(12.5-k*3),c[1]-70+k*0.8], p2=[c[0]+s*(19+k*5),c[1]-13+k*3], p1=[p0[0]+s*(7+k*3),p0[1]-5];
+      ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.quadraticCurveTo(p1[0],p1[1],p2[0],p2[1]); ctx.stroke();
+      const q=(ph*0.55+i*0.37)%1, u=1-q, d=[u*u*p0[0]+2*u*q*p1[0]+q*q*p2[0], u*u*p0[1]+2*u*q*p1[1]+q*q*p2[1]]; disc(d[0],d[1],1.3,'rgba(255,255,255,.9)');
+      const r=(ph*0.8+i*0.29)%1; ctx.beginPath(); ctx.ellipse(p2[0],p2[1],2+r*5,1+r*2.5,0,0,Math.PI*2); ctx.strokeStyle=`rgba(255,255,255,${(0.7*(1-r)).toFixed(2)})`; ctx.lineWidth=0.8; ctx.stroke(); ctx.strokeStyle='rgba(206,236,252,.9)'; ctx.lineWidth=1.5; }
+    rrTwinkle(c[0]-8,c[1]-62,4.6,t,0.3); rrTwinkle(c[0]+10,c[1]-48,3,t,0.75); }
+};
+for (const k in BD) DRAW[k]=bdDraw;
+
+/* ---- the 徽章 tab: mayor card, then the badges by group, or the exchange ---- */
+function badgeSheetHTML(){
+  const B=badgeState(), lit=BADGES.filter(b=>B.got[b.k]>0).length, gold=BADGES.filter(b=>b.at.length>1 && B.got[b.k]>=b.at.length).length;
+  let owe=0; for (const b of BADGES) owe+=badgeOwed(b.k);
+  const me=(NET.on && NET.me) || {}, name=me.mayor||'镇长', T=BADGE_TITLES[B.title];
+  const card=`<div class="mcard"><div class="mava">${ini(name)}</div><div class="mt"><b>${esc(name)}${me.town?` · ${esc(me.town)}`:''}</b><span class="mtitle${T?'':' none'}">${T?T.name:'还没有称号'}</span><small>点亮 ${lit}/${BADGES.length} 枚徽章 · 金牌 ${gold} 枚 · 徽章点 <b>${B.p}</b></small></div>${owe?`<button class="btn sun" data-act="badgeClaim">全部领取 +${owe}</button>`:''}</div>`;
+  const seg=`<div class="bseg"><button data-act="badgeSeg" data-v="book" class="${badgeSeg==='shop'?'':'on'}">徽章</button><button data-act="badgeSeg" data-v="shop" class="${badgeSeg==='shop'?'on':''}">兑换</button></div>`;
+  if (badgeSeg==='shop') return card+seg+badgeShopHTML(B);
+  return card+seg+`<p class="note">做到了就自动点亮，很多徽章分铜、银、金三档。点「领取」拿徽章点，到「兑换」里换限定装饰和称号。</p>`+
+    Object.keys(BADGE_GROUPS).map(g=>{ const bs=BADGES.filter(b=>b.g===g); if (!bs.length) return '';
+      return `<div class="bgrp"><h3>${BADGE_GROUPS[g].name}<small>${bs.filter(b=>B.got[b.k]>0).length}/${bs.length}</small></h3><div class="bgrid">${bs.map(b=>badgeCellHTML(b,B)).join('')}</div></div>`; }).join('');
+}
+function badgeCellHTML(b,B){
+  const t=B.got[b.k]||0, n=b.at.length, done=t>=n, next=b.at[Math.min(t,n-1)], v=badgeLast[b.k]||0, owe=badgeOwed(b.k);
+  const pips=n>1 ? `<span class="btier">${b.at.map((_,i)=>`<i class="t${i+1}${t>i?' on':''}"></i>`).join('')}</span>` : '';
+  const prog=owe ? `<button class="btn sun" data-act="badgeClaim" data-v="${b.k}">领取 +${owe}</button>`
+    : done ? `<span class="bdone">${n>1?'金牌到手':'已点亮'}</span>`
+    : `<span class="bbar"><i style="width:${Math.round(Math.min(1,v/next)*100)}%"></i></span>${fmtNum(Math.min(v,next))}/${fmtNum(next)}`;
+  return `<div class="bcell${t?'':' lock'}${owe?' new':''}" data-badge="${b.k}"><img alt="" src="${badgeIcon(b.k,t)}"><div class="bn">${b.name}${pips}</div><div class="bd">${b.d.replace('{n}',fmtNum(next))}${done?'':` · ${b.pts[t]} 点`}</div><div class="bp">${prog}</div></div>`;
+}
+function badgeShopHTML(B){
+  const items=BADGE_SHOP.filter(it=>TYPES[it.k]).map(it=>{ const T=TYPES[it.k], inv=S.inv[it.k]||0, placed=S.objs.filter(o=>o.t===it.k).length;
+    return `<div class="item bx"><img alt="" src="${preview(it.k)}"><span class="nm">${T.name}</span><span class="st">附近收入 +${T.bonus}% · ${T.w}×${T.h}${placed?` · 镇上有 ${placed} 座`:''}</span><span class="cost${B.p<it.p?' no':''}"><svg class="ic"><use href="#i-bp"/></svg>${it.p} 徽章点</span><button class="btn sun" data-act="badgeBuy" data-v="${it.k}" ${B.p>=it.p?'':'disabled'}>兑换</button>${inv?`<button class="btn soft" data-act="placeRare" data-v="${it.k}">摆放 · 仓库 ${inv}</button>`:''}</div>`; }).join('');
+  const titles=Object.entries(BADGE_TITLES).map(([k,T])=>{ const own=!!B.own[k], on=B.title===k;
+    return `<button class="${own?'own':''}${on?' on':''}" data-act="badgeTitle" data-v="${k}" ${!own&&B.p<T.p?'disabled':''}><span class="mtitle">${T.name}</span><small>${on?'戴着呢':own?'点一下戴上':`${T.p} 徽章点`}</small></button>`; }).join('');
+  return `<p class="note">徽章点只能在这里花，你现在有 <b>${B.p}</b> 点。限定装饰只有徽章册换得到，让周围 ${DECOR_RADIUS} 格内的住宅和商店多赚钱；和稀有建筑一样不能拆，只能收进仓库，可以重复兑换。</p><div class="grid bshop">${items}</div>
+    <h3>镇长称号</h3><p class="note">称号换一次就一直是你的，戴在上面的镇长名片上；再点一次戴着的称号就摘下来。</p><div class="btitles">${titles}</div>`;
 }
 
 /* ---- lottery: the lucky blossom tree (a free draw a day, then tickets or coins) and the daily wheel ---- */
@@ -8766,6 +9222,7 @@ function sendShip(o,k){
   if (i<0){ toast('船都出海了，等它们回港'); return; }
   if (S.coins<R.cost){ toast(`金币不够：这张货单要 ${fmtNum(R.cost)} 金币`); return; }
   const now=Date.now(); S.coins-=R.cost; o.ships[i]={k, at:now+R.t*1000, t0:now}; S.stats.ship++; addXP(3);
+  S.stats.shipMin=(S.stats.shipMin||0)+Math.round(R.t/60);   // 徽章册 counter: minutes at sea (远洋船长)
   float(o,`-${fmtNum(R.cost)}`,COL.bad); toast(`${i+1} 号货船开往${R.name}运${R.cargo}，${fmtTime(R.t)} 后回港`); touch(); refreshCard(); if (sheetKind) renderSheet();
 }
 function unloadShip(o,i){
@@ -8917,6 +9374,7 @@ function catchThief(p){
     if (pol){ openCard(pol); centerOn(pol.x+1,pol.y+1); } return;
   }
   const amt=Math.round((40+S.level*12)*C.mul); S.coins+=amt; addXP(C.xp); S.stats.thief++; S.stats.thiefMax=Math.max(S.stats.thiefMax||0,k);
+  S.stats.thiefT=[...(Array.isArray(S.stats.thiefT)?S.stats.thiefT:[]),Date.now()].slice(-25);   // 徽章册 counter: the last 25 catches (雷霆行动)
   pedFloat(p,`抓住${C.name} +${amt}`,COL.coin); pedPuff(p);
   p.stop=true; p.kind=null; p.path=null; p.goal=null; p.life=p.age+1.1; p.gone=true;
   if (pol && pedWorld===HW){ const c=newPed(HW,LOOK_OFFICER,p.x,p.y,p.c); c.life=24; peds.push(c); }
@@ -9068,7 +9526,7 @@ function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金�
 function takeGift(id){
   const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
   if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else if (g.k==='mat') S.mats[g.it]=(S.mats[g.it]||0)+g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
-  S.gifts.splice(i,1); touch();
+  S.gifts.splice(i,1); S.stats.gift=(S.stats.gift||0)+1; touch();   // 徽章册 counter: gifts taken (礼尚往来)
 }
 
 /* ================= modes ================= */
@@ -9286,6 +9744,9 @@ function drawSheet(){
       return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}<span class="npc">人机</span></div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div></div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('');
     body.innerHTML = NET.friendsTopHTML() + `<h3>好友<span class="h3n">${real+NEIGHBORS.length}</span></h3><p class="note">每天可以给每位好友帮 5 次忙，每次得到金币、经验和 1 点体力。标着「人机」的是小镇里的老居民，他们每天也会送礼物、来帮忙。${NET.on&&!real?'把好友码发给朋友，真实的朋友会排在最前面。':''}</p><div class="list">${NET.on?NET.friendRowsHTML():''}${npcRows}</div>` + NET.discoverHTML();
   } else if (sheetKind==='collect'){
+    checkBadges(true); const nb=badgeUnclaimed(), nc=Object.keys(COLLECTIONS).filter(colReady).length;
+    tabs.hidden=false; tabs.innerHTML=`<button data-ctab="col" class="${colTab==='col'?'on':''}">收藏${nc?'<i class="dot"></i>':''}</button><button data-ctab="badge" class="${colTab==='badge'?'on':''}">徽章${nb?` · ${nb}<i class="dot"></i>`:''}</button>`;
+    if (colTab==='badge'){ title.textContent='徽章册'; body.innerHTML=badgeSheetHTML(); return; }
     title.textContent='收藏';
     body.innerHTML = `<p class="note">收房租、商店收钱、收获作物、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
       Object.entries(COLLECTIONS).map(([k,C])=>{ const R=TYPES[C.reward], ready=colReady(k), have=Object.keys(C.items).filter(it=>S.col[it]>0).length;
@@ -9519,6 +9980,7 @@ function renderCard(){
   } else if (T.cat==='decor'){
     lines.push(`周围 ${DECOR_RADIUS} 格内的住宅和商店收入 <b>+${T.bonus}%</b>`);
     if (T.fest) lines.push(`${FESTIVALS[T.fest].name}节日装饰${feOn(T.fest)?' · 正当季':''}`);
+    if (T.badge) lines.push('徽章册限定装饰：只能用徽章点兑换');
   } else if (T.cat==='wild'){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
@@ -9872,7 +10334,8 @@ document.addEventListener('click',e=>{
   if (d.dock){
     const k=d.dock;
     if (k==='build') return sheetKind==='shop'?closeSheet():openSheet('shop');
-    if (k==='collect') return sheetKind==='collect'?closeSheet():openSheet('collect');
+    if (k==='collect'){ if (sheetKind==='collect') return closeSheet();   // open on the tab the dock count is about
+      const nb=badgeUnclaimed(), nc=Object.keys(COLLECTIONS).filter(colReady).length; if (nb && !nc) colTab='badge'; else if (nc && !nb) colTab='col'; return openSheet('collect'); }
     if (k==='friends'||k==='gifts'||k==='settings'){ if (sheetKind===k) return closeSheet(); openSheet(k); if (k==='friends') NET.loadFriends(true); else if (k==='gifts') NET.pull(); return; }
     closeSheet();
     if (k==='road') return setMode('road');
@@ -9881,6 +10344,7 @@ document.addEventListener('click',e=>{
     if (k==='expand') return setMode('expand');
   }
   if (d.gtab){ guideTab=d.gtab; renderSheet(); $('sheetBody').scrollTop=0; return; }
+  if (d.ctab){ colTab=d.ctab; renderSheet(); $('sheetBody').scrollTop=0; return; }
   if (d.tab){ shopTab=d.tab; renderSheet(); return; }
   if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<priceOf(d.buy)){ toast(`金币不够：${T.name}要 ${fmtNum(priceOf(d.buy))} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
@@ -9897,6 +10361,10 @@ document.addEventListener('click',e=>{
     case 'closeCard': return closeCard();
     case 'closeModal': return closeModal();
     case 'redeem': return redeemSet(d.v);
+    case 'badgeClaim': return claimBadges(d.v);
+    case 'badgeSeg': badgeSeg=d.v; renderSheet(); $('sheetBody').scrollTop=0; return;
+    case 'badgeBuy': return buyBadgeDecor(d.v);
+    case 'badgeTitle': return badgeTitle(d.v);
     case 'luckyDraw': return luckyDraw(d.v);
     case 'regBind': return regAct('bind', b);
     case 'regSendLogin': return regAct('login', b);
@@ -9973,6 +10441,7 @@ function frame(ts){
   uiT+=dt; saveT+=dt; dayT+=dt;
   if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
   if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
+  if ((badgeT+=dt)>2){ badgeT=0; badgeTick(); }   // 徽章册: throttled, never per frame
   if (uiT===0) tickEvents();
   if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
   requestAnimationFrame(frame);
