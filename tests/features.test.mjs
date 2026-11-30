@@ -762,7 +762,7 @@ async function openPage(ctx, wait = true) {
 }
 const seed = (ctx, raw) => ctx.addInitScript(r => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('sunnytown.save.v1', r); sessionStorage.setItem('seeded', '1'); } }, raw);
 const shut = p => p.evaluate(() => { while (__s.modalCur && !__s.modalCur.lock && !document.getElementById('modal').hidden) __s.closeModal(); });
-const sheetsOK = p => p.evaluate(() => { const bad = []; for (const k of ['shop', 'collect', 'gifts', 'settings', 'friends']) { try { __s.openSheet(k); } catch (e) { bad.push(k + ': ' + e.message); } }
+const sheetsOK = p => p.evaluate(() => { const bad = []; for (const k of ['shop', 'collect', 'gifts', 'settings', 'friends', 'event']) { try { __s.openSheet(k); } catch (e) { bad.push(k + ': ' + e.message); } }
   try { __s.openSheet('shop'); document.querySelector('[data-tab=inv]').click(); } catch (e) { bad.push('inv: ' + e.message); } __s.closeSheet(); return bad; });
 
 // ---- old saves from every released version load (real saves made in those versions, tests/fixtures/old_saves.json)
@@ -773,10 +773,10 @@ await scenario(async () => { const OLD = JSON.parse(fs.readFileSync(new URL('./f
     const r = await p.evaluate(old => { const S = __g.S, T = __g.TYPES, real = o => !['wild', 'fixed'].includes(T[o.t].cat);
       return { lv: S.level, coins: S.coins, q: S.q, objs: S.objs.filter(real).length, oldObjs: old.objs.filter(o => T[o.t] && real(o)).length, owned: S.owned.filter(Boolean).length,
         tree: S.inv.tree, tickets: S.tickets, pity: S.lucky.pity, days: [S.wheel.d, S.wheel.shown, S.lucky.d, S.giftDay, S.nb.day, S.med.day, S.matDay, S.colDay.d].every(x => typeof x === 'number'),
-        unk: S.unk.length, stale: __s.TOWN.stale, fixed: S.objs.filter(o => T[o.t].cat === 'fixed').length }; }, save);
+        unk: S.unk.length, stale: __s.TOWN.stale, fixed: S.objs.filter(o => T[o.t].cat === 'fixed').length, ev: S.level < 3 ? !S.ev : !S.ev || typeof S.ev.k === 'string' }; }, save);
     const lost = r.oldObjs - r.objs, badSheets = await sheetsOK(p);
     ok(r.lv === save.level && r.coins >= save.coins && r.q >= save.q && r.tree >= 2 && r.days && !r.unk && !r.stale && r.fixed === 4 && r.owned >= save.owned.filter(Boolean).length
-      && (!('tickets' in save) || r.tickets === save.tickets) && (!save.lucky || r.pity === save.lucky.pity) && (lost <= 0 || toasts.includes('地图变了')) && !badSheets.length && !p.errs.length,
+      && (!('tickets' in save) || r.tickets === save.tickets) && (!save.lucky || r.pity === save.lucky.pity) && (lost <= 0 || toasts.includes('地图变了')) && r.ev && !badSheets.length && !p.errs.length,
       `old save from ${v} loads (${lost > 0 ? lost + ' moved off new terrain, the player is told' : 'nothing lost'}): ` + JSON.stringify({ r, badSheets, errs: p.errs.slice(0, 2) }));
     await p.evaluate(() => __s.save()); await p.reload(); await p.waitForFunction(() => window.__g && __g.S && (window.__stBoot || !__s.today));
     ok(await p.evaluate(() => __g.S.level) === save.level, `old save from ${v} is written back and reads again`);
@@ -788,9 +788,9 @@ await scenario(async () => { const r = await ev(() => { const g = __g, s = __s;
     const m = g.migrate({ objs: [{ id: 5, t: 'cabin', x: 44, y: 44, b: 2 }], owned: [], mapv: 3 });
     const e = g.migrate({ objs: [] }), y = new Date(Date.now() - 86400000), ymd = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     const now = new Date(Date.now()), o = g.migrate({ objs: [], owned: [true], wheel: { d: ymd(y), s: 3, shown: ymd(now) }, lucky: { d: ymd(now), n: 1 }, giftDay: ymd(now), nb: { day: ymd(now), d: {} } });
-    return { cabin: m.objs.some(o => o.t === 'cabin'), land: m.owned[Math.floor(44 / 6) * 11 + Math.floor(44 / 6)], fields: [m.ch, m.syncCh, m.unk.length, m.inboxDone.length, m.wheel.d, m.lucky.pity, m.giftDay, m.stats.rent, m.tickets, m.matDay].join(),
+    return { cabin: m.objs.some(o => o.t === 'cabin'), land: m.owned[Math.floor(44 / 6) * 11 + Math.floor(44 / 6)], fields: [m.ch, m.syncCh, m.unk.length, m.inboxDone.length, m.wheel.d, m.lucky.pity, m.giftDay, m.stats.rent, m.tickets, m.matDay, m.ev === null ? 0 : 1].join(),
       defLand: e.owned.filter(Boolean).length, wheelD: o.wheel.d === s.today() - 1, shown: o.wheel.shown === s.today(), luckyToday: o.lucky.d === s.today(), gift: o.giftDay === s.today(), nb: o.nb.day === s.today() }; });
-  ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0' && r.defLand === 4, 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
+  ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0,0' && r.defLand === 4, 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
   ok(r.wheelD && r.shown && r.luckyToday && r.gift && r.nb, 'days saved as text by older versions become day numbers: ' + JSON.stringify(r));
   const f = await ev(() => { const g = __g, base = JSON.parse(JSON.stringify(g.S)), junk = [null, 0, -5, 1e15, 'x', '', [], {}, [null], { a: 1 }, true, '2026-1-1', [[1]], { objs: 1 }];
     let seed = 7; const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; }, pick = a => a[rnd(a.length)];
@@ -1014,6 +1014,144 @@ await scenario(async () => { const r = await ev(() => { __g.closeModal(); __g.cl
     const after = await hv(() => JSON.stringify(__h.S.hlp)); ok(before === after && after.length > 2, 'helps survive a reload: ' + after); }
   await hc.close();
 }
+// ---- 节日活动 festival events: dates on a virtual clock, token drops and the daily cap, the chain, the exchange, leftover
+// tokens to coins, the clock turned back and forth, old saves, the sheet on desktop and phone (its own page and town)
+await scenario(async () => {
+  const EP = port(8827);
+  await serveGame(EP, { hook: 'window.__v={get S(){return S}, set S(v){S=v}, get HW(){return HW}, TYPES, EVENTS, FESTIVALS, DRAW, SPRITES, floats, fevSync, fevCalendar, fevStock, fevClaim, fevBuy, fevProg, fevReady, maybeDrop, today, dayNo, migrate, bootWorld, save, closeModal, closeSheet, openSheet, renderSheet, addObj, canPlace, demolish, centerOn, cam, openCard, closeCard, setMode, setGhost, confirmPlace, rares:()=>BG.rares(), get sheetKind(){return sheetKind}, get modalCur(){return modalCur}};' });
+  const D0 = new Date(2026, 11, 10, 9, 0).getTime();   // the last day of December's 小镇集市; the clock survives a reload (sessionStorage)
+  const ec = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  await ec.addInitScript(`(()=>{ const rn=Date.now.bind(Date); let off=(+sessionStorage.getItem('vt')||${D0})-rn(); Date.now=()=>rn()+off; window.__at=t=>{ off=t-rn(); sessionStorage.setItem('vt',t); }; })();`);
+  const ep = await ec.newPage(); const eerrs = []; ep.on('pageerror', e => eerrs.push(e.message)); ep.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) eerrs.push(m.text()); });
+  await ep.goto(`http://localhost:${EP}/`); await ep.waitForFunction(() => window.__v && __v.S && __v.HW);
+  const vv = (f, a) => ep.evaluate(f, a);
+  const at = (y, m, d, h) => new Date(y, m - 1, d, h || 10).getTime();
+  const toastsE = () => vv(() => document.getElementById('toasts').textContent);
+  // the calendar: festival seasons, overlaps (the earlier one first), the monthly 集市 in between, a short piece joining the next month
+  let r = await vv(() => { const v = __v, day = (y, m, d) => v.dayNo(new Date(y, m - 1, d, 12).getTime());
+    const k = (y, m, d) => { const t = day(y, m, d), e = v.fevCalendar(t).find(e => e.from <= t && t < e.to); return e ? e.k + ':' + (e.from - t) + ':' + (e.to - t) : '-'; };
+    const L = v.fevCalendar(day(2026, 6, 1)); let overlap = 0; for (let i = 1; i < L.length; i++) if (L[i].from < L[i - 1].to) overlap++;
+    return { dec3: k(2026, 12, 3), dec10: k(2026, 12, 10), dec11: k(2026, 12, 11), jan1: k(2027, 1, 1), jan2: k(2027, 1, 2), feb12: k(2026, 2, 12), feb16: k(2026, 2, 16), feb10y27: k(2027, 2, 10),
+      sep29: k(2026, 9, 29), oct5: k(2026, 10, 5), oct22: k(2026, 10, 22), overlap, n: L.length }; });
+  ok(r.dec3 === 'market:-2:8' && r.dec10 === 'market:-9:1' && r.dec11 === 'xmas:0:22' && r.jan1 === 'xmas:-21:1' && /^market:0:/.test(r.jan2), 'event calendar: December 集市 1–10, 圣诞 12-11 … 1-1, January 集市 from 1-2: ' + JSON.stringify(r));
+  ok(r.feb12 === 'love:-4:4' && r.feb16 === 'spring:0:17' && /^spring:/.test(r.feb10y27) && r.sep29 === 'market:0:23' && r.oct5 === 'market:-6:17' && r.oct22 === 'halloween:0:11' && !r.overlap && r.n > 20,
+    'overlapping seasons run one after the other; a 2-day 集市 piece joins the next month; no two events at once: ' + JSON.stringify(r));
+  // opens at level 3: the button appears, December's 集市 is on (its last day)
+  r = await vv(() => { const v = __v, S = v.S; v.closeModal(); S.welcomed = true; const before = v.fevSync(), btn0 = document.getElementById('zev').hidden;
+    S.level = 3; S.coins = 5000; S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => v.TYPES[o.t].cat !== 'wild'); v.bootWorld(); const E = v.fevSync(); v.closeModal();
+    return { before, btn0, k: E && E.k, to: E && E.to, td: v.today(), btn: !document.getElementById('zev').hidden }; });
+  ok(r.before === null && r.btn0 && r.k === 'market' && r.to === r.td + 1 && r.btn, 'events open at level 3: the 活动 button shows, December\'s 小镇集市 is on: ' + JSON.stringify(r));
+  // token drops: rent at its full chance up to the daily cap, then slower (not stopped)
+  r = await vv(() => { const v = __v, S = v.S, E = S.ev, R = Math.random, o = S.objs.find(o => o.t === 'hall');
+    Math.random = () => 0.1; for (let i = 0; i < 40; i++) v.maybeDrop('rent', o);   // 0.1: under rent's chance (0.2), over the slowed one (0.02)
+    const a = { tok: E.tok, dn: E.dn, rent: E.c.rent };
+    Math.random = () => 0.015; for (let i = 0; i < 10; i++) v.maybeDrop('rent', o);
+    const b = { tok: E.tok, dn: E.dn };
+    Math.random = () => 0.99; for (let i = 0; i < 6; i++) v.maybeDrop('help', o);
+    Math.random = R; return { a, b, c: E.tok, help: E.c.help, cap: v.EVENTS.market.cap, float: v.floats.some(f => f.icon === 'ev_market' && /印章/.test(f.text)) }; });
+  ok(r.a.tok === r.cap && r.a.dn === r.cap && r.a.rent === 40, 'drops: the first 15 stamps of the day at the full chance, then slower: ' + JSON.stringify(r));
+  ok(r.b.tok === r.cap + 10 && r.c === r.cap + 10 && r.help === 6 && r.float, 'past the cap drops go on at a tenth of the chance; a stamp floats up: ' + JSON.stringify(r));
+  // the 活动 button's dot and the chain through the sheet: step 1 (收房租 8 次) is done, claim it
+  ok(await vv(() => !document.getElementById('evBadge').hidden), 'the 活动 button has a dot when a step can be claimed');
+  await ep.click('#zev'); await ep.waitForTimeout(250);
+  ok(await vv(() => __v.sheetKind === 'event' && document.getElementById('sheetTitle').textContent === '小镇集市' && /今天是最后一天/.test(document.querySelector('.evban').textContent) && /12月1日～12月10日/.test(document.querySelector('.evban').textContent)),
+    'the 活动 button opens the sheet: banner, dates and 今天是最后一天');
+  r = await vv(() => ({ c: __v.S.coins, tok: __v.S.ev.tok }));
+  await ep.click('#sheetBody [data-ev=claim]'); await ep.waitForTimeout(150);
+  r = await vv(r0 => { const S = __v.S, E = S.ev; return { q: E.q, tok: E.tok - r0.tok, coins: S.coins - r0.c, want: 80 + S.level * 15, dot: !document.getElementById('evBadge').hidden, prog: __v.fevProg(E, 1), toast: document.getElementById('toasts').textContent.includes('活动任务「赶集」完成') }; }, r);
+  ok(r.q === 1 && r.tok === 4 && r.coins === r.want && !r.dot && r.prog === 0 && r.toast, 'claiming step 1: stamps and coins, the next step opens at 0, the dot goes: ' + JSON.stringify(r));
+  // the 集市 exchange: out-of-season festival decor (not the coming festival's) and small things with a limit
+  await ep.click('[data-etab=shop]'); await ep.waitForTimeout(200);
+  r = await vv(() => { const v = __v, S = v.S, E = S.ev, st = v.fevStock(E); E.tok += 100; S.energy = 0; const e0 = S.energy, t0 = E.tok, out = [];
+    for (let i = 0; i < 6; i++) out.push(v.fevBuy('x0'));
+    return { decor: st.filter(x => x.t).map(x => v.TYPES[x.t].fest), extra: st.filter(x => !x.t).length, out, energy: S.energy - e0, spent: t0 - E.tok, swap: E.c.swap }; });
+  ok(r.decor.length === 3 && new Set(r.decor).size === 3 && !r.decor.includes('xmas') && r.extra === 2, 'the 集市 sells three pieces from three other festivals and two small things: ' + JSON.stringify(r));
+  ok(r.out.join() === 'true,true,true,true,true,false' && r.energy >= 40 && r.spent === 75 && r.swap === 5, 'energy packs: five times a 集市, then refused: ' + JSON.stringify(r));
+  await vv(() => { __v.S.ev.tok += 60; __v.renderSheet(); document.getElementById('toasts').innerHTML = ''; }); await ep.waitForTimeout(150);
+  await ep.screenshot({ path: `${OUT}/e4_market_sheet.png` });
+  // the 集市 ends overnight while playing: its stamps become coins (with a message), 圣诞雪夜 starts
+  r = await vv(() => ({ c: __v.S.coins, tok: __v.S.ev.tok }));
+  await vv(t => { __v.closeSheet(); window.__at(t); __v.fevSync(); }, at(2026, 12, 11));
+  r = await vv(r0 => { const S = __v.S, E = S.ev; return { k: E.k, tok: E.tok, q: E.q, coins: S.coins - r0.c, want: r0.tok * __v.EVENTS.rate, toasts: document.getElementById('toasts').textContent }; }, r);
+  ok(r.k === 'xmas' && r.tok === 0 && r.q === 0 && r.coins === r.want && r.want > 0, 'when the 集市 ends its stamps turn into coins at 10 each, and the christmas event starts fresh: ' + JSON.stringify(r));
+  ok(r.toasts.includes(`剩下的 ${r.want / 10} 个印章按 1 个 10 金币，换成了 ${r.want.toLocaleString('zh-CN')} 金币`) && r.toasts.includes('「圣诞雪夜」开始了'), 'the player is told: ' + r.toasts);
+  // the christmas chain: each step counts from when it opened; rent → shop → help → an exchange → 50 more bells
+  r = await vv(() => { const v = __v, S = v.S, E = S.ev, R = Math.random, o = S.objs.find(o => o.t === 'hall'), log = [], drop = (k, n) => { for (let i = 0; i < n; i++) v.maybeDrop(k, o); };
+    Math.random = () => 0.99;   // no drops: only the counts move
+    const t0 = E.tok, c0 = S.coins, k0 = S.tickets, e0 = S.energy;
+    drop('rent', 9); log.push(v.fevReady(E)); drop('shop', 3); drop('rent', 1); log.push(v.fevReady(E), v.fevClaim(), v.fevProg(E, 1));
+    log.push(v.fevClaim());   // nothing to claim yet
+    drop('shop', 8); log.push(v.fevClaim()); drop('help', 5); log.push(v.fevClaim());
+    E.tok += 40; log.push(v.fevBuy('giftpile'), v.fevClaim());
+    Math.random = () => 0; drop('harvest', 49); log.push(v.fevReady(E)); drop('harvest', 1); log.push(v.fevClaim(), v.fevClaim());
+    Math.random = R;
+    return { log, q: E.q, gained: E.tok - t0, coins: S.coins - c0, tickets: S.tickets - k0, gift: S.inv.giftpile || 0, lv: S.level }; });
+  ok(r.log.join() === 'false,true,true,0,false,true,true,true,true,false,true,false' && r.q === 5, 'the chain: steps open one after another and count from when they open: ' + JSON.stringify(r));
+  ok(r.gained === 5 + 8 + 10 + 12 + 30 + 50 + 40 - 20 && r.tickets === 1 && r.coins === (100 + 20 * r.lv) + (300 + 60 * r.lv) && r.gift === 1, 'chain rewards: 65 bells, coins, goods, energy, a ticket; the exchanged piece is in the store: ' + JSON.stringify(r));
+  // the grand prize: 150 bells, once per event; then into the store and onto the map
+  r = await vv(() => { const v = __v, S = v.S, E = S.ev; E.tok = 120; const a = v.fevBuy('snowglobe'); E.tok = 400; const b = v.fevBuy('snowglobe'), left = E.tok, c = v.fevBuy('snowglobe');
+    return { a, b, c, left, inv: S.inv.snowglobe, modal: !document.getElementById('modal').hidden && document.getElementById('modal').textContent }; });
+  ok(!r.a && r.b && !r.c && r.left === 250 && r.inv === 1 && /雪花水晶球/.test(r.modal), 'the snow globe costs 150 bells, once per event, and comes with a window: ' + JSON.stringify(r));
+  await ep.click('#modal [data-act=placeRare]'); await ep.waitForTimeout(100);
+  r = await vv(() => { const v = __v, S = v.S; let spot = null; for (let y = 44; y < 56 && !spot; y++) for (let x = 40; x < 56 && !spot; x++) if (v.canPlace(v.HW, 'snowglobe', x, y)) spot = [x, y];
+    v.setGhost({ x: spot[0], y: spot[1] }); v.confirmPlace(); v.setMode('select'); const o = S.objs.find(o => o.t === 'snowglobe'); v.centerOn(o.x + 1, o.y + 1); v.cam.z = 1.6; v.openCard(o);
+    return { placed: !!o, inv: S.inv.snowglobe || 0, card: document.getElementById('card').textContent, rares: v.rares(), id: o.id }; });
+  ok(r.placed && !r.inv && /圣诞活动大奖/.test(r.card) && r.rares === 0, 'placed from the store; the card says where it comes from; not counted as a 稀世珍藏 rare: ' + JSON.stringify(r));
+  await ep.waitForTimeout(400);
+  r = await vv(id => { const v = __v, S = v.S, o = S.objs.find(o => o.id === id), sp = [...v.SPRITES.keys()].some(k => k.startsWith('fe|snowglobe|')); v.closeCard(); v.demolish(o); return { sp, back: S.inv.snowglobe, gone: !S.objs.includes(o) }; }, r.id);
+  ok(r.sp && r.back === 1 && r.gone, 'drawn from a cached sprite; taking it down puts it back in the store: ' + JSON.stringify(r));
+  // the sheet on a desktop and on a phone (390 px): banner, steps, the exchange, nothing wider than the screen
+  await vv(() => { const E = __v.S.ev; E.q = 1; E.sb = { ...E.c }; E.c.shop = (E.c.shop || 0) + 5; E.tok = 163; E.buy = {}; document.getElementById('toasts').innerHTML = ''; __v.closeModal(); __v.closeSheet(); });
+  await ep.click('#zev'); await ep.waitForTimeout(250); await ep.click('[data-etab=quest]'); await ep.waitForTimeout(200);
+  await ep.screenshot({ path: `${OUT}/e1_event_sheet_desktop.png` });
+  await ep.setViewportSize({ width: 390, height: 844 }); await ep.waitForTimeout(300);
+  r = await vv(() => { const b = document.getElementById('sheetBody'); return { w: b.scrollWidth - b.clientWidth, sheet: document.getElementById('sheet').getBoundingClientRect().width, btn: document.getElementById('zev').getBoundingClientRect().right }; });
+  await ep.screenshot({ path: `${OUT}/e2_event_sheet_phone.png` });
+  await ep.click('[data-etab=shop]'); await ep.waitForTimeout(200);
+  r.w2 = await vv(() => { const b = document.getElementById('sheetBody'); return b.scrollWidth - b.clientWidth; });
+  await ep.screenshot({ path: `${OUT}/e2b_event_exchange_phone.png` });
+  ok(r.w <= 0 && r.w2 <= 0 && r.sheet <= 390 && r.btn <= 390, 'on a 390 px phone the sheet fits, no sideways scrolling: ' + JSON.stringify(r));
+  await ep.setViewportSize({ width: 1280, height: 800 }); await vv(() => __v.closeSheet());
+  // the six grand prizes, each painted, cached, and only from its festival's exchange
+  r = await vv(() => { const v = __v, S = v.S, T = v.TYPES, ks = Object.keys(T).filter(k => T[k].evt);
+    const bad = ks.filter(k => { const D = T[k]; return D.cost || !D.rare || D.cat !== 'decor' || !v.FESTIVALS[D.evt] || v.EVENTS.fest[D.evt].big !== k || !v.DRAW[D.draw]; });
+    S.objs = S.objs.filter(o => !T[o.t].evt); v.bootWorld(); ks.forEach((k, i) => v.addObj(k, 42 + (i % 3) * 3, i < 3 ? 51 : 54)); v.centerOn(46, 53.5); v.cam.z = 1.25; return { ks, bad }; });
+  ok(r.ks.length === 6 && !r.bad.length, 'six grand prizes, one per festival, buy-only-with-tokens decor with a painter: ' + JSON.stringify(r));
+  await ep.waitForTimeout(500); await ep.screenshot({ path: `${OUT}/e3_event_centrepieces.png` });
+  ok(await vv(() => Object.keys(__v.TYPES).filter(k => __v.TYPES[k].evt).every(k => [...__v.SPRITES.keys()].some(s => s.startsWith('fe|' + k + '|')))), 'the grand prizes are drawn from cached sprites');
+  // turning the clock back and forth: today's cap once and tomorrow's once (taken early, not again)
+  r = await vv(t => { const v = __v, S = v.S, D = 86400000, R = Math.random, o = S.objs.find(o => o.t === 'hall'); window.__at(t); v.fevSync(); const E = S.ev, t0 = E.tok; E.day = 0; E.dn = 0;
+    Math.random = () => 0.1; for (const off of [0, -D, 0, -D, 0, D, 0, D, 0]) { window.__at(t + off); for (let i = 0; i < 40; i++) v.maybeDrop('rent', o); }
+    Math.random = R; window.__at(t); return { got: E.tok - t0, k: E.k }; }, at(2026, 12, 20));
+  ok(r.got === 50 && r.k === 'xmas', 'nine clock flips: two days\' caps of bells, no more: ' + JSON.stringify(r));
+  // … and across the end of an event: the leftover turns into coins once, the chain and the event never come back
+  r = await vv(([t, later]) => { const v = __v, S = v.S, R = Math.random, o = S.objs.find(o => o.t === 'hall'), E0 = S.ev; E0.tok = 33; E0.q = 2; const c0 = S.coins, ids = [], live = [];
+    for (const when of [later, t, later, t, later, t]) { window.__at(when); const E = v.fevSync(); ids.push(E && E.k); live.push(E && E.tok); }
+    const back = S.ev; Math.random = () => 0; v.maybeDrop('rent', o); Math.random = R;
+    const sheet = (v.openSheet('event'), document.querySelector('.evban').textContent); v.closeSheet();
+    return { coins: S.coins - c0, ids, tok: back.tok, claim: v.fevClaim(), buy: v.fevBuy('x0'), sheet, from: back.from, td: v.today() }; }, [at(2026, 12, 20), at(2027, 1, 5)]);
+  ok(r.coins === 330 && r.ids.join() === 'market,market,market,market,market,market' && r.tok === 0 && !r.claim && !r.buy && r.from > r.td && /1月2日开始/.test(r.sheet),
+    'flipping across the end: 33 bells → 330 coins once; back in December the January 集市 waits (no drops, claims or buys) and 圣诞雪夜 does not reopen: ' + JSON.stringify(r));
+  // closed while away: the next time the town opens, a window says what the leftover became and offers the new event
+  await vv(t => { const v = __v; window.__at(t); v.fevSync(); v.S.ev.tok = 12; v.save(); window.__at(t + 30 * 86400000); }, at(2027, 1, 5));
+  await ep.reload(); await ep.waitForFunction(() => window.__v && __v.S && __v.HW); await ep.waitForTimeout(200);
+  r = await vv(() => ({ kind: __v.modalCur && __v.modalCur.kind, text: document.getElementById('modal').textContent, k: __v.S.ev && __v.S.ev.k }));
+  ok(r.kind === 'evEnd' && r.text.includes('剩下的 12 个印章按 1 个 10 金币，换成了 120 金币') && r.text.includes('新春庙会') && r.k === 'spring', 'opening the town after an event ended: a window with the coins and the new event: ' + JSON.stringify(r));
+  await ep.click('#modal [data-ev=open]'); await ep.waitForTimeout(200);
+  ok(await vv(() => __v.sheetKind === 'event' && document.getElementById('sheetTitle').textContent === '新春庙会'), '「去看看」 opens the new event');
+  await vv(() => __v.closeSheet());
+  // old saves: no event state before → none, made on first use; junk is cleaned; a newer version's event is left alone
+  r = await vv(() => { const v = __v, m = v.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2 }], owned: Array(121).fill(true), level: 9, mapv: 3 }), old = m.ev === null ? 'none' : 'some';
+    const j = [v.migrate({ objs: [], ev: 'x' }).ev, v.migrate({ objs: [], ev: { id: 5 } }).ev, v.migrate({ objs: [], ev: { id: 'a', k: 'market', tok: -5, c: 'x', day: '2026-12-1' } }).ev];
+    const keep = v.S; v.S = m; const E = v.fevSync(); v.S = keep;
+    const n = v.migrate({ objs: [], level: 9, ev: { id: 'lantern@1', k: 'lantern', from: 1, to: v.today() + 5, tok: 7 } }); v.S = n; const c0 = n.coins, E2 = v.fevSync(); v.S = keep;
+    return { old, made: E && E.k, j: JSON.stringify(j), future: E2 && E2.k, tok: E2 && E2.tok, coins: n.coins - c0 }; });
+  ok(r.old === 'none' && r.made === 'spring' && r.j === '[null,null,{"id":"a","k":"market","from":0,"to":0,"tok":0,"day":' + await vv(() => __v.dayNo(new Date(2026, 11, 1, 12).getTime())) + ',"dn":0,"q":0,"c":{},"sb":{},"buy":{}}]',
+    'a save from before events loads without one and gets the current event; junk in a save\'s event is cleaned: ' + JSON.stringify(r));
+  ok(r.future === 'lantern' && r.tok === 7 && r.coins === 0, 'an event from a newer version is kept untouched while it runs: ' + JSON.stringify(r));
+  ok(!eerrs.length, 'event page errors: ' + eerrs.join(' | '));
+  await ec.close();
+});
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);

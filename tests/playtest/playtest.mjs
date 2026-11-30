@@ -12,7 +12,7 @@ const PROFILES = {   // sessions: [start minute of day, length in minutes]; the 
 };
 const sessions = PROFILES[profile];
 const PORT = port(8800 + Object.keys(PROFILES).indexOf(profile));
-const HOOK = `window.__g={get S(){return S}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, ...(typeof witherAfter==='function'?{witherAfter}:{}), ...(typeof EV!=='undefined'?{EV}:{}), ...(typeof buildable==='function'?{buildable}:{}), ...(typeof tapCase==='function'?{tapCase, tickEvents, startUpgrade, upgradeStep}:{}), ...(typeof collectMake==='function'?{collectMake, makeReady}:{}), starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, ...(typeof hasView==='function'?{hasView}:{}), hash2, centerOn, cam, confetti, bootWorld, save, inMap, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, ...(typeof HOME_X!=='undefined'?{HOME_X,HOME_Y}:{})};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, ...(typeof witherAfter==='function'?{witherAfter}:{}), ...(typeof EV!=='undefined'?{EV}:{}), ...(typeof buildable==='function'?{buildable}:{}), ...(typeof tapCase==='function'?{tapCase, tickEvents, startUpgrade, upgradeStep}:{}), ...(typeof collectMake==='function'?{collectMake, makeReady}:{}), ...(typeof fevSync==='function'?{fevSync, fevLive, fevClaim, fevBuy, fevStock, fevReady, today}:{}), starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, ...(typeof hasView==='function'?{hasView}:{}), hash2, centerOn, cam, confetti, bootWorld, save, inMap, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, ...(typeof HOME_X!=='undefined'?{HOME_X,HOME_Y}:{})};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 
 const browser = await launch();
@@ -52,7 +52,7 @@ for (let d = 0; d < days; d++) {
   const st = await pg.evaluate(() => __bot.stats());
   rows.push({ day: d + 1, ...st });
   await frame(`d${String(d + 1).padStart(3, '0')}_1`);
-  console.log(`day ${d + 1} lv${st.level} pop ${st.pop}/${st.cap} ★${st.stars} blocks ${st.blocks} coins ${st.coins} goods ${st.goods} value ${st.value} free ${st.free} next ${JSON.stringify(st.nextExp)}${st.fac != null ? ` police/health ${st.fac} caught ${st.thief} healed ${st.heal}` : ""} (${((performance.now() - t0) / 1000).toFixed(0)}s)`);
+  console.log(`day ${d + 1} ${st.ev} lv${st.level} pop ${st.pop}/${st.cap} ★${st.stars} blocks ${st.blocks} coins ${st.coins} goods ${st.goods} value ${st.value} free ${st.free} next ${JSON.stringify(st.nextExp)}${st.fac != null ? ` police/health ${st.fac} caught ${st.thief} healed ${st.heal}` : ""} (${((performance.now() - t0) / 1000).toFixed(0)}s)`);
 }
 const log = await pg.evaluate(() => __bot.log);
 fs.writeFileSync(`${OUT}/${profile}.json`, JSON.stringify({ profile, sessions, rows, log, errs }, null, 1));

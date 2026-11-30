@@ -249,6 +249,13 @@ const TYPES = {
   snowman:{name:'雪人',cat:'decor',fest:'xmas',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'snowman',hz:52},
   candycane:{name:'糖果拐杖门',cat:'decor',fest:'xmas',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'candycane',hz:46},
   giftpile:{name:'礼物堆',cat:'decor',fest:'xmas',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'giftpile',hz:28},
+  // 节日活动的大奖：买不到，只能在那个节日的活动里用活动币兑换（见下面的 EVENTS）。evt 是所属的节日；不算进「稀世珍藏」徽章
+  zoumadeng:{name:'走马灯',cat:'decor',rare:true,evt:'spring',w:2,h:2,bonus:12,lv:1,xp:0,draw:'zoumadeng',hz:104},
+  redthread:{name:'月老红线树',cat:'decor',rare:true,evt:'love',w:2,h:2,bonus:12,lv:1,xp:0,draw:'redthread',hz:108},
+  zongzisteamer:{name:'粽香蒸笼',cat:'decor',rare:true,evt:'duanwu',w:2,h:2,bonus:12,lv:1,xp:0,draw:'zongzisteamer',hz:98},
+  jaderabbit:{name:'捣药玉兔',cat:'decor',rare:true,evt:'midautumn',w:2,h:2,bonus:12,lv:1,xp:0,draw:'jaderabbit',hz:100},
+  pumpkincoach:{name:'南瓜马车',cat:'decor',rare:true,evt:'halloween',w:2,h:2,bonus:12,lv:1,xp:0,draw:'pumpkincoach',hz:90},
+  snowglobe:{name:'雪花水晶球',cat:'decor',rare:true,evt:'xmas',w:2,h:2,bonus:12,lv:1,xp:0,draw:'snowglobe',hz:94},
 };
 // 节日装饰套装。when 是节日那天：'MM-DD' 公历，'L:MM-DD' 农历（游戏用浏览器自带的农历换算成公历）。
 // 节日前 pre 天到节日后 post 天「当季」：这一套排在「节日」页最前面、按 FEST_OFF 打折，人机好友送的装饰礼物也换成这一套的 1×1 小件。
@@ -262,6 +269,56 @@ const FESTIVALS = {
   xmas:{name:'圣诞', when:['12-25'], pre:14, post:7, tip:'12 月中旬到元旦'},
 };
 const FEST_OFF = 0.8;   // 当季价格：8 折
+// 节日活动（右边的「活动」按钮）。每个节日当季（FESTIVALS 的 pre～post 那几天）办一场活动；两个节日的当季重叠时，先开始的那场
+// 办完，后一场接着办（剩下不到 minDays 天就不办）。节日之间每个月办一场「小镇集市」（一段不到 7 天的并进下一段）。
+//   lv 几级开放；drop 每种事掉 1 个活动币的机会（rent 收租、shop 商店收钱、harvest 收获作物和农产、trade 火车货船运货、help 帮好友）；
+//   cap 每天前几个按 drop 掉，之后的机会乘 slow（软上限：不会突然掉不了，只是慢下来）；rate 活动结束时剩下的每个活动币换几金币。
+//   price(装饰原价)：兑换处里这个节日的装饰要几个活动币；big 是大奖的价格，每场活动只能换 1 座。
+//   chain：活动任务，一步完成才开下一步。k 是数什么（rent shop harvest help 同上，tok 捡到几个活动币，swap 在兑换处换几次，
+//   decor 镇上摆着几件这个节日的装饰），n 是目标，tok 是奖励的活动币，r 是另外的小奖励（和转盘奖品一样写）。
+//   集市：cap 是它自己的每日上限，stock 是每场轮换的几件不当季的节日装饰，extra 是体力、抽奖券这类小东西（lim 每场最多换几次）。
+// 只往后加；改了 chain 的顺序，正在进行的活动的进度会对不上。
+const EV_STEPS = [   // 每一步的奖励，第几步就用第几项
+  {tok:5, r:{k:'coins', n:lv=>100+lv*20}}, {tok:8, r:{k:'goods', n:lv=>20+lv*5}}, {tok:10, r:{k:'energy', n:10}},
+  {tok:12, r:{k:'ticket', n:1}}, {tok:30, r:{k:'coins', n:lv=>300+lv*60}}];
+const evChain = steps => steps.map((s,i)=>({...EV_STEPS[i], ...s}));
+const EVENTS = {
+  lv:3, cap:25, slow:0.1, rate:10, minDays:3, big:150,
+  drop:{rent:0.2, shop:0.25, harvest:0.25, trade:0.5, help:0.5},
+  price:c => c<=400 ? 20 : c<=1000 ? 30 : c<=3000 ? 60 : 100,
+  fest:{
+    spring:{name:'新春庙会', tok:'红包', col:'#D8402F', big:'zoumadeng', chain:evChain([
+      {t:'扫尘', d:'收房租 {n} 次', k:'rent', n:10}, {t:'备年货', d:'收获作物或农产 {n} 次', k:'harvest', n:10},
+      {t:'拜年', d:'去好友家帮忙 {n} 次', k:'help', n:5}, {t:'挂灯笼', d:'镇上摆 {n} 件新春装饰', k:'decor', n:1},
+      {t:'红红火火', d:'再捡到 {n} 个红包', k:'tok', n:50}])},
+    love:{name:'玫瑰花信', tok:'玫瑰', col:'#D94F86', big:'redthread', chain:evChain([
+      {t:'写情书', d:'商店收钱 {n} 次', k:'shop', n:8}, {t:'采玫瑰', d:'收获作物或农产 {n} 次', k:'harvest', n:10},
+      {t:'送祝福', d:'去好友家帮忙 {n} 次', k:'help', n:5}, {t:'结同心', d:'在兑换处换 {n} 件东西', k:'swap', n:1},
+      {t:'花好月圆', d:'再捡到 {n} 朵玫瑰', k:'tok', n:50}])},
+    duanwu:{name:'端午龙舟会', tok:'粽子', col:'#2F8F55', big:'zongzisteamer', chain:evChain([
+      {t:'包粽子', d:'收获作物或农产 {n} 次', k:'harvest', n:10}, {t:'挂艾草', d:'收房租 {n} 次', k:'rent', n:10},
+      {t:'划龙舟', d:'去好友家帮忙 {n} 次', k:'help', n:5}, {t:'系五彩绳', d:'镇上摆 {n} 件端午装饰', k:'decor', n:1},
+      {t:'端午安康', d:'再捡到 {n} 个粽子', k:'tok', n:50}])},
+    midautumn:{name:'中秋赏月会', tok:'月饼', col:'#C98A1C', big:'jaderabbit', chain:evChain([
+      {t:'做月饼', d:'商店收钱 {n} 次', k:'shop', n:8}, {t:'折桂花', d:'收获作物或农产 {n} 次', k:'harvest', n:10},
+      {t:'团圆饭', d:'收房租 {n} 次', k:'rent', n:10}, {t:'送月饼', d:'去好友家帮忙 {n} 次', k:'help', n:5},
+      {t:'花好月圆', d:'再捡到 {n} 个月饼', k:'tok', n:50}])},
+    halloween:{name:'万圣南瓜夜', tok:'糖果', col:'#E0761F', big:'pumpkincoach', chain:evChain([
+      {t:'刻南瓜', d:'收获作物或农产 {n} 次', k:'harvest', n:10}, {t:'讨糖果', d:'去好友家帮忙 {n} 次', k:'help', n:5},
+      {t:'扮鬼脸', d:'商店收钱 {n} 次', k:'shop', n:8}, {t:'布置鬼屋', d:'镇上摆 {n} 件万圣节装饰', k:'decor', n:1},
+      {t:'不给糖就捣蛋', d:'再捡到 {n} 颗糖果', k:'tok', n:50}])},
+    xmas:{name:'圣诞雪夜', tok:'铃铛', col:'#C8323A', big:'snowglobe', chain:evChain([
+      {t:'挂袜子', d:'收房租 {n} 次', k:'rent', n:10}, {t:'烤姜饼', d:'商店收钱 {n} 次', k:'shop', n:8},
+      {t:'送礼物', d:'去好友家帮忙 {n} 次', k:'help', n:5}, {t:'装饰圣诞树', d:'在兑换处换 {n} 件东西', k:'swap', n:1},
+      {t:'平安夜', d:'再捡到 {n} 个铃铛', k:'tok', n:50}])},
+  },
+  market:{name:'小镇集市', tok:'印章', col:'#2E9C8F', cap:15, stock:3, chain:[
+    {t:'赶集', d:'收房租 {n} 次', k:'rent', n:8, tok:4, r:{k:'coins', n:lv=>80+lv*15}},
+    {t:'摆摊', d:'商店收钱 {n} 次', k:'shop', n:6, tok:6, r:{k:'energy', n:8}},
+    {t:'逛早市', d:'收获作物或农产 {n} 次', k:'harvest', n:8, tok:8, r:{k:'goods', n:lv=>15+lv*4}},
+    {t:'集满一页', d:'再盖到 {n} 个印章', k:'tok', n:30, tok:12, r:{k:'ticket', n:1}}],
+    extra:[{k:'energy', n:10, p:15, lim:5}, {k:'ticket', n:1, p:40, lim:2}]},
+};
 // 作物按成熟时间排列（选种子的面板也按这个分组）。t 秒成熟，从种下算起 max(3t, t+2 小时) 后枯萎。
 const CROPS = {
   lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
@@ -360,6 +417,7 @@ const GUIDE = [
     '<b>商店升星</b>：同一家店累计卖完 8 次升 2 星（收入 +15%，挂上彩灯和金边招牌），24 次升 3 星（收入 +30%，再挂彩旗、铺红毯）。所以老店别轻易拆。',
     '<b>装饰</b>：小树、花坛、喷泉等能让周围 2 格内的住宅和商店多赚钱，最多 +60%。钟楼、摩天轮这样的地标能让全镇都多赚钱。',
     '<b>节日装饰</b>：建造里的「节日」页有新春、七夕·情人节、端午、中秋、万圣节、圣诞六套，一年四季都能买；节日前后当季 8 折，人机好友还会送当季的小装饰。',
+    '<b>节日活动</b>（3 级开放）：节日前后有一场节日活动，平时每个月有「小镇集市」，点右边的「活动」按钮。收房租、商店收钱、收获、运货、帮好友时会捡到活动币（每天前 25 个掉得快，集市是 15 个）；做活动任务拿活动币和小奖励，在「兑换」里换节日装饰和只有这场活动才有的大奖。活动结束时，剩下的活动币按 1 个 10 金币换成金币。',
     '<b>体力</b> {bolt}：每分钟恢复 1 点，升级时回满；体力满了不会再涨，记得常用掉。去好友家帮忙也能拿到体力。',
     '<b>升级</b>：收钱、收菜、施工都会加经验，升级会解锁新的建筑和作物，最高 30 级。',
   ]},
@@ -475,7 +533,7 @@ const COLLECTIONS = {
 // v(g) 返回现在的进度（只增不减的累计数，或者「同时有多少」这样的当前数；一档达到了就一直算数）。
 // g 能看的东西：g.S 存档；g.built(T=>...) 累计建成过几座（按 S.stats.built）；g.count(T=>...) 现在镇上建好的有几座；
 // g.pop() 人口；g.stars() 星级；g.kinds() 盖过几种不同的建筑；g.open() 修好了几座固定设施；g.helpsToday() 今天帮了好友几次；
-// g.recent(时间戳列表, 毫秒) 其中最近这段时间里的有几个；g.rares() 拥有几种稀有建筑（镇上加仓库，不算徽章册兑换的）。
+// g.recent(时间戳列表, 毫秒) 其中最近这段时间里的有几个；g.rares() 拥有几种稀有建筑（镇上加仓库，不算徽章册和节日活动兑换的）。
 // 只往后加或改数值；改了 k 老存档里这枚徽章的进度会丢。徽章点领了就是玩家的，以后改 pts 不会追回。
 const BADGE_GROUPS = {
   build:{name:'建设', col:'#E8733A'}, biz:{name:'经营', col:'#E0A21F'}, farm:{name:'农场', col:'#4C9E44'}, trans:{name:'交通运输', col:'#3F7FA8'},
@@ -555,5 +613,5 @@ const WHEEL = {
   streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, EVENTS, CASES};
 })();

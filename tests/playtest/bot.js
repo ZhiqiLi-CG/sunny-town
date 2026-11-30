@@ -113,6 +113,18 @@
         G.helpNeighbor(G.VW.objs.find(o => o.id === id)); } }
     G.goHome(); }
   function takeGifts() { G.dailyGifts(); while (S().gifts.length) G.takeGift(S().gifts[0].id); }
+  // 节日活动: claim each step when it is done, take the grand prize as soon as there are tokens for it, and on the event's
+  // last day spend what is left on its cheapest pieces (what is still left the game turns into coins). log.ev: a row per event.
+  function events() {
+    if (!G.fevSync) return; const E = G.fevSync(); if (!E || !G.fevLive(E)) return;
+    const L = log.ev || (log.ev = []), md = () => { const d = new Date(Date.now()); return (d.getMonth() + 1) + '/' + d.getDate(); };
+    let row = L.find(r => r.id === E.id); if (!row) { row = { id: E.id, start: md(), steps: [], big: null, buys: 0 }; L.push(row); }
+    while (G.fevReady(E)) { G.fevClaim(); row.steps.push(md()); }
+    const st = G.fevStock(E), big = st.find(x => x.big);
+    if (big && !E.buy[big.key] && E.tok >= big.p) { G.fevBuy(big.key); row.big = md(); }
+    if (G.today() >= E.to - 1 && (!big || E.buy[big.key])) for (let k = 0; k < 20; k++) { const it = st.filter(x => x.t && !x.big && E.tok >= x.p).sort((a, b) => a.p - b.p)[0]; if (!it) break; G.fevBuy(it.key); row.buys++; }
+    row.found = E.c.tok || 0; row.left = E.tok; row.q = E.q;
+  }
 
   function chooseTop(list) {   // build the best of the top two unlocked tiers that we can afford and place; else save up
     const u = unlocked(list), top = u.slice(Math.max(0, u.length - 3)).reverse();
@@ -207,6 +219,7 @@
       const d = new Date(Date.now()).toDateString();
       if (d !== lastDay) { lastDay = d; G.resetNbDay(); takeGifts(); helpNpcs(); }
       cases();
+      if (tickNo % 5 === 0 || R <= 1) events();
       collectAll(); claim(); stockShops(); construct(); plantAll(R, gap);
       if (tickNo % 3 === 0 || R <= 1) { plan(); construct(); stockShops(); plantAll(R, gap); claim(); }
       G.closeModal();
@@ -216,7 +229,8 @@
       for (const o of S().objs) { const D = T[o.t]; if (D.cat === 'wild' || D.cat === 'road') continue; cnt[o.t] = (cnt[o.t] || 0) + 1; }
       const value = S().objs.reduce((a, o) => a + (T[o.t].cost || 0), 0);
       const fac = S().objs.filter(o => T[o.t].up).map(o => o.t[0] + (o.lv || 1)).join('');
-      return { fac, thief: S().stats.thief, heal: S().stats.heal, level: S().level, coins: Math.floor(S().coins), goods: Math.floor(S().goods), pop: ps.pop, cap: ps.cap, stars: G.starsOf(ps.pop),
+      const E = S().ev;
+      return { ev: E ? `${E.k}:${E.tok}:q${E.q}:${E.dn}` : '-', fac, thief: S().stats.thief, heal: S().stats.heal, level: S().level, coins: Math.floor(S().coins), goods: Math.floor(S().goods), pop: ps.pop, cap: ps.cap, stars: G.starsOf(ps.pop),
         blocks: S().owned.filter(Boolean).length, nextExp: c, quest: S().q, value, free: freeTiles(), cnt,
         wild: S().objs.filter(o => T[o.t].cat === 'wild').length };
     },
