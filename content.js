@@ -139,6 +139,8 @@ const TYPES = {
   zoo:{name:'动物园',cat:'public',w:3,h:3,cost:28000,lv:15,steps:7,cap:680,xp:195,draw:'zoo',hz:72},
   natatorium:{name:'游泳馆',cat:'public',w:3,h:3,cost:38000,lv:17,steps:8,cap:840,xp:250,draw:'natatorium',hz:62},
   concerthall:{name:'音乐厅',cat:'public',w:3,h:3,cost:48000,lv:19,steps:9,cap:1000,xp:290,draw:'concerthall',hz:100},
+  // 探险营地：派探险队去远方的地区（见下面的 EXPEDITION）。expd:true 是营地；全镇一座（unique），不能拆、可以搬（keep），人机好友的小镇里没有
+  camp:{name:'探险营地',cat:'public',expd:true,unique:true,keep:true,w:3,h:3,cost:12000,lv:11,steps:6,cap:100,xp:120,draw:'camp',hz:92},
   // 地标：全镇加成，每样只能建一座
   clocktower:{name:'钟楼',cat:'landmark',w:2,h:2,cost:20000,lv:10,steps:6,xp:100,town:5,unique:true,draw:'clocktower',hz:150},
   ferris:{name:'摩天轮',cat:'landmark',w:3,h:3,cost:60000,lv:16,steps:8,xp:200,town:8,unique:true,draw:'ferris',hz:138},
@@ -213,6 +215,12 @@ const TYPES = {
   castle:{name:'童话城堡',cat:'decor',rare:true,w:3,h:3,bonus:14,xp:0,draw:'castle',hz:146},
   blossomarch:{name:'花影秋千',cat:'decor',rare:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'blossomarch',hz:80},
   wishwell:{name:'许愿井',cat:'decor',rare:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'wishwell',hz:70},
+  // 探险稀有建筑：集齐一个地区的探险收藏兑换（COLLECTIONS 里 from:'explore' 的几套），一个地区一座，3×3，样子像地标
+  icepalace:{name:'冰晶宫',cat:'decor',rare:true,w:3,h:3,bonus:12,xp:0,draw:'icepalace',hz:124},
+  cascade:{name:'雨林瀑布',cat:'decor',rare:true,w:3,h:3,bonus:12,xp:0,draw:'cascade',hz:104},
+  moonspring:{name:'月泉楼',cat:'decor',rare:true,w:3,h:3,bonus:13,xp:0,draw:'moonspring',hz:104},
+  pirateship:{name:'海盗船屋',cat:'decor',rare:true,w:3,h:3,bonus:14,xp:0,draw:'pirateship',hz:120},
+  sundial:{name:'古城日晷',cat:'decor',rare:true,w:3,h:3,bonus:15,xp:0,draw:'sundial',hz:96},
   // 徽章册限定装饰：买不到，只能在徽章册的「兑换」里用徽章点换（价格见下面的 BADGE_SHOP）；badge:true 让它们不算进「稀世珍藏」徽章
   sunbuddy:{name:'小晴雕像',cat:'decor',rare:true,badge:true,w:1,h:1,bonus:5,lv:1,xp:0,draw:'sunbuddy',hz:60},
   medalclock:{name:'金徽花钟',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'medalclock',hz:40},
@@ -397,6 +405,8 @@ const QUESTS = [
   {t:'铺一段人行道', d:'点「道路」，选一种人行道，从马路边铺出 3 格。连到马路的人行道旁边，住宅和商店也能收钱，居民也爱在上面散步。', g:3, p:g=>g.linkedPaths(), r:{coins:1500,xp:80}},
   {t:'收租车', d:'点底部「收租车」，把地图上的方框挪到房子和商店多的地方，点「出发」：方框里能收的房租、店钱、庄稼和农产一次收齐。', g:1, p:g=>g.S.stats.cart||0, r:{coins:1000,xp:60,energy:5}},
   {t:'抓贼大作战', d:'点开派出所，玩一局「抓贼大作战」：点或划过街上的小偷抓住他们，别拍到路人。一局拿到 300 分。', g:300, p:g=>(g.S.chase&&g.S.chase.best)||0, r:{coins:2000,xp:100}},
+  {t:'整装出发', d:'11 级起，在「建造 · 公共」里建一座探险营地，派探险队去雪山走一趟，等他们回来点营地收下。', g:1, p:g=>g.S.stats.expd||0, r:{coins:3000,xp:150,energy:10}},
+  {t:'满载而归', d:'集齐一个地区的 5 件探险收藏，在营地或「收藏」里换一座那个地区的稀有建筑。', g:1, p:g=>Object.keys(COLLECTIONS).filter(k=>COLLECTIONS[k].from==='explore').reduce((a,k)=>a+((g.S.colDone||{})[k]||0),0), r:{coins:8000,xp:300,energy:10}},
 ];
 
 // 玩法指南（右下角「玩法」按钮）。每页一组要点；{coin} {goods} {bolt} 会换成游戏里的金币、货物、体力图标。
@@ -449,6 +459,7 @@ const GUIDE = [
     '<b>重复的收藏品</b>：多出来的会留着，下次集齐还能再换一座。',
     '<b>徽章册</b>：「收藏」的第二页是徽章册，按建设、经营、农场、交通运输、治安医疗、好友、收藏抽奖、小镇荣誉分组，三十多枚徽章。铺路、收租、抓小偷、帮好友……做到了就自动点亮，很多徽章还分铜、银、金三档。',
     '<b>徽章点</b>：点亮的徽章点「领取」就能拿到徽章点，底部「收藏」按钮上的数字就是还没领的徽章。徽章点只能在徽章册的「兑换」里花：小晴雕像、花钟、领奖台、奖杯喷泉这几件限定装饰，还有挂在镇长名片上的称号。',
+    '<b>探险收藏</b>：探险营地去的五个地区各有一套 5 件的收藏，只有探险队带得回来。前三件常见，第四件稀有，第五件是珍品。集齐一套，在营地或「收藏」里换一座那个地区才有的稀有建筑：冰晶宫、雨林瀑布、月泉楼、海盗船屋、古城日晷。',
   ]},
   {k:'facility', name:'设施与事件', items:[
     '<b>修复设施</b>：地图上有几处旧设施。买下它所在的那块地、等级够了，它头上会冒出绿色「+」，点它花钱修复。',
@@ -462,6 +473,9 @@ const GUIDE = [
     '<b>病人</b>：建了诊所或医院后，路上会出现头顶红十字的病人，点他送去救治，有奖励。1 级感冒（戴口罩）、2 级发烧（头顶冰袋）、3 级骨折（拄拐杖）。k 级的病人要有 k 级以上的诊所或医院才能治；每天能救治的人数等于所有诊所和医院的病床数。',
     '<b>升级派出所和医院</b>：点开派出所、诊所或医院，按「升级」付金币，再像盖房子一样点它施工几次（施工时照常工作）。升级后楼更高、更气派，门口的牌子显示等级；覆盖范围变大、病床变多，人口上限也会提高。派出所和医院最高 3 级，诊所最高 2 级。',
     '<b>抓贼大作战</b>：点开派出所，按「抓贼大作战」玩一局 50 秒的小游戏。街上走着小偷和路人，点一下或用手指划过小偷就能打中他：扒手 1 下、窃贼 2 下、大盗 3 下才抓得住，连着抓分数更高；拍到路人要扣 5 秒。最后 15 秒，大盗头子「黑斗篷」会出来，要连拍 12 下。每天前 3000 分换成金币和经验，攒满 3000 分再送 1 张抽奖券；领满以后照样能玩，看能不能刷新最高分。',
+    '<b>探险营地</b>（11 级，「建造 · 公共」）：点营地挑一个地区和行程，派探险队出发：1 小时的短途花 8 点体力，4 小时和 8 小时的花金币和货物当路费。回来时带着金币、体力、建材、抽奖券，还有那个地区的收藏品。队伍在外面时，营地上空着的车位插着一面小旗；回来了营地头上冒出指南针，点营地收下，不收也不会坏。',
+    '<b>走得越久越好</b>：8 小时的远征带回的补给最多，稀有和珍品收藏也最容易出，适合睡前或上班前派出去。在同一个地区累计探险满 24 小时还没带回新收藏，那一趟一定带回还缺的、最稀有的那一件。',
+    '<b>升级营地</b>：2 级多一支探险队，开放沙漠绿洲和海岛；3 级开放古城，每趟多带回一份补给。升级要金币和建材，建材探险队会带回来，好友也会寄，急用可以在营地里花金币买。',
   ]},
   {k:'lucky', name:'抽奖', items:[
     '<b>幸运花树</b>：镇上那棵粉色的大花树一年四季都在。每天能免费抽 1 次，奖品有金币、体力、货物、经验、抽奖券、收藏品、节日装饰（过了节也能抽到），还有只有花树才有的稀有建筑。花树头上冒出粉色花朵，就是今天的免费次数还在。',
@@ -546,6 +560,46 @@ const COLLECTIONS = {
     items:{starfish:'海星', shell:'贝壳', conch:'海螺', pearl:'珍珠', anchor:'船锚'}},
   star:{name:'星空收藏', hint:'去好友家帮忙时', from:'help', p:0.12, reward:'castle', coins:5000,
     items:{telescope:'望远镜', starmap:'星图', meteor:'流星', moonlamp:'月亮灯', rocket:'小火箭'}},
+  // 探险收藏（from:'explore'）：只有探险队带得回来，键就是 EXPEDITION.regions 里的地区。不写 p，掉落规则见 EXPEDITION：
+  // 前三件常见，第四件稀有，第五件珍品。营地建好以前，「收藏」面板里不列出这几套。
+  snow:{name:'雪山收藏', hint:'探险雪山时', from:'explore', reward:'icepalace', coins:3000,
+    items:{knithat:'毛线帽', iceaxe:'冰镐', edelweiss:'雪绒花', icecrystal:'冰晶', snowlotus:'雪莲'}},
+  jungle:{name:'雨林收藏', hint:'探险雨林时', from:'explore', reward:'cascade', coins:3500,
+    items:{butterfly:'蓝闪蝶', feather:'犀鸟羽毛', cocoa:'可可果', treefrog:'树蛙', orchid:'金兰花'}},
+  desert:{name:'绿洲收藏', hint:'探险沙漠绿洲时', from:'explore', reward:'moonspring', coins:4000,
+    items:{camelbell:'驼铃', hourglass:'沙漏', cactusflower:'仙人掌花', desertrose:'沙漠玫瑰', oillamp:'古油灯'}},
+  isle:{name:'海岛收藏', hint:'探险海岛时', from:'explore', reward:'pirateship', coins:5000,
+    items:{coconut:'椰子', bottle:'漂流瓶', treasuremap:'藏宝图', parrot:'鹦鹉', goldcompass:'金罗盘'}},
+  ruins:{name:'古城收藏', hint:'探险古城时', from:'explore', reward:'sundial', coins:6000,
+    items:{claypot:'陶罐', bamboo:'竹简', oldcoin:'古钱币', bronzemask:'青铜面具', jadedisc:'玉璧'}},
+};
+
+// 探险：探险营地（TYPES.camp）派探险队去一个地区，过 1、4 或 8 小时回来，带回补给和这个地区的收藏品（COLLECTIONS 里键相同的那套）。
+//   regions：lv 小镇几级开放，camp 营地几级开放，col 地区的颜色（营地上的小旗、面板），desc 一句介绍。
+//   trips：t 秒；路费 energy 体力、coins 金币、goods 货物；rolls 带回几份补给；find 带回几件收藏（0.8 = 80% 一件，1.2 = 一件再加 20% 一件）；
+//          odds 一件收藏是第四件（稀有）和第五件（珍品）的权重，前三件各 common；还缺的那几件权重乘 3（和别的收藏一样）；xp 收下时的经验。
+//   supplies：每份补给是其中一样（w 权重）。mat 是码头或营地升级还缺的建材，都不缺了就换成等价的金币。n 可以是按等级算的函数。
+//   pity：在同一个地区累计探险满这么多小时还没带回新收藏，那一趟一定带回还缺的、最稀有的一件（一直派 8 小时远征的话，一套最多 15 趟就能集齐）。
+//   camp：营地每一级。第 1 项是刚建好的 1 级；之后每项是升到这一级的要求（lv 小镇等级、coins、mats 建材、steps 施工次数、xp）和
+//         这一级的 teams 探险队数、extra 每趟多带回几份补给。
+const EXPEDITION = {
+  regions:{
+    snow:{name:'雪山', lv:11, camp:1, col:'#5F9FD6', desc:'镇子背后的雪峰：冰川、高山草甸和雪地里的花'},
+    jungle:{name:'雨林', lv:12, camp:1, col:'#3E9B4F', desc:'大河上游的雨林：瀑布、藤桥和五颜六色的鸟'},
+    desert:{name:'沙漠绿洲', lv:14, camp:2, col:'#E09A3A', desc:'穿过沙丘，找到月牙形的泉水和驼队的老驿站'},
+    isle:{name:'海岛', lv:16, camp:2, col:'#2BA3C4', desc:'坐船去远海的小岛：椰林、礁石和一艘搁浅的旧船'},
+    ruins:{name:'古城', lv:18, camp:3, col:'#A8784E', desc:'荒原深处的古城遗址：石阶、城门和一座古老的日晷'},
+  },
+  trips:{
+    h1:{name:'短途勘察', t:3600, energy:8, rolls:1, find:0.3, odds:[2,1], xp:6},
+    h4:{name:'野外考察', t:14400, coins:600, goods:120, rolls:3, find:0.8, odds:[5,2], xp:20},
+    h8:{name:'远征', t:28800, coins:1200, goods:240, rolls:6, find:1.2, odds:[8,5], xp:45},
+  },
+  supplies:[{k:'coins', n:lv=>60+lv*15, w:33}, {k:'energy', n:5, w:32}, {k:'mat', n:1, w:30}, {k:'ticket', n:1, w:5}],
+  common:10, pity:24,
+  camp:[{teams:1},
+    {lv:14, coins:20000, mats:{rope:4, helmet:4}, steps:4, xp:150, teams:2},
+    {lv:18, coins:45000, mats:{steel:5, container:5, chart:5}, steps:5, xp:300, teams:2, extra:1}],
 };
 
 // 徽章册（「收藏」的第二页）。每枚徽章：k 键（也是 index.html 里 BADGE_ICONS 的图标名），g 分组（BADGE_GROUPS），name 名字，
@@ -645,5 +699,5 @@ const WHEEL = {
     ]},
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES, CART, CATCH, EVENTS};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES, CART, CATCH, EVENTS, EXPEDITION};
 })();

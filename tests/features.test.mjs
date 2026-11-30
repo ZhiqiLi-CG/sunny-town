@@ -11,7 +11,8 @@ const FARM_HOOK = 'window.__m={makeReady, collectMake, QG, MAKE_ICONS, RANCH, he
 const CROP_HOOK = 'window.__crop={CROPS, cropState, cropStage, witherAfter};\n';   // crops
 const PATH_HOOK = 'window.__p={reach, connected, paintRoad, get paveSel(){return paveSel}, get mode(){return mode}, cleanObjs, updateCars, get cars(){return cars}, pedEdges, isPath, isRoad, QG};\n';   // footpaths
 const SIGN_HOOK = 'window.__c={SIGN, signToday, signFill, signReady, signView, monthOf, monthDay0, monthLen, bitCount, readSign, showDailyTab, MOON_FLOWERS, moonMonth, BG, get dailyTab(){return dailyTab}};\n';   // 签到日历
-await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + PATH_HOOK + SIGN_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
+const EXPD_HOOK = 'window.__x={EXPD, campLv, campTeams, regionLock, sendTeam, collectTeams, tripHaul, campUpgrade, campStep, openCamp, matsWanted, isBuilt, ITEM_ICONS, SET_ICONS};\n';   // expeditions
+await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + PATH_HOOK + SIGN_HOOK + EXPD_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -807,6 +808,124 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     return { got: S.goods - g0, base: T.make, used: !S.hlp[o.id] }; });
   ok(r && r.used && r.got > r.base, 'a help on a hen house is used when eggs are ready: ' + JSON.stringify(r));
 }
+// ---- expeditions (探险): the camp unlocks at its level and is unique; regions unlock by level and camp level; teams go out,
+// come back and are collected (bubble, tap, panel); sets complete and trade for a region's rare building; pity; upgrades; saves
+{
+  await ev(() => { __g.closeSheet(); __g.closeModal(); __g.closeCard(); __g.setMode('select'); });
+  r = await ev(() => { const T = __g.TYPES, C = __g.COLLECTIONS, X = __x.EXPD;
+    return { camp: T.camp && T.camp.cat === 'public' && T.camp.expd && T.camp.unique && T.camp.keep && !!__f.DRAW.camp,
+      sets: Object.keys(X.regions).map(k => C[k] && C[k].from === 'explore' && Object.keys(C[k].items).length === 5 && T[C[k].reward] && T[C[k].reward].rare && T[C[k].reward].w === 3 && !!__f.DRAW[C[k].reward] && !T[C[k].reward].cost),
+      icons: Object.keys(X.regions).every(k => __x.SET_ICONS[k] && Object.keys(C[k].items).every(it => __x.ITEM_ICONS[it])),
+      trips: Object.values(X.trips).map(D => D.t / 3600), npc: ['zhen', 'mi'].map(id => __g.nbWorld(id).objs.filter(o => o.t === 'camp' || Object.keys(X.regions).some(k => C[k].reward === o.t)).length) }; });
+  ok(r.camp && r.sets.length === 5 && r.sets.every(Boolean) && r.icons && JSON.stringify(r.trips) === '[1,4,8]' && r.npc.every(n => n === 0), 'the camp, five regions with a 5-item set, a painted rare building and icons each; 1/4/8 h trips; no camp in NPC towns: ' + JSON.stringify(r));
+  // unlocking: the 公共 tab shows the camp locked below level 11, the regions open by level and camp level
+  await ev(() => { __g.S.level = 10; }); await pg.click('[data-dock=build]'); await pg.waitForTimeout(150); await pg.click('[data-tab=public]'); await pg.waitForTimeout(250);
+  const lockTxt = await ev(() => { const b = document.querySelector('#sheetBody [data-buy=camp]'); return b && b.textContent; });
+  ok(lockTxt && /11 级/.test(lockTxt) && /派探险队/.test(lockTxt), 'the 公共 tab lists the camp, locked below level 11: ' + lockTxt);
+  await ev(() => { __g.closeSheet(); __g.S.level = 11; __g.S.xp = 0; __g.S.coins = 2000000; __g.S.goods = 5000; __g.S.energy = 200; });
+  const spot = await ev(() => { for (let y = 30; y < 63; y++) for (let x = 20; x < 60; x++) if (__g.canPlace(__g.HW, 'camp', x, y) && __g.canPlace(__g.HW, 'camp', x + 3, y)) return [x, y]; });
+  const c0 = await ev(() => __g.S.coins), cp = await place('camp', spot[0], spot[1]);
+  r = await ev(([id, c0]) => { const o = __g.HW.byId.get(id); return { built: __x.isBuilt(o), paid: c0 - __g.S.coins, bub: __g.bubbleKind(__g.HW, o, Date.now(), {}), lv: __x.campLv(o), teams: __x.campTeams(o).length,
+    locks: Object.keys(__x.EXPD.regions).map(k => __x.regionLock(o, k)) }; }, [cp.id, c0]);
+  ok(cp.ok && r.built && r.paid === 12000 && r.bub === null && r.lv === 1 && r.teams === 1, 'a camp built through the real flow: level 1, one team, no bubble while idle: ' + JSON.stringify(r));
+  ok(r.locks[0] === '' && /12 级/.test(r.locks[1]) && /营地 2 级/.test(r.locks[2]) && /营地 2 级/.test(r.locks[3]) && /营地 3 级/.test(r.locks[4]), 'regions open by town level and camp level: ' + JSON.stringify(r.locks));
+  r = await ev(([x, y]) => { const g = __g, n = g.S.objs.length; g.setMode('place', { t: 'camp' }); g.setGhost({ x: x + 1, y: y + 1 }); g.confirmPlace(); g.setMode('select'); return g.S.objs.length - n; }, [spot[0] + 3, spot[1]]);
+  ok(r === 0, 'only one camp per town');
+  // sending: tapping the camp opens its panel; a 4-hour trip to the snow peaks takes coins and goods; locked regions and busy teams refuse
+  await ev(id => { const o = __g.HW.byId.get(id); __g.centerOn(o.x + 1.5, o.y + 1.5); __g.cam.z = 1.6; __g.interact(o); }, cp.id); await pg.waitForTimeout(300);
+  ok(await ev(() => __g.sheetKind) === 'expd' && (await pg.$$('#sheetBody .exr')).length === 5 && (await pg.$$('#sheetBody [data-ex=send]')).length === 3, 'tapping the camp opens the panel: 5 regions, trip buttons only where open (the snow peaks at level 11)');
+  await pg.screenshot({ path: `${OUT}/e1_camp_sheet.png` });
+  const g0 = await ev(() => ({ c: __g.S.coins, g: __g.S.goods }));
+  await pg.click('#sheetBody [data-ex=send][data-r=snow][data-v=h4]'); await pg.waitForTimeout(150);
+  r = await ev(([id, g0]) => { const o = __g.HW.byId.get(id), m = o.tm[0]; return { m: m && m.r + '/' + m.d, back: m && Math.round((m.at - Date.now()) / 60000), c: g0.c - __g.S.coins, g: g0.g - __g.S.goods, bub: __g.bubbleKind(__g.HW, o, Date.now(), {}), busy: document.querySelector('#sheetBody [data-ex=send]').disabled }; }, [cp.id, g0]);
+  ok(r.m === 'snow/h4' && r.back === 240 && r.c === 600 && r.g === 120 && r.bub === null && r.busy, 'a team leaves for 4 hours, paying 600 coins and 120 goods; the other buttons wait: ' + JSON.stringify(r));
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, c = S.coins; __x.sendTeam(o, 'snow', 'h8'); __x.sendTeam(o, 'jungle', 'h1'); return { same: S.coins === c, tm: o.tm.length }; }, cp.id);
+  ok(r.same && r.tm === 1, 'no second team at camp level 1, no trip to a locked region: ' + JSON.stringify(r));
+  await ev(() => __g.closeSheet()); await pg.waitForTimeout(500); await pg.screenshot({ path: `${OUT}/e2_camp_team_out.png` });
+  ok(await ev(() => [...__g.SPRITES.keys()].some(k => k.startsWith('ex|1|o-|'))), 'the camp is drawn from a cached sprite (its bay empty while the team is out)');
+  // coming back: the compass bubble, a tap brings in coins/energy/materials/tickets and maybe a snow item; quest 整装出发 counts
+  await ev(() => window.__adv(4 * 3600e3 + 1000)); await pg.waitForTimeout(400);
+  ok(await ev(id => __g.bubbleKind(__g.HW, __g.HW.byId.get(id), Date.now(), {}), cp.id) === 'expd', 'a team that is back puts a compass over the camp');
+  await pg.screenshot({ path: `${OUT}/e3_camp_team_back.png` });
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, b = { c: S.coins, e: S.energy, t: S.tickets, m: Object.values(S.mats).reduce((a, b) => a + b, 0), it: Object.keys(__g.COLLECTIONS.snow.items).reduce((a, k) => a + (S.col[k] || 0), 0), n: S.stats.expd || 0 };
+    const keep = Math.random; let i = 0; Math.random = () => [0.05, 0.4, 0.7, 0.95][i++ % 4]; __g.interact(o); Math.random = keep;
+    const Q = __g.QUESTS, q = Q.findIndex(q => q.t === '整装出发');
+    return { tm: o.tm[0], gain: S.coins - b.c + (S.energy - b.e) + (S.tickets - b.t) + Object.values(S.mats).reduce((a, b) => a + b, 0) - b.m, item: Object.keys(__g.COLLECTIONS.snow.items).reduce((a, k) => a + (S.col[k] || 0), 0) - b.it, n: (S.stats.expd || 0) - b.n,
+      q: Q[q].p(__m.QG), qi: q, toast: document.querySelector('#toasts').textContent, float: __g.floats.some(f => f.icon) }; }, cp.id);
+  ok(r.tm === null && r.gain > 0 && r.item === 1 && r.n === 1 && r.float && /1 号探险队从雪山回来了/.test(r.toast), 'tapping the camp brings the team in with supplies and a snow item: ' + JSON.stringify(r));
+  ok(r.qi >= 41 && r.q === 1, 'quest 整装出发 is appended and counts the trip: ' + JSON.stringify({ qi: r.qi, q: r.q }));
+  // energy trips: 1 hour costs 8 energy and refuses without it
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S; S.energy = 5; __x.sendTeam(o, 'snow', 'h1'); const a = o.tm[0]; S.energy = 20; __x.sendTeam(o, 'snow', 'h1'); return { a, e: S.energy, d: o.tm[0] && o.tm[0].d }; }, cp.id);
+  ok(r.a === null && r.e === 12 && r.d === 'h1', 'a 1-hour trip costs 8 energy, refused without it: ' + JSON.stringify(r));
+  await ev(id => { const o = __g.HW.byId.get(id); o.tm[0] = null; }, cp.id);
+  // odds: long trips find more and rarer items (all missing, many trips)
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, col = { ...S.col }, p = { ...S.expd.p }, ks = Object.keys(__g.COLLECTIONS.snow.items), out = {};
+    for (const d of ['h1', 'h8']) { let n = 0, top = 0; for (let i = 0; i < 1500; i++) { for (const k of ks) delete S.col[k]; S.expd.p.snow = 0; const h = __x.tripHaul(o, { r: 'snow', d }); n += h.items.length; top += h.items.filter(k => k === ks[4]).length; } out[d] = { n: n / 1500, top: top / 1500 }; }
+    S.col = col; S.expd.p = p; return out; }, cp.id);
+  ok(r.h1.n > 0.2 && r.h1.n < 0.4 && r.h8.n > 1.1 && r.h8.n < 1.3 && r.h8.top > 3 * r.h1.top, 'an 8-hour trip finds more, and treasure items far more often, than a 1-hour one: ' + JSON.stringify(r));
+  // pity: 24 hours of exploring in a region without a new item make the next trip bring the rarest one still missing
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, ks = Object.keys(__g.COLLECTIONS.snow.items), keep = Math.random;
+    for (const k of ks) delete S.col[k]; for (const k of ks.slice(0, 3)) S.col[k] = 1; Math.random = () => 0;   // every find lands on an item already owned
+    S.expd.p.snow = 10; const a = __x.tripHaul(o, { r: 'snow', d: 'h4' }), pa = S.expd.p.snow;
+    S.expd.p.snow = 20; const b = __x.tripHaul(o, { r: 'snow', d: 'h4' }), pb = S.expd.p.snow; Math.random = keep;
+    return { a: a.items, pa, af: a.forced, b: b.items, pb, bf: b.forced, top: ks[4] }; }, cp.id);
+  ok(r.pa === 14 && !r.af && r.b.includes(r.top) && r.bf && r.pb === 0, 'pity: hours add up per region; at 24 the trip brings the rarest missing item and the count restarts: ' + JSON.stringify(r));
+  // the set: complete it through trips' finds, the panel offers the trade, the rare building goes to the store; quest 满载而归
+  r = await ev(id => { const S = __g.S; for (const k in __g.COLLECTIONS.snow.items) S.col[k] = Math.max(1, S.col[k] || 0); return __g.colReady('snow'); }, cp.id);
+  await ev(id => { __g.closeModal(); __x.openCamp(__g.HW.byId.get(id)); }, cp.id); await pg.waitForTimeout(300);
+  ok(r && await pg.isVisible('#sheetBody .exr.ready [data-act=redeem][data-v=snow]'), 'a complete snow set shows 兑换 in the camp panel');
+  await pg.screenshot({ path: `${OUT}/e4_camp_set_ready.png` });
+  const inv0 = await ev(() => __g.S.inv.icepalace || 0);
+  await pg.click('#sheetBody [data-act=redeem][data-v=snow]'); await pg.waitForTimeout(300);
+  r = await ev(() => { const Q = __g.QUESTS, q = Q.findIndex(q => q.t === '满载而归'); return { inv: __g.S.inv.icepalace || 0, ready: __g.colReady('snow'), done: __g.S.colDone.snow, q: Q[q].p(__m.QG), modal: !!document.querySelector('#modal [data-act=placeRare]') }; });
+  ok(r.inv === inv0 + 1 && !r.ready && r.done === 1 && r.q === 1 && r.modal, 'trading the set puts 冰晶宫 in the store, counts for 满载而归: ' + JSON.stringify(r));
+  await pg.click('#modal [data-act=placeRare]'); await pg.waitForTimeout(150);
+  const rp = await ev(() => { for (let y = 20; y < 63; y++) for (let x = 20; x < 63; x++) if (__g.canPlace(__g.HW, 'icepalace', x, y)) return [x, y]; });
+  await ev(([x, y]) => { __g.setGhost({ x: x + 1, y: y + 1 }); __g.confirmPlace(); __g.setMode('select'); }, rp);
+  ok(await ev(() => __g.S.objs.some(o => o.t === 'icepalace')), 'the rare building can be placed from the store');
+  // the 收藏 panel lists the region sets once there is a camp
+  await ev(() => { __g.closeSheet(); __g.closeModal(); }); await pg.click('[data-dock=collect]'); await pg.waitForTimeout(300);
+  if (await ev(() => __g.sheetKind) === 'collect' && !(await pg.$('.cset'))) { await pg.click('[data-ctab=col]'); await pg.waitForTimeout(200); }
+  r = await ev(() => ({ sets: document.querySelectorAll('#sheetBody .cset').length, h: [...document.querySelectorAll('#sheetBody h3')].some(h => h.textContent === '探险收藏') }));
+  ok(r.sets === 10 && r.h, 'the 收藏 panel lists the five region sets under 探险收藏: ' + JSON.stringify(r));
+  await ev(() => __g.closeSheet());
+  // upgrade: level 14, coins and materials (bought in the panel), construction steps; then two teams and two more regions; gifts bring materials
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S; S.level = 12; S.mats = {}; const w = __x.matsWanted(); return { w: [...new Set(w)].sort().join(), harbor: __g.S.objs.find(o => o.t === 'harbor').open }; }, cp.id);
+  ok(/helmet/.test(r.w) && /rope/.test(r.w), 'friends\' gifts bring what the camp\'s next upgrade lacks: ' + JSON.stringify(r));
+  await ev(id => { __g.S.level = 14; __x.openCamp(__g.HW.byId.get(id)); }, cp.id); await pg.waitForTimeout(250);
+  ok(await ev(() => document.querySelector('#sheetBody [data-ex=up]').disabled), 'the upgrade waits for its materials');
+  for (let i = 0; i < 8; i++) { const b = await pg.$('#sheetBody .mtile [data-act=matBuy]:not([disabled])'); if (!b) break; await b.click(); await pg.waitForTimeout(60); }
+  await pg.screenshot({ path: `${OUT}/e5_camp_upgrade.png` });
+  await pg.click('#sheetBody [data-ex=up]'); await pg.waitForTimeout(150);
+  r = await ev(id => { const o = __g.HW.byId.get(id); const a = { cu: o.cu, bub: __g.bubbleKind(__g.HW, o, Date.now(), {}) }; for (let i = 0; i < 4; i++) __g.interact(o);
+    return { ...a, lv: __x.campLv(o), cu2: o.cu, teams: o.tm.length, desert: __x.regionLock(o, 'desert'), ruins: __x.regionLock(o, 'ruins'), mats: JSON.stringify(__g.S.mats) }; }, cp.id);
+  ok(r.cu === 0 && r.bub === 'hammer' && r.lv === 2 && r.cu2 === undefined && r.teams === 2 && r.desert === '' && /营地 3 级/.test(r.ruins), 'camp level 2 after its steps: two teams, the desert opens: ' + JSON.stringify(r));
+  r = await ev(id => { const o = __g.HW.byId.get(id); __x.sendTeam(o, 'desert', 'h8'); __x.sendTeam(o, 'jungle', 'h4'); return o.tm.map(m => m && m.r); }, cp.id);
+  ok(JSON.stringify(r) === '["desert","jungle"]', 'two teams out at once: ' + JSON.stringify(r));
+  await ev(id => { const o = __g.HW.byId.get(id); __g.closeSheet(); __g.centerOn(o.x + 1.5, o.y + 1.5); __g.cam.z = 1.6; }, cp.id); await pg.waitForTimeout(500);
+  await pg.screenshot({ path: `${OUT}/e6_camp_two_out.png` });
+  // a friend's view of the camp keeps the teams that are out; the camp cannot be demolished
+  r = await ev(id => { const o = __g.HW.byId.get(id), c = __p.cleanObjs([o, { id: 99, t: 'camp', x: 40, y: 40, b: 6, tm: [{ r: 'nowhere', d: 'h4', at: 5 }, 'x'] }]); __g.demolish(o);
+    return { tm: c[0].tm.map(m => m && m.r), bad: c[1].tm, kept: __g.S.objs.includes(o) }; }, cp.id);
+  ok(JSON.stringify(r.tm) === '["desert","jungle"]' && JSON.stringify(r.bad) === '[null,null]' && r.kept, 'friends see the teams out; junk is dropped; the camp cannot be demolished: ' + JSON.stringify(r));
+  // the rare buildings: every one drawn from a cached sprite
+  r = await ev(() => { const S = __g.S, out = []; let x = 0;
+    for (const k of ['cascade', 'moonspring', 'pirateship', 'sundial']) { let p = null; for (let y = 20; y < 63 && !p; y++) for (let xx = 20; xx < 63 && !p; xx++) if (__g.canPlace(__g.HW, k, xx, y)) p = [xx, y]; if (p) { __g.addObj(k, p[0], p[1]); out.push(k); } }
+    return out; });
+  let cached = 0;
+  for (const k of ['icepalace', ...r]) { await ev(k => { const o = __g.S.objs.find(o => o.t === k); __g.centerOn(o.x + 1.5, o.y + 1.5); __g.cam.z = 1.8; }, k); await pg.waitForTimeout(350); await pg.screenshot({ path: `${OUT}/e7_rare_${k}.png`, clip: { x: 640 - 230, y: 400 - 290, width: 460, height: 400 } });
+    cached += await ev(k => [...__g.SPRITES.keys()].some(s => s.startsWith('xr|' + k + '|')), k) ? 1 : 0; }
+  ok(r.length === 4 && cached === 5, 'the five region rare buildings are drawn from cached sprites: ' + cached);
+  // saves: an older save (no camp, no counter) loads; a camp without level or teams gets them; a newer version's region is kept aside
+  r = await ev(() => { const g = __g, a = g.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2 }], owned: Array(121).fill(true), mapv: 3 });
+    const b = g.migrate({ objs: [{ id: 1, t: 'camp', x: 44, y: 44, b: 6 }], owned: Array(121).fill(true), mapv: 3, expd: { p: { snow: 5, x: 'y' } } }), bo = b.objs.find(o => o.t === 'camp');
+    const c = g.migrate({ objs: [{ id: 1, t: 'camp', x: 44, y: 44, b: 6, lv: 9, cu: 2, tm: [{ r: 'volcano', d: 'h4', at: 5 }, { r: 'snow', d: 'h8', at: 7 }] }], owned: Array(121).fill(true), mapv: 3 }), co = c.objs.find(o => o.t === 'camp');
+    return { a: JSON.stringify(a.expd), stat: a.stats.expd || 0, b: [bo.lv, JSON.stringify(bo.tm), 'cu' in bo, JSON.stringify(b.expd)], c: [co.lv, JSON.stringify(co.tm), co.cu], unk: __s.unknownKeys(c) }; });
+  ok(r.a === '{"p":{}}' && r.stat === 0, 'an older save loads with no expedition state: ' + JSON.stringify(r));
+  ok(JSON.stringify(r.b) === '[1,"[null]",false,"{\\"p\\":{\\"snow\\":5}}"]', 'a camp without level or teams gets level 1 and one team; the pity hours are kept: ' + JSON.stringify(r.b));
+  ok(r.c[0] === 3 && r.c[1] === '[null,{"r":"snow","d":"h8","at":7,"t0":7}]' && r.c[2] === undefined && r.unk.some(k => /expd:volcano/.test(k)), 'odd camp values are clamped; a newer version\'s region counts as unknown (the page stops saving): ' + JSON.stringify(r.c) + ' ' + JSON.stringify(r.unk));
+  await ev(() => { __g.closeSheet(); __g.closeModal(); __g.setMode('select'); });
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);
@@ -876,9 +995,9 @@ await scenario(async () => { const r = await ev(() => { const g = __g, s = __s;
     const m = g.migrate({ objs: [{ id: 5, t: 'cabin', x: 44, y: 44, b: 2 }], owned: [], mapv: 3 });
     const e = g.migrate({ objs: [] }), y = new Date(Date.now() - 86400000), ymd = d => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
     const now = new Date(Date.now()), o = g.migrate({ objs: [], owned: [true], wheel: { d: ymd(y), s: 3, shown: ymd(now) }, lucky: { d: ymd(now), n: 1 }, giftDay: ymd(now), nb: { day: ymd(now), d: {} } });
-    return { cabin: m.objs.some(o => o.t === 'cabin'), land: m.owned[Math.floor(44 / 6) * 11 + Math.floor(44 / 6)], fields: [m.ch, m.syncCh, m.unk.length, m.inboxDone.length, m.wheel.d, m.lucky.pity, m.giftDay, m.stats.rent, m.tickets, m.matDay, m.ev === null ? 0 : 1].join(),
+    return { cabin: m.objs.some(o => o.t === 'cabin'), land: m.owned[Math.floor(44 / 6) * 11 + Math.floor(44 / 6)], fields: [m.ch, m.syncCh, m.unk.length, m.inboxDone.length, m.wheel.d, m.lucky.pity, m.giftDay, m.stats.rent, m.tickets, m.matDay, m.ev === null ? 0 : 1].join(), expd: JSON.stringify(m.expd),
       defLand: e.owned.filter(Boolean).length, wheelD: o.wheel.d === s.today() - 1, shown: o.wheel.shown === s.today(), luckyToday: o.lucky.d === s.today(), gift: o.giftDay === s.today(), nb: o.nb.day === s.today() }; });
-  ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0,0' && r.defLand === 4, 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
+  ok(r.cabin && r.land && r.fields === '0,0,0,0,0,0,0,0,0,0,0' && r.defLand === 4 && r.expd === '{"p":{}}', 'a save with only objects loads with every newer field at its start value: ' + JSON.stringify(r));
   ok(r.wheelD && r.shown && r.luckyToday && r.gift && r.nb, 'days saved as text by older versions become day numbers: ' + JSON.stringify(r));
   { const m = await ev(() => { const a = __g.migrate({ objs: [] }), b = __g.migrate({ objs: [], cart: { d: '2026-1-1', n: 'x' }, chase: { d: null, pts: -3, best: 1e3 } }), c = __g.migrate({ objs: [], cart: 5, chase: 'x' }); return [a.cart, a.chase, b.cart, b.chase, c.cart, c.chase]; });   // 收租车, 抓贼大作战
     ok(JSON.stringify([m[0], m[1], m[4], m[5]]) === JSON.stringify([{ d: 0, n: 0 }, { d: 0, pts: 0, best: 0 }, { d: 0, n: 0 }, { d: 0, pts: 0, best: 0 }]) && m[2].n === 0 && m[2].d > 20000 && m[3].pts === 0 && m[3].best === 1000 && m[3].d === 0,
