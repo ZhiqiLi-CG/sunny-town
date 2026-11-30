@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
 await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
@@ -211,6 +211,15 @@ await ev(() => { __g.EV.patient = null; });
 r = await ev(() => { const m = __g.migrate({ objs: [{ id: 1, t: 'police', x: 44, y: 44, b: 3 }, { id: 2, t: 'hospital', x: 50, y: 44, b: 6, lv: 9, up: 2 }, { id: 3, t: 'clinic', x: 47, y: 44, b: 3, lv: 2, up: 1 }], owned: Array(121).fill(true), coins: 0, nid: 4, mapv: 3, stats: { thief: 3 } });
   const by = t => m.objs.find(o => o.t === t); return { p: by('police').lv, h: by('hospital').lv, hu: by('hospital').up, c: by('clinic').lv, cu: by('clinic').up, st: [m.stats.thief, m.stats.thiefMax, m.stats.healMax] }; });
 ok(r.p === 1 && r.h === 3 && r.hu === undefined && r.c === 2 && r.cu === undefined && JSON.stringify(r.st) === '[3,0,0]', 'old saves get facility levels: ' + JSON.stringify(r));
+// the oil rig stands out at sea (past the map edge); saves that still have it by the shore get the new spot
+r = await ev(() => { const s = __g.newState(); s.objs.find(o => o.t === 'oilrig').y = 64; const m = __g.migrate(JSON.parse(JSON.stringify(s))), o = m.objs.find(o => o.t === 'oilrig'); return { at: [o.x, o.y], fx: __g.TYPES.oilrig.fx }; });
+ok(r.at[0] === r.fx[0] && r.at[1] === r.fx[1] && r.fx[1] >= 70, 'oil rig moved out to sea in old saves: ' + JSON.stringify(r));
+// the camera stops at the edge of the scenery, at every zoom
+r = await ev(() => { const c = __g.cam, V = __g.VIEW, out = [];
+  for (const z of [0.05, 0.5, 1, 2.4]) for (const [x, y] of [[-200, -200], [200, 200], [-200, 200], [200, -200]]) { c.z = z; __g.centerOn(x, y); __g.zoomAt(__g.W / 2, __g.H / 2, z);
+    const hw = __g.W / 2 / c.z, hh = __g.H / 2 / c.z; out.push(c.x - hw >= V.l - 0.5 && c.x + hw <= V.r + 0.5 && c.y - hh >= V.t - 0.5 && c.y + hh <= V.b + 0.5); }
+  return out.every(Boolean); });
+ok(r, 'camera stays inside the scenery at every zoom');
 // ---- landmarks
 const ct = await place('clocktower', 42, 49); ok(ct.ok && ct.id, 'clock tower placed');
 ok(await ev(() => __g.townBonus()) === 5, 'clock tower gives +5% town-wide');
