@@ -1,5 +1,5 @@
 // Frame time on a grown town: the bot plays N days on a fast clock, then we time real frames at two zoom levels.
-// usage: node perf.mjs [days]
+// usage: node perf.mjs [days] [--throttle 4] [--profile]   (--throttle N slows the CPU N times, like a mid-range phone)
 import fs from 'fs'; import path from 'path';
 import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const DAYS = +(process.argv[2] || 10), OUT = path.join(OUTROOT, 'perf'); fs.mkdirSync(OUT, { recursive: true });
@@ -8,7 +8,12 @@ await serveGame(port(8870), { hook: HOOK });
 const browser = await launch(); const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const day0 = new Date(2026, 11, 1).getTime();
 await ctx.addInitScript(`(()=>{ const rn=Date.now.bind(Date); let off=0; Date.now=()=>rn()+off; window.__setTime=t=>{ off=t-rn(); }; })();`);
-const pg = await ctx.newPage(); await pg.goto(`http://localhost:${port(8870)}/`); await pg.waitForFunction(() => window.__g && __g.S);
+const pg = await ctx.newPage();
+const thr = process.argv.includes('--throttle') ? +process.argv[process.argv.indexOf('--throttle') + 1] : 1;
+if (thr > 1){ const cdp = await ctx.newCDPSession(pg); await cdp.send('Emulation.setCPUThrottlingRate', { rate: thr }); }
+{ const t0 = Date.now(); await pg.goto(`http://localhost:${port(8870)}/`); await pg.waitForFunction(() => window.__g && __g.S && document.querySelector('#coins').textContent !== '');
+  const nav = await pg.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return { dcl: Math.round(n.domContentLoadedEventEnd), now: Math.round(performance.now()) }; });
+  console.log(`load: DOMContentLoaded ${nav.dcl} ms, game ready ${nav.now} ms (cpu x${thr})`); }
 await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
 const sessions = [8, 10, 12, 14, 16, 18, 20, 22].map(h => [h * 60, 15]);
 for (let d = 0; d < DAYS; d++) for (let i = 0; i < sessions.length; i++) {
