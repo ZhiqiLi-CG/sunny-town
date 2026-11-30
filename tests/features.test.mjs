@@ -484,7 +484,7 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
 }
 // ---- crops: through the seed sheet, every crop plants, grows, ripens and harvests; the field shows its stage
 {
-  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); });
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); __g.S.hlp = {}; });   // no friends' helps on the fields
   const farm = await ev(() => { const g = __g, S = g.S, N = Math.sqrt(g.TERR.length); S.level = 30; S.coins = 1e6; let spot = null;
     for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'farm', x, y)) spot = [x, y];
     if (!spot) return null; const o = g.addObj('farm', spot[0], spot[1]); g.centerOn(spot[0] + 1, spot[1] + 1); g.cam.z = 1; return { id: o.id }; });
@@ -710,6 +710,15 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     const m = __g.migrate(s), mo = m.objs.find(q => q.id === o.id); return { make: m.stats.make, p: mo.p > 0, n: __m.makeReady(mo) }; });
   ok(r.make === 0 && r.p && r.n === 0, 'older saves load with farm buildings and the new counter: ' + JSON.stringify(r));
 }
+// a friend's help left on a farm building (hen house…) is used when its goods are ready, with the bonus
+{
+  const r = await ev(() => { const g = __g, S = g.S, N = Math.sqrt(g.TERR.length); let spot = null;
+    for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'coop', x, y)) spot = [x, y];
+    if (!spot) return null; const T = g.TYPES.coop, o = g.addObj('coop', spot[0], spot[1]); o.b = T.steps; o.p = Date.now() - T.every * 1000 - 500;
+    S.hlp = S.hlp || {}; S.hlp[o.id] = { f: 'zhen', n: '阿珍' }; const g0 = S.goods; g.interact(o);
+    return { got: S.goods - g0, base: T.make, used: !S.hlp[o.id] }; });
+  ok(r && r.used && r.got > r.base, 'a help on a hen house is used when eggs are ready: ' + JSON.stringify(r));
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);
@@ -739,6 +748,85 @@ ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisi
 await pg.click('#sheetBody .demoBtn[data-act=demoVideo]'); await pg.waitForTimeout(150);
 ok(await ev(() => !!document.querySelector('#modal video.demo')) && await pg.isVisible('#modal [data-act=closeModal]'), 'the guide opens the demo video');
 await pg.click('#modal [data-act=closeModal]'); ok(!(await pg.isVisible('#modal')), 'closing the video window');
+// ---- friend help left on buildings: NPC helps, using each kind, the avatar badge, friends-list flags, old saves
+// (its own page and fresh town, real clock)
+{
+  const HP = port(8826);
+  await serveGame(HP, { hook: 'window.__h={get S(){return S}, set S(v){S=v}, get HW(){return HW}, TYPES, CROPS, NEIGHBORS, addObj, canPlace, interact, buildStep, dailyGifts, addHelp, helpUse, incomeBonus, migrate, bootWorld, save, closeModal, openSheet, closeSheet, openCard, closeCard, centerOn, cam, nbHelp, nbWorld, showTown, goHome, helpNeighbor, get sheetKind(){return sheetKind}};' });
+  const hc = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const hp = await hc.newPage(); hp.on('pageerror', e => errs.push('help: ' + e.message)); hp.on('console', m => { if (m.type() === 'error') errs.push('help: ' + m.text()); });
+  await hp.goto(`http://localhost:${HP}/`); await hp.waitForFunction(() => window.__h && __h.S && __h.HW);
+  const hv = (f, a) => hp.evaluate(f, a);
+  const NPCS = await hv(() => __h.NEIGHBORS.map(n => n.id));
+  const toasts = () => hv(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join(' | '));
+  // a town: a villa (rent ready), a cabin (rent later), a cabin being built, a shop sold out, a shop to stock, three farms
+  const B = await hv(() => { const g = __h, S = g.S, now = Date.now(); g.closeModal();
+    Object.assign(S, { level: 10, coins: 100000, goods: 500, energy: 50 }); S.owned = S.owned.map(() => true); S.objs = S.objs.filter(o => g.TYPES[o.t].cat !== 'wild'); g.bootWorld();
+    const mk = (t, x, y, ex) => g.canPlace(g.HW, t, x, y) ? g.addObj(t, x, y, { b: g.TYPES[t].steps || 0, ...ex }).id : null;
+    return { villa: mk('villa', 42, 49, { r: 0 }), cabin: mk('cabin', 45, 49, { r: now + 3600e3 }), site: mk('cabin', 47, 49, { b: 0 }), sold: mk('breakfast', 49, 49, { s: 1, e: 0 }),
+      empty: mk('breakfast', 51, 49, { s: 0, e: 0 }), ripe: mk('farm', 45, 52, { c: 'wheat', p: now - 700e3 }), dead: mk('farm', 47, 52, { c: 'wheat', p: now - 3 * 3600e3 }), bare: mk('farm', 49, 52, { c: null }) }; });
+  ok(Object.values(B).every(Boolean), 'help town built: ' + JSON.stringify(B));
+  // NPC friends leave their daily helps on free buildings (one each here); with no free building left it is coins, as before
+  let r = await hv(() => { const S = __h.S, keep = Math.random; S.hlp = {}; S.gifts = []; S.giftDay = ''; Math.random = () => 0.1; __h.dailyGifts(); Math.random = keep;
+    return { hlp: S.hlp, notes: S.gifts.filter(g => g.note).length }; });
+  const froms = Object.values(r.hlp).map(h => h.f);
+  ok(froms.length === 6 && new Set(froms).size === 6 && froms.every(f => NPCS.includes(f)) && r.notes === 0, 'six NPC friends left a help each: ' + JSON.stringify(r));
+  ok((await toasts()).includes('等 6 位好友来帮过忙：6 座建筑上留了帮忙'), 'NPC help summary toast: ' + await toasts());
+  await hp.screenshot({ path: `${OUT}/h0_help_summary.png` });
+  r = await hv(() => { const S = __h.S, keep = Math.random; S.gifts = []; S.giftDay = ''; Math.random = () => 0.1; __h.dailyGifts(); Math.random = keep;
+    return { n: Object.keys(S.hlp).length, notes: S.gifts.filter(g => g.note).map(g => g.note) }; });
+  ok(r.n === 8 && r.notes.length === 4 && r.notes.every(n => n === '帮你忙了 1 次'), 'no free building left → the old coin thank-you: ' + JSON.stringify(r));
+  // the badges: a friend's avatar with a heart on each helped building
+  await hv(() => { __h.closeSheet(); __h.centerOn(47, 50); __h.cam.z = 1.7; }); await hp.waitForTimeout(1600);   // after the +经验 floats
+  await hp.screenshot({ path: `${OUT}/h1_help_badges.png` });
+  // each kind of use
+  const use = (id) => hv(id => { const S = __h.S, o = S.objs.find(x => x.id === id), b = { c: S.coins, g: S.goods, e: S.energy, b: o.b };
+    __h.interact(o); return { coins: S.coins - b.c, goods: S.goods - b.g, energy: S.energy - b.e, step: (o.b || 0) - (b.b || 0), crop: o.c || null, s: o.s, kept: !!S.hlp[id] }; }, id);
+  const pay = await hv(id => { const o = __h.S.objs.find(x => x.id === id); return Math.round(__h.TYPES.villa.rent * (1 + __h.incomeBonus(o) / 100)); }, B.villa);
+  r = await use(B.villa); ok(r.coins === pay + Math.round(pay * 0.2) && !r.kept, 'villa rent with help: +20%: ' + JSON.stringify(r) + ' pay ' + pay);
+  ok((await toasts()).includes('多收 ' + Math.round(pay * 0.2) + ' 金币'), 'the toast says how much more');
+  const payS = await hv(id => { const o = __h.S.objs.find(x => x.id === id); return Math.round(__h.TYPES.breakfast.income * (1 + __h.incomeBonus(o) / 100)); }, B.sold);
+  r = await use(B.sold); ok(r.coins === payS + 30 && !r.kept, 'small shop with help: at least the old thank-you (10+2×level): ' + JSON.stringify(r) + ' pay ' + payS);
+  r = await use(B.ripe); ok(r.goods === 20 + 4 && !r.crop && !r.kept, 'ripe wheat with help: +20% goods: ' + JSON.stringify(r));
+  r = await use(B.dead); ok(r.goods === 20 && !r.crop && !r.kept, 'withered wheat saved, harvested in full: ' + JSON.stringify(r));
+  ok((await toasts()).includes('救回了枯萎的小麦'), 'the toast says the crop was saved');
+  r = await use(B.site); ok(r.step === 1 && r.energy === 0 && !r.kept, 'a free construction step: ' + JSON.stringify(r));
+  r = await use(B.site); ok(r.step === 1 && r.energy === -1, 'the next step costs energy again: ' + JSON.stringify(r));
+  r = await use(B.empty); ok(r.s === 1 && r.goods < 0 && r.kept, 'a shop to stock: stocked as usual, the help waits: ' + JSON.stringify(r));
+  r = await use(B.cabin); ok(r.coins === 0 && r.kept && await hv(() => !document.querySelector('#card').hidden), 'rent not due: the help waits, the card opens');
+  ok((await hp.textContent('#card')).includes('帮过忙') && (await hp.textContent('#card')).includes('收租时多收 20%，到时候点它就行'), 'card tells about the help: ' + await hp.textContent('#card'));
+  r = await use(B.bare); ok(r.kept, 'an empty farm: the help waits'); await hv(() => __h.closeSheet());
+  // the card's button: a withered crop with a help shows 救回来 instead of 犁地
+  await hv(id => { const o = __h.S.objs.find(x => x.id === id); o.c = 'corn'; o.p = Date.now() - 5 * 3600e3; __h.openCard(o); }, B.bare);
+  ok(await hp.isVisible('#card [data-act=plow]') && (await hp.textContent('#card [data-act=plow]')) === '救回来', 'card: 救回来 button');
+  { const g0 = await hv(() => __h.S.goods); await hp.click('#card [data-act=plow]');
+    r = await hv(([id, g0]) => ({ goods: __h.S.goods - g0, kept: !!__h.S.hlp[id] }), [B.bare, g0]); ok(r.goods === 45 && !r.kept, 'the card button saves the crop: ' + JSON.stringify(r)); }
+  await hv(() => __h.closeCard());
+  // a real friend's name is plain text on the card
+  await hv(id => { const S = __h.S, o = S.objs.find(x => x.id === id); delete S.hlp[id]; __h.addHelp(o, 'u:x', '<img src=x onerror=window.__xss=1>'); __h.openCard(o); }, B.cabin);
+  ok(await hv(() => !document.querySelector('#card img') && !window.__xss) && (await hp.textContent('#card')).includes('<img src=x o'), 'helper name escaped on the card');
+  await hv(() => __h.closeCard());
+  // friends list: NPC friends flag ripe crops and shops to collect among today's hearts; gone once helped
+  await hv(() => __h.openSheet('friends')); await hp.waitForTimeout(150);
+  const flags = await hv(() => [...document.querySelectorAll('#sheetBody .row')].map(r => ({ t: r.querySelector('.t1').textContent, needs: [...r.querySelectorAll('.need')].map(n => n.textContent) })));
+  ok(flags.length === 6 && flags.some(f => f.needs.some(n => /块地熟了|家店没收钱/.test(n))), 'NPC rows flag what needs help: ' + JSON.stringify(flags));
+  await hp.screenshot({ path: `${OUT}/h2_friends_flags.png` });
+  r = await hv(() => { const nb = __h.NEIGHBORS.find(n => __h.nbHelp(n.id).k.replace(/-/g, '')), h = __h.nbHelp(nb.id), c0 = __h.S.coins; __h.showTown(__h.nbWorld(nb.id));
+    for (const id of h.targets) __h.helpNeighbor(__h.nbWorld(nb.id).byId.get(id)); __h.goHome(); __h.closeModal(); __h.openSheet('friends');
+    const row = [...document.querySelectorAll('#sheetBody .row')].find(r => r.textContent.includes(nb.name));
+    return { left: h.left, coins: __h.S.coins - c0, needs: row.querySelectorAll('.need').length, lv: __h.S.level }; });
+  ok(r.left === 0 && r.needs === 0 && r.coins >= 5 * (20 + 5 * 10), 'helping all five clears the flags; helper rewards as before: ' + JSON.stringify(r));
+  await hv(() => __h.closeSheet());
+  // old saves: none of this before → nothing changes; junk in a save's helps is dropped; helps survive a reload
+  r = await hv(() => { const m = __h.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2, r: 0 }, { id: 2, t: 'farm', x: 47, y: 44, b: 0 }, { id: 3, t: 'road', x: 44, y: 46, b: 0 }], owned: Array(121).fill(true), coins: 10, nid: 4, mapv: 3 });
+    const j = __h.migrate({ objs: [{ id: 1, t: 'cabin', x: 44, y: 44, b: 2, r: 0 }, { id: 3, t: 'road', x: 44, y: 46, b: 0 }], owned: Array(121).fill(true), nid: 4, mapv: 3,
+      hlp: { 1: { f: 'u:abc', n: '一二三四五六七八九十十一十二十三' }, 3: { f: 'lin' }, 99: { f: 'zhen' }, abc: 5, 2: null } });
+    return { old: 'hlp' in m, kept: j.hlp }; });
+  ok(r.old === false && JSON.stringify(r.kept) === '{"1":{"f":"u:abc","n":"一二三四五六七八九十十一"}}', 'old saves load; a save\'s helps are cleaned: ' + JSON.stringify(r));
+  { const before = await hv(() => JSON.stringify(__h.S.hlp)); await hv(() => __h.save()); await hp.reload(); await hp.waitForFunction(() => window.__h && __h.S && __h.HW);
+    const after = await hv(() => JSON.stringify(__h.S.hlp)); ok(before === after && after.length > 2, 'helps survive a reload: ' + after); }
+  await hc.close();
+}
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);

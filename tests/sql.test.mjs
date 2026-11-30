@@ -80,6 +80,36 @@ await one(B,"select public.st_send_feedback('art',$1,'',$2)",['x'.repeat(3000),J
   ok(rb.body.length===1000 && JSON.stringify(rb.info)==='{}', 'long feedback cut, oversized info dropped'); }
 for (let i=0;i<9;i++) await one(A,"select public.st_send_feedback('other',$1)",['第'+i+'条']);
 ok(await one(A,"select public.st_send_feedback('other','再来一条')")===false,'11th feedback in a day refused');
+// help that names the building (st_help_at): shares the daily count with st_help; old clients' st_help still works
+await as(A,'select public.st_add_friend($1)',[mb.code]);
+ok((await err(C,'select public.st_help_at($1,$2,$3)',[A,'farm',3]))?.includes('not_friend'),'help_at needs friendship');
+ok((await err('anon','select public.st_help_at($1,$2,$3)',[A,'farm',3]))?.includes('permission denied'),'anon cannot help_at');
+ok((await err(B,'select public.st_help_at($1,$2,$3)',[A,'road',3]))?.includes('bad_cat'),'help_at bad cat');
+ok((await err(B,'select public.st_help_at($1,$2,$3)',[A,'farm',0]))?.includes('bad_obj') && (await err(B,'select public.st_help_at($1,$2,null)',[A,'farm']))?.includes('bad_obj'),'help_at needs a building id');
+{ const r=[await one(B,'select public.st_help_at($1,$2,$3)',[A,'farm',12]), await one(B,'select public.st_help($1,$2)',[A,'house'])];
+  for (const o of [7,8,9,10]) r.push(await one(B,'select public.st_help_at($1,$2,$3)',[A,'shop',o]));
+  ok(r.join()==='4,3,2,1,0,-1','help_at and help share the 5 a day: '+r.join());
+  const ib=(await one(A,'select public.st_inbox()')).filter(m=>m.kind==='help');
+  ok(ib.length===5 && JSON.stringify(ib.map(m=>m.data))==='[{"o":12,"cat":"farm"},{"cat":"house"},{"o":7,"cat":"shop"},{"o":8,"cat":"shop"},{"o":9,"cat":"shop"}]' && ib.every(m=>m.from===B && m.mayor==='小B'),
+     'inbox: help_at carries the building, help does not: '+JSON.stringify(ib.map(m=>m.data))); }
+// the migration file: re-runnable on the full schema, the same SQL as schema.sql's block, and it upgrades an old backend
+{ const mig=fs.readFileSync(new URL('../supabase/migrations/2026-11-30_help_tokens.sql', import.meta.url),'utf8');
+  const BLOCK=/-- >>> 好友帮忙留在建筑上[^\n]*\n([\s\S]*?)-- <<< 好友帮忙留在建筑上\n/, blk=schema.match(BLOCK);
+  const sqlOnly=s=>s.split('\n').filter(l=>!/^\s*--/.test(l) && !/^notify /.test(l)).join('\n').replace(/\s+/g,' ').trim();
+  ok(blk && sqlOnly(blk[1])===sqlOnly(mig),'schema.sql block = migration file');
+  { const r=await db.exec(mig).then(()=>db.exec(mig)).then(()=>true,e=>e.message); ok(r===true,'migration re-runs on the new schema: '+r); }
+  const old=new PGlite(); await old.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url),'utf8')); await old.exec(schema.replace(BLOCK,''));
+  await old.exec(`insert into auth.users values ('${A}'),('${B}')`);
+  const asOld=(uid,sql,p=[])=>old.transaction(async tx=>{ await tx.exec('set local role authenticated'); await tx.query(`select set_config('request.jwt.claim.sub',$1,true)`,[uid]); return Object.values((await tx.query(sql,p)).rows[0]||{})[0]; });
+  await asOld(A,'select public.st_me()'); const cb=await asOld(B,'select public.st_me()'); await asOld(A,'select public.st_add_friend($1)',[cb.code]);
+  const miss=await asOld(A,'select public.st_help_at($1,$2,$3)',[B,'farm',5]).then(()=>'',e=>e.message);
+  ok(/st_help_at.*does not exist/.test(miss),'old backend has no st_help_at: '+miss);
+  ok(await asOld(A,'select public.st_help($1,$2)',[B,'farm'])===4,'old backend: st_help');
+  await old.exec(mig); await old.exec(mig);
+  ok(await asOld(A,'select public.st_help_at($1,$2,$3)',[B,'farm',5])===3 && await asOld(A,'select public.st_help($1,$2)',[B,'farm'])===2,'after the migration: st_help_at and st_help, one count');
+  const ib=await asOld(B,'select public.st_inbox()');
+  ok(JSON.stringify(ib.map(m=>m.data))==='[{"cat":"farm"},{"o":5,"cat":"farm"},{"cat":"farm"}]','old backend inbox after the migration: '+JSON.stringify(ib.map(m=>m.data)));
+  await old.close(); }
 // cascade on user delete
 await db.exec(`delete from auth.users where id='${C}'`);
 ok((await db.query(`select count(*)::int n from public.st_players where id='${C}'`)).rows[0].n===0,'cascade delete');
