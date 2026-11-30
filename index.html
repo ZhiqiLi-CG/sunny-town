@@ -13753,7 +13753,7 @@ function drawSheet(){
     tabs.hidden=false;
     tabs.innerHTML=GUIDE.map(g=>`<button data-gtab="${g.k}" class="${g.k===guideTab?'on':''}">${g.name}</button>`).join('');
     const g=GUIDE.find(g=>g.k===guideTab)||GUIDE[0];
-    const video=`<button class="demoBtn" data-act="demoVideo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 1 分 40 秒看看小镇能建成什么样</span></button>`;
+    const video=`<button class="demoBtn" data-act="demoVideo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 2 分钟看看小镇能建成什么样</span></button>`;
     body.innerHTML=(g.k==='start'?`<h3 class="gl-h">小镇是怎么转起来的</h3>${guideLoop()}`:'')+`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`+(g.k==='start'?video:'');
   } else if (sheetKind==='settings'){
     title.textContent='设置';
@@ -13830,13 +13830,13 @@ function welcomeModal(){
   const reg = NET.configured() ? `<div class="reg"><b>注册一下，小镇不会丢</b><p>不注册也能玩，但进度只存在这台设备上。留个邮箱，换手机、清理浏览器都能找回小镇和好友。</p>
     <div class="frm"><input class="inp" id="regEmail" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="regBind">注册</button></div>
     <button class="lnk" data-act="regLogin">在别的设备上注册过？用邮箱登录</button></div>` : '';
-  showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。跟着左上角的任务一步步来就好。</p><button class="btn soft demoPill" data-act="demoW">▶ 先看看示例视频（1 分 40 秒）</button>${reg}
+  showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。跟着左上角的任务一步步来就好。</p><button class="btn soft demoPill" data-act="demoW">▶ 先看看示例视频（2 分钟）</button>${reg}
     <div class="gpick"><button class="btn${reg?' soft':''}" data-act="closeModal">${reg?'先玩一会儿':'开始经营'}</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div><p class="about">${ABOUT_LINE}</p>`);
 }
 // the demo video (media/demo.mp4, 720p H.264) loads only when the player presses play
 function demoModal(back){
   showModal(`<div class="big">示例视频</div><video class="demo" src="media/demo.mp4" poster="media/demo.jpg" controls playsinline preload="none"></video>
-    <p class="note">1 分 40 秒，看看小镇可以建成什么样。</p><button class="btn soft" data-act="${back?'regBack':'closeModal'}">${back?'返回':'关闭'}</button>`, 'wide');
+    <p class="note">2 分钟，看看小镇可以建成什么样。</p><button class="btn soft" data-act="${back?'regBack':'closeModal'}">${back?'返回':'关闭'}</button>`, 'wide');
 }
 function loginModal(){
   showModal(`<div class="big">用邮箱登录</div><p>输入注册时用的邮箱，我们会发一封登录邮件。在这台设备上点开邮件里的链接，就能接着玩那座小镇。</p>
