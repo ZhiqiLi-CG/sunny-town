@@ -5,7 +5,7 @@
 window.SUNNY_CONTENT = (() => {
 
 // 建造面板的分类（键是 TYPES 里的 cat）
-const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'设施',decor:'装饰',landmark:'地标',inv:'仓库',road:'道路',special:'市政',wild:'荒地'};
+const CAT = {house:'住宅',shop:'商业',farm:'农业',public:'公共',fixed:'设施',decor:'装饰',fest:'节日',landmark:'地标',inv:'仓库',road:'道路',special:'市政',wild:'荒地'};
 
 // 所有建筑和地物。普通建筑写 art（外观参数）就能画出来；特殊造型写 draw: '名字'，并在 index.html 的 DRAW 表里登记画法。
 const TYPES = {
@@ -135,7 +135,50 @@ const TYPES = {
   treehouse:{name:'树屋',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'treehouse',hz:135},
   mermaid:{name:'人鱼喷泉',cat:'decor',rare:true,w:2,h:2,bonus:10,xp:0,draw:'mermaid',hz:95},
   castle:{name:'童话城堡',cat:'decor',rare:true,w:3,h:3,bonus:14,xp:0,draw:'castle',hz:146},
+  // 节日装饰：fest 是所属的套装（见下面的 FESTIVALS）。全年都能买，在建造面板的「节日」页；节日前后当季时打折
+  springgate:{name:'新春牌楼',cat:'decor',fest:'spring',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'springgate',hz:96},
+  dragonlantern:{name:'龙灯',cat:'decor',fest:'spring',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'dragonlantern',hz:64},
+  liondance:{name:'醒狮',cat:'decor',fest:'spring',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'liondance',hz:40},
+  plumlantern:{name:'红梅灯笼',cat:'decor',fest:'spring',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'plumlantern',hz:46},
+  firecracker:{name:'鞭炮',cat:'decor',fest:'spring',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'firecracker',hz:62},
+  magpiebridge:{name:'鹊桥',cat:'decor',fest:'love',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'magpiebridge',hz:56},
+  heartarch:{name:'心形花门',cat:'decor',fest:'love',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'heartarch',hz:80},
+  heartballoon:{name:'爱心气球',cat:'decor',fest:'love',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'heartballoon',hz:72},
+  lovebear:{name:'抱心小熊',cat:'decor',fest:'love',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'lovebear',hz:46},
+  lovebench:{name:'爱心长椅',cat:'decor',fest:'love',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'lovebench',hz:32},
+  dragonboat:{name:'龙舟池',cat:'decor',fest:'duanwu',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'dragonboat',hz:44},
+  zongzistall:{name:'粽子铺',cat:'decor',fest:'duanwu',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'zongzistall',hz:62},
+  sachettree:{name:'香囊树',cat:'decor',fest:'duanwu',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'sachettree',hz:46},
+  dragondrum:{name:'龙舟鼓',cat:'decor',fest:'duanwu',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'dragondrum',hz:38},
+  bigzongzi:{name:'大粽子',cat:'decor',fest:'duanwu',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'bigzongzi',hz:32},
+  moonterrace:{name:'赏月台',cat:'decor',fest:'midautumn',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'moonterrace',hz:100},
+  mooncakestall:{name:'月饼摊',cat:'decor',fest:'midautumn',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'mooncakestall',hz:72},
+  rabbitlantern:{name:'兔子灯',cat:'decor',fest:'midautumn',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'rabbitlantern',hz:42},
+  osmanthus:{name:'桂花树',cat:'decor',fest:'midautumn',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'osmanthus',hz:44},
+  bigmooncake:{name:'大月饼',cat:'decor',fest:'midautumn',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'bigmooncake',hz:36},
+  hauntedhouse:{name:'南瓜鬼屋',cat:'decor',fest:'halloween',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'hauntedhouse',hz:102},
+  candystall:{name:'糖果摊',cat:'decor',fest:'halloween',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'candystall',hz:62},
+  ghostie:{name:'小幽灵',cat:'decor',fest:'halloween',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'ghostie',hz:46},
+  witchpot:{name:'魔法锅',cat:'decor',fest:'halloween',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'witchpot',hz:34},
+  pumpkins:{name:'南瓜灯',cat:'decor',fest:'halloween',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'pumpkins',hz:28},
+  xmastree:{name:'圣诞大树',cat:'decor',fest:'xmas',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'xmastree',hz:136},
+  sleigh:{name:'驯鹿雪橇',cat:'decor',fest:'xmas',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'sleigh',hz:50},
+  snowman:{name:'雪人',cat:'decor',fest:'xmas',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'snowman',hz:52},
+  candycane:{name:'糖果拐杖门',cat:'decor',fest:'xmas',w:1,h:1,cost:700,lv:5,bonus:4,xp:6,draw:'candycane',hz:46},
+  giftpile:{name:'礼物堆',cat:'decor',fest:'xmas',w:1,h:1,cost:400,lv:3,bonus:3,xp:4,draw:'giftpile',hz:28},
 };
+// 节日装饰套装。when 是节日那天：'MM-DD' 公历，'L:MM-DD' 农历（游戏用浏览器自带的农历换算成公历）。
+// 节日前 pre 天到节日后 post 天「当季」：这一套排在「节日」页最前面、按 FEST_OFF 打折，人机好友送的装饰礼物也换成这一套的 1×1 小件。
+// 不在季时照常能买，不会锁住。tip 是查不到农历时显示的说明。
+const FESTIVALS = {
+  spring:{name:'新春', when:['L:01-01'], pre:7, post:15, tip:'小年到元宵'},
+  love:{name:'七夕·情人节', when:['02-14','L:07-07'], pre:6, post:1, tip:'情人节、七夕前一周'},
+  duanwu:{name:'端午', when:['L:05-05'], pre:6, post:2, tip:'端午前一周'},
+  midautumn:{name:'中秋', when:['L:08-15'], pre:9, post:3, tip:'中秋前后'},
+  halloween:{name:'万圣节', when:['10-31'], pre:9, post:1, tip:'10 月下旬'},
+  xmas:{name:'圣诞', when:['12-25'], pre:14, post:7, tip:'12 月中旬到元旦'},
+};
+const FEST_OFF = 0.8;   // 当季价格：8 折
 const CROPS = {
   lettuce:{name:'生菜',lv:1,cost:5,t:120,goods:6,xp:1,col:'#9BD96A'},
   wheat:{name:'小麦',lv:1,cost:15,t:600,goods:20,xp:2,col:'#E7C55A'},
@@ -210,6 +253,7 @@ const GUIDE = [
     '<b>商店</b>：用货物 {goods} 进货，卖完收钱 {coin}。小镇人口越多，卖得越快。商店也要挨着马路。',
     '<b>商店升星</b>：同一家店累计卖完 8 次升 2 星（收入 +15%，挂上彩灯和金边招牌），24 次升 3 星（收入 +30%，再挂彩旗、铺红毯）。所以老店别轻易拆。',
     '<b>装饰</b>：小树、花坛、喷泉等能让周围 2 格内的住宅和商店多赚钱，最多 +60%。钟楼、摩天轮这样的地标能让全镇都多赚钱。',
+    '<b>节日装饰</b>：建造里的「节日」页有新春、七夕·情人节、端午、中秋、万圣节、圣诞六套，一年四季都能买；节日前后当季 8 折，人机好友还会送当季的小装饰。',
     '<b>体力</b> {bolt}：每分钟恢复 1 点，升级时回满；体力满了不会再涨，记得常用掉。去好友家帮忙也能拿到体力。',
     '<b>升级</b>：收钱、收菜、施工都会加经验，升级会解锁新的建筑和作物，最高 30 级。',
   ]},
@@ -276,5 +320,5 @@ const COLLECTIONS = {
     items:{telescope:'望远镜', starmap:'星图', meteor:'流星', moonlamp:'月亮灯', rocket:'小火箭'}},
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS};
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, FESTIVALS, FEST_OFF};
 })();
