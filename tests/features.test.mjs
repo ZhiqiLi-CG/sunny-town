@@ -6,7 +6,8 @@ const PORT = port(8820), OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
-await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
+const FARM_HOOK = 'window.__m={makeReady, collectMake, QG, MAKE_ICONS, RANCH, helpNeighbor, renderCard, get mode(){return mode}};\n';   // farm buildings
+await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -375,6 +376,70 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   ok(r4.d >= r4.b, 'the christmas tree counts as decor for a house next to it: ' + JSON.stringify(r4));
   await ev(d => { __g.closeSheet(); window.__adv(-d); }, back);
   ok(await ev(() => __f.priceOf('snowman') === __g.TYPES.snowman.cost), 'back out of season, full price again');
+}
+// ---- farm buildings (农产建筑): build, produce on a timer, cap, collect (bubble, tap, card), collections, quests, neighbours, saves
+{
+  await ev(() => { __g.closeSheet(); __g.closeModal(); __g.closeCard(); __g.setMode('select'); });
+  const kinds = await ev(() => Object.keys(__g.TYPES).filter(k => __g.TYPES[k].make).map(k => { const T = __g.TYPES[k];
+    return { k, cat: T.cat, ok: !!(T.cost && T.steps && T.make > 0 && T.every > 0 && T.hold > 0 && T.product && T.chore && __m.RANCH[T.draw] && __f.DRAW[T.draw] && __m.MAKE_ICONS[T.icon] && __m.MAKE_ICONS[T.icon + '!'] && T.hz) }; }));
+  ok(kinds.length >= 6 && kinds.every(k => k.cat === 'farm' && k.ok), 'every farm building has numbers, a painter and a bubble icon: ' + JSON.stringify(kinds));
+  // the 农业 tab lists the plot and every farm building with its production line
+  await pg.click('[data-dock=build]'); await pg.waitForTimeout(200); await pg.click('[data-tab=farm]'); await pg.waitForTimeout(400);
+  const tab = await ev(() => [...document.querySelectorAll('#sheetBody [data-buy]')].map(b => [b.dataset.buy, b.querySelector('.st').textContent]));
+  ok(tab.length === kinds.length + 1 && tab.filter(([k, st]) => /每 .+ 产 \d+ 货物 · 攒 \d+ 批/.test(st)).length === kinds.length, 'the 农业 tab lists the farm buildings: ' + JSON.stringify(tab));
+  await pg.screenshot({ path: `${OUT}/m0_build_farm_tab.png` });
+  await ev(() => __g.closeSheet());
+  // place a hen house through the real flow, build it; it starts producing when built, no seeds, and placing does not repeat
+  const spot = await ev(() => { for (let y = 40; y < 60; y++) for (let x = 36; x < 60; x++) if (__g.canPlace(__g.HW, 'coop', x, y) && __g.canPlace(__g.HW, 'coop', x + 2, y)) return [x, y]; });
+  const c0 = await ev(() => { __g.S.xp = 0; return __g.S.coins; }), cp = await place('coop', spot[0], spot[1]);
+  const st0 = await ev(id => { const o = __g.HW.byId.get(id), T = __g.TYPES.coop; return { b: o.b, steps: T.steps, p: o.p, now: Date.now(), n: __m.makeReady(o), bub: __g.bubbleKind(__g.HW, o, Date.now(), {}), make: T.make, every: T.every, hold: T.hold }; }, cp.id);
+  ok(cp.ok && st0.b === st0.steps && Math.abs(st0.p - st0.now) < 5000 && st0.n === 0 && st0.bub === null, 'a built hen house starts its first batch: ' + JSON.stringify(st0));
+  ok(c0 - await ev(() => __g.S.coins) === await ev(() => __g.TYPES.coop.cost), 'the hen house costs its price');
+  r = await ev(([x, y]) => { const g = __g; g.setMode('place', { t: 'coop' }); g.setGhost({ x, y }); g.confirmPlace(); const m = __m.mode, o = g.S.objs[g.S.objs.length - 1];
+    g.setMode('select'); const site = o.t === 'coop' && o.b === 0; if (site) g.demolish(o); return { m, site }; }, [spot[0] + 2, spot[1]]);
+  ok(r.site && r.m === 'select', 'a farm building is a building site and placing does not repeat like plots: ' + JSON.stringify(r));
+  await ev(id => __g.openCard(__g.HW.byId.get(id)), cp.id); await pg.waitForTimeout(150);
+  let card = await pg.textContent('#card');
+  ok(/后产出下一批/.test(card) && /最多攒 8 批/.test(card) && !(await pg.$('#card [data-act=collectMake]')), 'the card counts down to the next batch: ' + card);
+  // two and a half batches later: two are ready, the bubble shows eggs, a tap collects them and keeps the half-made batch
+  await ev(e => window.__adv(e * 2500), st0.every);
+  r = await ev(id => { const o = __g.HW.byId.get(id), S = __g.S, g0 = S.goods, m0 = S.stats.make || 0, n = __m.makeReady(o), bub = __g.bubbleKind(__g.HW, o, Date.now(), {});
+    __g.interact(o); return { n, bub, got: S.goods - g0, made: (S.stats.make || 0) - m0, left: __m.makeReady(o), next: (o.p + __g.TYPES.coop.every * 1000 - Date.now()) / 1000 }; }, cp.id);
+  ok(r.n === 2 && r.bub === 'egg' && r.got === 2 * st0.make && r.made === 1 && r.left === 0 && Math.abs(r.next - st0.every / 2) < 5, 'two batches collected by a tap, the half-made one goes on: ' + JSON.stringify(r));
+  // left for a long time: it stops at the cap (the bubble gets the 满 badge) and nothing spoils
+  await ev(e => window.__adv(e * 1000 * 50), st0.every);
+  r = await ev(id => { const o = __g.HW.byId.get(id); return { n: __m.makeReady(o), bub: __g.bubbleKind(__g.HW, o, Date.now(), {}) }; }, cp.id);
+  ok(r.n === st0.hold && r.bub === 'egg!', 'a full hen house waits at its cap: ' + JSON.stringify(r));
+  await ev(id => { const o = __g.HW.byId.get(id); __g.centerOn(o.x + 1, o.y + 1); __g.cam.z = 2; __g.openCard(o); }, cp.id); await pg.waitForTimeout(400);
+  card = await pg.textContent('#card');
+  ok(/攒满了/.test(card) && await pg.isVisible('#card [data-act=collectMake]'), 'the card says it is full and offers 收鸡蛋: ' + card);
+  await pg.screenshot({ path: `${OUT}/m1_coop_full_card.png` });
+  r = await ev(() => ({ g: __g.S.goods }));
+  const keep = await ev(() => { window.__rnd = Math.random; Math.random = () => 0.001; __g.S.colDay = { d: '', n: {} }; return true; });
+  await pg.click('#card [data-act=collectMake]');
+  r = await ev(([id, g0]) => { Math.random = window.__rnd; const o = __g.HW.byId.get(id); return { got: __g.S.goods - g0, p: o.p, now: Date.now(), n: __m.makeReady(o), float: __g.floats.some(f => f.icon), day: __g.S.colDay.n.farm || 0 }; }, [cp.id, r.g]);
+  ok(keep && r.got === st0.hold * st0.make && Math.abs(r.p - r.now) < 5000 && r.n === 0, 'collecting a full one restarts its clock: ' + JSON.stringify(r));
+  ok(r.float && r.day >= 1, 'collecting can drop a 田园 collection item: ' + JSON.stringify(r));
+  await pg.waitForTimeout(300);
+  ok(await ev(() => [...__g.SPRITES.keys()].some(k => k.startsWith('rn|coop|0|')) && [...__g.SPRITES.keys()].some(k => k.startsWith('rn|coop|1|'))), 'the hen house is drawn from cached sprites (both looks)');
+  // quests at the end of the list: build one, collect 10 times, four kinds
+  r = await ev(() => { const Q = __g.QUESTS, i = Q.findIndex(q => q.t === '鸡鸣农家'); return { i, n: Q.length, a: Q[i].p(__m.QG), b: Q[i + 1].p(__m.QG), c: Q[i + 2].p(__m.QG), farmPlot: Q[3].p(__m.QG) }; });
+  ok(r.i === r.n - 3 && r.a === 1 && r.b === 2 && r.c === 1, 'the three farm-building quests are appended and count: ' + JSON.stringify(r));
+  r = await ev(() => { const g = __g; let n = 0; for (const k of ['apiary', 'greenhouse', 'orchard']) for (let y = 38; y < 62 && n < 9; y++) { let done = false; for (let x = 34; x < 62; x++) if (g.canPlace(g.HW, k, x, y)) { g.addObj(k, x, y, { b: g.TYPES[k].steps, p: Date.now() }); n++; done = true; break; } if (done) break; }
+    const Q = g.QUESTS, i = Q.findIndex(q => q.t === '田园牧场'); return { n, c: Q[i].p(__m.QG) }; });
+  ok(r.n === 3 && r.c === 4, 'four kinds of farm buildings count for 田园牧场: ' + JSON.stringify(r));
+  // a neighbour's farm building: help there and bring home a basket of its produce
+  r = await ev(() => { const g = __g, w = g.nbWorld('mi'), fb = w.objs.filter(o => g.TYPES[o.t].make); if (!fb.length) return { fb: 0 };
+    g.showTown(w); const h = g.nbHelp('mi'); h.left = 5; h.done = []; h.targets = [fb[0].id]; const bub = g.bubbleKind(w, fb[0], Date.now(), h);
+    const g0 = g.S.goods; __m.helpNeighbor(fb[0]); const got = g.S.goods - g0; g.centerOn(fb[0].x + 1, fb[0].y + 1); g.cam.z = 1.4;
+    return { fb: fb.length, kinds: fb.map(o => o.t), bub, got, want: 4 + g.S.level, toast: document.querySelector('#toasts').textContent }; });
+  ok(r.fb >= 1 && r.bub === 'heart' && r.got === r.want && /带回一篮/.test(r.toast), 'helping at a neighbour\'s farm building brings goods home: ' + JSON.stringify(r));
+  await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/m2_neighbour_farm.png` });
+  await ev(() => __g.goHome());
+  // saves: an old save without the counter loads; a farm building without a clock gets one; a stranger's save keeps p
+  r = await ev(() => { const s = JSON.parse(JSON.stringify(__g.S)); delete s.stats.make; const o = s.objs.find(o => o.t === 'coop'); delete o.p;
+    const m = __g.migrate(s), mo = m.objs.find(q => q.id === o.id); return { make: m.stats.make, p: mo.p > 0, n: __m.makeReady(mo) }; });
+  ok(r.make === 0 && r.p && r.n === 0, 'older saves load with farm buildings and the new counter: ' + JSON.stringify(r));
 }
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
