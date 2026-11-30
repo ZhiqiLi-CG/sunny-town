@@ -689,10 +689,11 @@ function drawPine(x,y){ decoShadow(x,y,9); const [sx,sy]=P(x+0.5,y+0.5,0); ctx.f
   for (let i=0;i<4;i++){ const w=11-i*2.4, yy=sy-5-i*7; poly([[sx-w,yy],[sx+w,yy],[sx,yy-12]], i%2?'#2F7A43':'#256B3A'); poly([[sx,yy],[sx+w,yy],[sx,yy-12]],'rgba(0,0,0,.12)'); } }
 function drawMaple(x,y){ decoShadow(x,y,10); const [sx,sy]=P(x+0.5,y+0.5,0); ctx.fillStyle='#7A5236'; ctx.fillRect(sx-1.6,sy-12,3.2,12);
   for (const [dx,dy,r,c] of [[0,-20,10,'#D9662F'],[-6,-15,7,'#E8873A'],[6,-16,7.5,'#C9522A'],[-2,-25,6,'#F2A64A'],[4,-22,4,'#E8873A']]) disc(sx+dx,sy+dy,r,c); }
-function drawPalm(x,y,t){ decoShadow(x,y,9); const [sx,sy]=P(x+0.5,y+0.5,0), sw=reduceMotion?0:Math.sin(t*1.2+x)*1.5;
-  ctx.strokeStyle='#9C7350'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.quadraticCurveTo(sx+4,sy-14,sx+2+sw*0.5,sy-28); ctx.stroke();
-  for (let i=0;i<4;i++) line([sx-1,sy-4-i*6],[sx+3,sy-5-i*6],'#7E5B3C',1);
-  const tx=sx+2+sw*0.5, ty=sy-28;
+function drawPalm(x,y){ decoShadow(x,y,9); const [sx,sy]=P(x+0.5,y+0.5,0);
+  ctx.strokeStyle='#9C7350'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(sx,sy); ctx.quadraticCurveTo(sx+4,sy-14,sx+2,sy-28); ctx.stroke();
+  for (let i=0;i<4;i++) line([sx-1,sy-4-i*6],[sx+3,sy-5-i*6],'#7E5B3C',1); }
+function drawPalmLv(x,y,t){   // the crown sways
+  const [sx,sy]=P(x+0.5,y+0.5,0), tx=sx+2+Math.sin(t*1.2+x)*0.75, ty=sy-28;
   for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+0.3; ctx.strokeStyle=i%2?'#3E8F3A':'#4FA846'; ctx.lineWidth=3.2; ctx.beginPath(); ctx.moveTo(tx,ty); ctx.quadraticCurveTo(tx+Math.cos(a)*9,ty-6+Math.sin(a)*3,tx+Math.cos(a)*14,ty+2+Math.sin(a)*5); ctx.stroke(); }
   disc(tx-1,ty+2,1.8,'#7A5236'); disc(tx+2,ty+2.5,1.8,'#7A5236'); }
 function drawHedge(x,y){ box(x+0.08,y+0.3,x+0.92,y+0.7,0,8,'#4C8F3E'); for (let i=0;i<5;i++){ const c=P(x+0.15+i*0.17,y+0.7,8); disc(c[0],c[1]-1,2.6,'#5FA84A'); } }
@@ -707,8 +708,18 @@ function drawSlide(x,y){ decoShadow(x,y,10); box(x+0.15,y+0.2,x+0.4,y+0.45,0,18,
   for (let z=3;z<18;z+=4) line(P(x+0.15,y+0.47,z),P(x+0.4,y+0.47,z),'#FFFFFF',1); }
 function drawPicnic(x,y){ decoShadow(x,y,9); box(x+0.2,y+0.35,x+0.8,y+0.65,6,8,'#B0703F'); for (const [a,b] of [[0.25,0.38],[0.7,0.38],[0.25,0.6],[0.7,0.6]]) box(x+a,y+b,x+a+0.05,y+b+0.05,0,6,'#8A5530');
   box(x+0.2,y+0.18,x+0.8,y+0.28,3,4.5,'#B0703F'); box(x+0.2,y+0.72,x+0.8,y+0.82,3,4.5,'#B0703F'); const c=P(x+0.5,y+0.5,8.2); ell(c[0],c[1],5,2,'#E8513E'); ell(c[0]-3,c[1],1.4,0.7,'#FFFFFF'); }
-function drawParasol(x,y){ decoShadow(x,y,11); const b=P(x+0.5,y+0.5,0); line(b,[b[0],b[1]-24],'#8C7B66',1.6); box(x+0.3,y+0.3,x+0.7,y+0.7,6,7,'#FFFFFF'); box(x+0.47,y+0.47,x+0.53,y+0.53,0,6,'#8C7B66');
-  for (let i=0;i<8;i++){ const a0=i/8*Math.PI*2, a1=(i+1)/8*Math.PI*2; poly([[b[0],b[1]-28],[b[0]+Math.cos(a0)*14,b[1]-20+Math.sin(a0)*6],[b[0]+Math.cos(a1)*14,b[1]-20+Math.sin(a1)*6]], i%2?'#FFFFFF':'#3F9FD6'); } }
+function drawParasol(x,y){   // café table under a striped umbrella, two chairs, on a wooden deck
+  decoShadow(x,y,14); ndPave(x+0.12,y+0.12,x+0.88,y+0.88,0.5,'#D9B98C',0.19);
+  const chair=(v,b)=>{ for (const [u,w] of [[0.43,v],[0.57,v],[0.43,v+0.1],[0.57,v+0.1]]) line(P(x+u,y+w,0.5),P(x+u,y+w,5),'#55606A',0.9);
+    box(x+0.42,y+v,x+0.58,y+v+0.11,5,6,'#3F9FD6'); box(x+0.42,y+b,x+0.58,y+b+0.03,6,12.5,'#3F9FD6'); };
+  chair(0.22,0.2); const b=P(x+0.5,y+0.5,0.5); line(b,[b[0],b[1]-9],'#55606A',1.6); ell(b[0],b[1]-8.6,8.4,4.2,'#D9D4C8'); ell(b[0],b[1]-9.6,8.4,4.2,'#F7F4EC');
+  line([b[0],b[1]-9],[b[0],b[1]-30],'#8C7B66',1.5); chair(0.66,0.76);
+  const tp=[b[0],b[1]-33], R=17, rz=b[1]-25, PI=Math.PI;
+  for (const k of [0,1]){ ctx.beginPath(); for (let j=k;j<8;j+=2){ const q=(j+0.5)/8*PI; rrC(b[0]+Math.cos(q)*R*0.95,rz+Math.sin(q)*R*0.42+1,2.4); } rrFill(k?'#FFFFFF':'#3F9FD6'); }
+  for (let i=0;i<8;i++){ const q0=i/8*2*PI, q1=q0+PI/4, qm=(q0+q1)/2, lv=Math.cos(qm)>0.3?-0.14:Math.cos(qm)<-0.3?0.06:0;
+    poly([tp,[b[0]+Math.cos(q0)*R,rz+Math.sin(q0)*R*0.44],[b[0]+Math.cos(qm)*R*1.03,rz+Math.sin(qm)*R*0.46],[b[0]+Math.cos(q1)*R,rz+Math.sin(q1)*R*0.44]],shade(i%2?'#FFFFFF':'#3F9FD6',lv)); }
+  disc(tp[0],tp[1],1.6,'#F4B21F');
+}
 function drawMailbox(x,y){ decoShadow(x,y,6); box(x+0.42,y+0.42,x+0.58,y+0.58,0,12,'#5E6469'); box(x+0.32,y+0.32,x+0.68,y+0.68,12,24,'#2E8B57'); const c=P(x+0.5,y+0.5,26); ell(c[0],c[1]+2,6.2,3,'#2E8B57'); ell(c[0],c[1],6.2,3,'#38A066'); poly(faceY(x+0.38,x+0.62,y+0.685,19,21),'#1E3E2A'); }
 function drawPhonebooth(x,y){ decoShadow(x,y,7); box(x+0.3,y+0.3,x+0.7,y+0.7,0,32,'#C9302C'); poly(faceY(x+0.36,x+0.64,y+0.705,5,26),'#BFE3F0'); poly(faceX(y+0.36,y+0.64,x+0.705,5,26),'#9CC8DA');
   for (const z of [12,19]){ line(P(x+0.36,y+0.71,z),P(x+0.64,y+0.71,z),'#C9302C',1); } box(x+0.28,y+0.28,x+0.72,y+0.72,32,35,'#A82522'); poly(faceY(x+0.34,x+0.66,y+0.725,28,31),'#FFFFFF'); }
@@ -716,8 +727,8 @@ function drawArch(x,y){ decoShadow(x,y,10); for (const u of [0.15,0.85]) box(x+u
   ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=2.4; const a=P(x+0.15,y+0.5,24), b=P(x+0.85,y+0.5,24), m=P(x+0.5,y+0.5,36); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo(m[0],m[1]-6,b[0],b[1]); ctx.stroke();
   const cols=['#F06C9B','#FFFFFF','#E8513E','#F5B941']; for (let i=0;i<=10;i++){ const k=i/10; const px=(1-k)*(1-k)*a[0]+2*(1-k)*k*m[0]+k*k*b[0], py=(1-k)*(1-k)*a[1]+2*(1-k)*k*(m[1]-6)+k*k*b[1]; disc(px,py,2.8,'#4E9A3E'); disc(px+1,py-1,1.8,cols[i%4]); }
   for (const u of [0.15,0.85]) for (let z=4;z<24;z+=5){ const c=P(x+u,y+0.55,z); disc(c[0],c[1],2.2,'#4E9A3E'); disc(c[0]+1,c[1]-1,1.4,cols[(z/5|0)%4]); } }
-function drawBalloon(x,y,t){ const bob=reduceMotion?0:Math.sin(t*1.1+x)*3; const g=P(x+1,y+1,0); ell(g[0]+4,g[1]+2,16,7,'rgba(40,70,30,.16)');
-  box(x+0.7,y+0.7,x+1.3,y+1.3,0,2,'#B98B5E'); const c=[g[0],g[1]-66+bob];
+function drawBalloon(x,y){ const g=P(x+1,y+1,0); ell(g[0]+4,g[1]+2,16,7,'rgba(40,70,30,.16)'); box(x+0.7,y+0.7,x+1.3,y+1.3,0,2,'#B98B5E'); }
+function drawBalloonLv(x,y,t){ const bob=Math.sin(t*1.1+x)*3, g=P(x+1,y+1,0), c=[g[0],g[1]-66+bob];
   for (const d of [-5,5]) line([g[0]+d,g[1]-13+bob],[c[0]+d*1.8,c[1]+21],'#6E4E33',1);
   ctx.fillStyle='#A0703F'; ctx.fillRect(g[0]-6,g[1]-14+bob,12,8); ctx.fillStyle='#7A5236'; ctx.fillRect(g[0]-6,g[1]-14+bob,12,2);
   // envelope: a tapered neck and four vertical colour bands
@@ -726,10 +737,17 @@ function drawBalloon(x,y,t){ const bob=reduceMotion?0:Math.sin(t*1.1+x)*3; const
   for (let i=0;i<4;i++) ell(c[0],c[1],rx[i],27,cols[i]);
   ctx.strokeStyle='rgba(0,0,0,.12)'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0],c[1],24,27,0,0,Math.PI*2); ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.28)'; ctx.beginPath(); ctx.ellipse(c[0]-11,c[1]-9,4,9,-0.3,0,Math.PI*2); ctx.fill(); }
-function drawFlagpole(x,y,t){ decoShadow(x,y,5); const b=P(x+0.5,y+0.5,0); box(x+0.38,y+0.38,x+0.62,y+0.62,0,3,'#D9D3C5'); line(b,[b[0],b[1]-40],'#A0A8AE',1.8); disc(b[0],b[1]-41,1.6,'#F4B21F');
-  const wv=reduceMotion?0:Math.sin(t*4+x)*2, tp=[b[0],b[1]-39]; poly([tp,[tp[0]+16,tp[1]+2+wv],[tp[0]+16,tp[1]+11+wv],[tp[0],tp[1]+9]],'#4C9E44'); disc(tp[0]+8,tp[1]+6+wv*0.5,2.4,'#F4B21F'); }
-function drawTopiary(x,y){ decoShadow(x,y,8); box(x+0.32,y+0.32,x+0.68,y+0.68,0,6,'#B36A3E'); const c=P(x+0.5,y+0.5,6); line(c,[c[0],c[1]-8],'#7A5236',2);
-  disc(c[0],c[1]-14,7,'#3E8F3A'); disc(c[0],c[1]-24,5,'#4FA846'); disc(c[0],c[1]-31,3.4,'#5FB854'); disc(c[0]-2,c[1]-16,2.4,'rgba(255,255,255,.18)'); }
+function drawFlagpole(x,y){ decoShadow(x,y,5); const b=P(x+0.5,y+0.5,0); box(x+0.38,y+0.38,x+0.62,y+0.62,0,3,'#D9D3C5'); line(b,[b[0],b[1]-40],'#A0A8AE',1.8); disc(b[0],b[1]-41,1.6,'#F4B21F'); }
+function drawFlagpoleLv(x,y,t){ const b=P(x+0.5,y+0.5,0), wv=Math.sin(t*4+x)*2, tp=[b[0],b[1]-39]; poly([tp,[tp[0]+16,tp[1]+2+wv],[tp[0]+16,tp[1]+11+wv],[tp[0],tp[1]+9]],'#4C9E44'); disc(tp[0]+8,tp[1]+6+wv*0.5,2.4,'#F4B21F'); }
+function drawTopiary(x,y){   // spiral-clipped box tree in a white planter with gold finials
+  decoShadow(x,y,9); const G='#3E8F3A';
+  box(x+0.32,y+0.32,x+0.68,y+0.68,0,10,'#F4F1EA'); poly(faceY(x+0.37,x+0.63,y+0.682,2,8),'#3F7A5A'); poly(faceX(y+0.37,y+0.63,x+0.682,2,8),'#335F48');
+  for (const [u,v] of [[0.32,0.68],[0.68,0.68],[0.68,0.32]]){ const p=P(x+u,y+v,10); disc(p[0],p[1]-1.2,1.3,'#D9B24A'); }
+  poly(topQ(x+0.35,y+0.35,x+0.65,y+0.65,10.05),'#6B4A2C');
+  const [cx,cy]=P(x+0.5,y+0.5,10); line([cx,cy],[cx,cy-4],'#7A5236',2);
+  for (let k=0;k<4;k++) ndLeafE(cx+(k%2?1:-1)*0.8,cy-8-k*6.5,8.5-k*1.7,4.8-k*0.6,shade(G,k*0.05));
+  rrLeaf(cx,cy-33,3,'#5FB854');
+}
 // Special drawings, keyed by TYPES[k].draw. Buildings without `draw` are drawn from their `art` parameters by drawBuilding.
 // ---- more decorations. Painters get the footprint's top-left tile (x,y) and the time t in seconds. ----
 // Helpers are prefixed nd* so they cannot clash with index.html. Colours are fixed strings or quantised shade() levels
@@ -835,7 +853,11 @@ function drawFlowercart(x,y,t){
 }
 
 /* ---------- 街钟 street clock (1x1) ---------- */
-function drawStreetclock(x,y,t){
+function drawStreetclockLv(x,y){   // the hands show the time
+  const now=new Date(), mn=now.getMinutes()/60*Math.PI*2, hr=(now.getHours()%12+now.getMinutes()/60)/12*Math.PI*2;
+  for (const f of [P(x+0.5,y+0.645,45),P(x+0.645,y+0.5,45)]){ line(f,[f[0]+Math.sin(mn)*3.2,f[1]-Math.cos(mn)*3.2],'#38485A',0.9); line(f,[f[0]+Math.sin(hr)*2.1,f[1]-Math.cos(hr)*2.1],'#38485A',1.3); }
+}
+function drawStreetclock(x,y){
   decoShadow(x,y,7);
   const G='#2F6B52', Au='#E3B94A';
   box(x+0.36,y+0.36,x+0.64,y+0.64,0,3,'#D9D3C5');
@@ -848,18 +870,24 @@ function drawStreetclock(x,y,t){
   // clock head: two faces showing the time, pyramid cap, gold ball
   box(x+0.36,y+0.36,x+0.64,y+0.64,38,52,G);
   line(P(x+0.36,y+0.64,38.5),P(x+0.64,y+0.64,38.5),Au,1); line(P(x+0.64,y+0.64,38.5),P(x+0.64,y+0.36,38.5),shade(Au,-0.2),1);
-  const now=new Date(), mn=now.getMinutes()/60*Math.PI*2, hr=(now.getHours()%12+now.getMinutes()/60)/12*Math.PI*2;
-  for (const f of [P(x+0.5,y+0.645,45),P(x+0.645,y+0.5,45)]){
-    disc(f[0],f[1],4.6,Au); disc(f[0],f[1],3.8,'#FFFDF6');
-    line(f,[f[0]+Math.sin(mn)*3.2,f[1]-Math.cos(mn)*3.2],'#38485A',0.9); line(f,[f[0]+Math.sin(hr)*2.1,f[1]-Math.cos(hr)*2.1],'#38485A',1.3);
-  }
+  for (const f of [P(x+0.5,y+0.645,45),P(x+0.645,y+0.5,45)]){ disc(f[0],f[1],4.6,Au); disc(f[0],f[1],3.8,'#FFFDF6'); }
   pyramidRoof(x+0.33,y+0.33,x+0.67,y+0.67,52,59,G);
   const tp=P(x+0.5,y+0.5,59); line(tp,[tp[0],tp[1]-3],Au,1.2); disc(tp[0],tp[1]-4,1.8,Au);
 }
 
 /* ---------- 三层喷泉 three-tier fountain (2x2) ---------- */
-function drawTierfountain(x,y,t){
-  const c=P(x+1,y+1,0), cx=c[0], cy=c[1], PI=Math.PI, ph=reduceMotion?0:t, S0='#F1E4D2', W='#6EC3E6';
+const ND_TIERS = [[27.5,26,29,7.5,8],[17.5,41,19,26,6],[10,54,11.5,41,4]];   // falls: rim radius, z; landing radius, z; streaks
+function drawTierfountainLv(x,y,t){   // streaks running down the falls, splash rings, the little jet on top
+  const [cx,cy]=P(x+1,y+1,0), PI=Math.PI; ctx.beginPath();
+  for (const [r0,z0,r1,z1,n] of ND_TIERS) for (let j=0;j<n;j++){ const q=(j+0.5)/n*PI, s=(t*0.9+j*0.37)%1, e=Math.min(1,s+0.3), co=Math.cos(q), si=Math.sin(q), ra=r0+(r1-r0)*s, rb=r0+(r1-r0)*e;
+    ctx.moveTo(cx+co*ra,cy-z0+(z0-z1)*s+si*ra/2); ctx.lineTo(cx+co*rb,cy-z0+(z0-z1)*e+si*rb/2); }
+  rrStroke('rgba(255,255,255,.75)',1.1);
+  const sp=(t*1.3)%1; ctx.strokeStyle='rgba(255,255,255,'+(0.7*(1-sp)).toFixed(2)+')'; ctx.lineWidth=1; ctx.beginPath();
+  for (const [,,r1,z1] of ND_TIERS){ const r=r1+sp*4; ctx.moveTo(cx+Math.cos(0.25)*r,cy-z1+Math.sin(0.25)*r/2); ctx.ellipse(cx,cy-z1,r,r/2,0,0.25,PI-0.25); } ctx.stroke();
+  ctx.beginPath(); for (let i=0;i<4;i++){ const a=i/4*PI*2+0.6+t*0.3, dx=Math.cos(a)*7, dy=Math.sin(a)*3.5; ctx.moveTo(cx,cy-62); ctx.quadraticCurveTo(cx+dx*0.5,cy-71,cx+dx,cy-54+dy); } rrStroke('rgba(205,238,252,.9)',1.3);
+}
+function drawTierfountain(x,y){
+  const c=P(x+1,y+1,0), cx=c[0], cy=c[1], PI=Math.PI, S0='#F1E4D2', W='#6EC3E6';
   ell(cx+5,cy+3,42,21,'rgba(40,70,30,.17)');
   // octagonal basin: three visible walls, rim, water
   const oct=(R,z)=>{ const p=[]; for (let k=0;k<8;k++){ const a=k*PI/4+PI/8; p.push(P(x+1+Math.cos(a)*R,y+1+Math.sin(a)*R,z)); } return p; };
@@ -868,28 +896,19 @@ function drawTierfountain(x,y,t){
   for (const [k,lv] of [[7,-0.2],[0,-0.08],[1,0]]){ const m0=oct(0.86,5.5), m1=oct(0.86,7); poly([m0[k],m0[(k+1)%8],m1[(k+1)%8],m1[k]],shade('#3FA7A0',lv)); }
   poly(o1,shade(S0,0.12)); poly(oct(0.72,7.6),W);
   ell(cx-12,cy-8,10,3,'rgba(255,255,255,.35)');
-  // a sheet of water falling from a bowl rim (radius r0 at z0) into the level below (radius r1 at z1), with moving streaks
-  const fall=(r0,z0,r1,z1,n)=>{
+  // a sheet of water falling from a bowl rim (radius r0 at z0) into the level below (radius r1 at z1)
+  const fall=([r0,z0,r1,z1])=>{
     ctx.beginPath(); ctx.ellipse(cx,cy-z0,r0,r0/2,0,0,PI); ctx.lineTo(cx-r1,cy-z1); ctx.ellipse(cx,cy-z1,r1,r1/2,0,PI,0,true); ctx.closePath();
     ctx.fillStyle='rgba(196,234,250,.5)'; ctx.fill();
-    for (let j=0;j<n;j++){ const q=(j+0.5)/n*PI, s=(ph*0.9+j*0.37)%1, e=Math.min(1,s+0.3), co=Math.cos(q), si=Math.sin(q);
-      const ax=cx+co*(r0+(r1-r0)*s), ay=cy-z0+(z0-z1)*s+si*(r0+(r1-r0)*s)/2, bx=cx+co*(r0+(r1-r0)*e), by=cy-z0+(z0-z1)*e+si*(r0+(r1-r0)*e)/2;
-      line([ax,ay],[bx,by],'rgba(255,255,255,.75)',1.1); }
-    const sp=(ph*1.3)%1; ctx.strokeStyle='rgba(255,255,255,'+(0.7*(1-sp)).toFixed(2)+')'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.ellipse(cx,cy-z1,r1+sp*4,(r1+sp*4)/2,0,0.25,PI-0.25); ctx.stroke();
   };
   // stems and bowls, bottom tier first
   ndCyl(cx,cy-7,5,2.5,13,S0);
-  ndBowl(cx,cy-26,27,13.5,6,S0,W); fall(27.5,26,29,7.5,8);
+  ndBowl(cx,cy-26,27,13.5,6,S0,W); fall(ND_TIERS[0]);
   ndCyl(cx,cy-26,3.8,1.9,11,S0);
-  ndBowl(cx,cy-41,17,8.5,4.5,S0,W); fall(17.5,41,19,26,6);
+  ndBowl(cx,cy-41,17,8.5,4.5,S0,W); fall(ND_TIERS[1]);
   ndCyl(cx,cy-41,2.8,1.4,9,S0);
-  ndBowl(cx,cy-54,9.5,4.75,3.5,S0,W); fall(10,54,11.5,41,4);
+  ndBowl(cx,cy-54,9.5,4.75,3.5,S0,W); fall(ND_TIERS[2]);
   ndCyl(cx,cy-54,2,1,5,S0); disc(cx,cy-60,2.8,shade(S0,0.1)); disc(cx-0.8,cy-60.8,0.9,'#FFFFFF');
-  // little jet on top
-  ctx.strokeStyle='rgba(205,238,252,.9)'; ctx.lineWidth=1.3;
-  for (let i=0;i<4;i++){ const a=i/4*PI*2+0.6+ph*0.3, dx=Math.cos(a)*7, dy=Math.sin(a)*3.5;
-    ctx.beginPath(); ctx.moveTo(cx,cy-62); ctx.quadraticCurveTo(cx+dx*0.5,cy-71,cx+dx,cy-54+dy); ctx.stroke(); }
 }
 
 /* ---------- 篮球场 basketball court (2x2) ---------- */
@@ -935,33 +954,34 @@ const ND_MAZE = (()=>{ const T=0.16, o0=0.1, o1=2.9, m0=0.62, m1=2.38, i0=1.14, 
   const before=(a,b)=>{ const ox=a.x0<b.x1-1e-6&&b.x0<a.x1-1e-6, oy=a.y0<b.y1-1e-6&&b.y0<a.y1-1e-6; return (a.x1<=b.x0+1e-6&&(oy||a.y1<=b.y0+1e-6))||(a.y1<=b.y0+1e-6&&ox); };
   const out=[], seen=new Set(); const visit=a=>{ if (seen.has(a)) return; seen.add(a); for (const b of w) if (b!==a && before(b,a)) visit(b); out.push(a); };
   w.slice().sort((a,b)=>(a.x0+a.y0)-(b.x0+b.y0)).forEach(visit); return out; })();
-function drawMaze(x,y,t){
+function drawMazeLv(x,y,t){ const fc=P(x+1.5,y+1.5,0), ph=t*2; ctx.beginPath();
+  for (let i=0;i<4;i++){ const a=i/4*Math.PI*2+0.4+ph*0.2; ctx.moveTo(fc[0],fc[1]-10); ctx.quadraticCurveTo(fc[0]+Math.cos(a)*3,fc[1]-15,fc[0]+Math.cos(a)*6.5,fc[1]-3.5+Math.sin(a)*3); } rrStroke('rgba(205,238,252,.9)',1.1); }
+function drawMaze(x,y){
   poly(topQ(x+0.03,y+0.03,x+2.97,y+2.97,0),'rgba(40,70,30,.12)');
   poly(topQ(x+0.08,y+0.08,x+2.92,y+2.92,0.5),'#EADFC6');
   const H=7, G='#4C8F3E', fc=P(x+1.5,y+1.5,0);
-  const fountain=()=>{ ndCyl(fc[0],fc[1],10,5,3,'#D9D3C5'); ell(fc[0],fc[1]-3.2,8,4,'#6FB7DC'); ndCyl(fc[0],fc[1]-3,1.6,0.8,6,'#D9D3C5');
-    const ph=reduceMotion?0:t*2; ctx.strokeStyle='rgba(205,238,252,.9)'; ctx.lineWidth=1.1;
-    for (let i=0;i<4;i++){ const a=i/4*Math.PI*2+0.4+ph*0.2; ctx.beginPath(); ctx.moveTo(fc[0],fc[1]-10); ctx.quadraticCurveTo(fc[0]+Math.cos(a)*3,fc[1]-15,fc[0]+Math.cos(a)*6.5,fc[1]-3.5+Math.sin(a)*3); ctx.stroke(); } };
+  const fountain=()=>{ ndCyl(fc[0],fc[1],10,5,3,'#D9D3C5'); ell(fc[0],fc[1]-3.2,8,4,'#6FB7DC'); ndCyl(fc[0],fc[1]-3,1.6,0.8,6,'#D9D3C5'); };
   for (const s of ND_MAZE){ if (s.f) fountain(); else box(x+s.x0,y+s.y0,x+s.x1,y+s.y1,0,H,G); }
   // topiary balls on the outer corners and at the entrance
   for (const [u,v] of [[0.18,0.18],[2.82,0.18],[0.18,2.82],[1.22,2.84],[1.78,2.84],[2.82,2.82]]){ const p=P(x+u,y+v,H); disc(p[0],p[1]-3,4,'#3E8F3A'); disc(p[0]-1.3,p[1]-4.4,1.7,'#6CB657'); }
 }
 
 /* ---------- 红灯笼架 lantern frame (1x1) ---------- */
-function drawLanterns(x,y,t){
+function drawLanterns(x,y){
   decoShadow(x,y,11);
+  for (const [u,L] of [[0.27,6],[0.5,11],[0.73,6]]){ const p=P(x+u,y+0.5,29); feGlow(p[0],p[1]+L+5,12,'255,200,120',0.35); }
   const WD='#7A4A2A', RF='#4F6A5E';
   for (const u of [0.14,0.86]){ box(x+u-0.06,y+0.44,x+u+0.06,y+0.56,0,3,'#CFC6B4'); box(x+u-0.035,y+0.465,x+u+0.035,y+0.535,3,33,WD); }
   box(x+0.06,y+0.45,x+0.94,y+0.55,29,32,WD);
   line(P(x+0.06,y+0.55,29.5),P(x+0.94,y+0.55,29.5),'#E3B94A',1);
   box(x+0.02,y+0.41,x+0.98,y+0.59,32,34.5,RF);
   for (const u of [0.04,0.96]){ const p=P(x+u,y+0.5,34.5); disc(p[0],p[1]-1.2,1.8,'#E3B94A'); }
-  // three lanterns swinging gently on their strings
+}
+function drawLanternsLv(x,y,t){   // three lanterns swinging gently on their strings
   for (const [u,L,i] of [[0.27,6,0],[0.5,11,1],[0.73,6,2]]){
     const hp=P(x+u,y+0.5,29), sw=reduceMotion?0:Math.sin(t*1.4+i*1.3)*0.13;
     ctx.save(); ctx.translate(hp[0],hp[1]); ctx.rotate(sw);
     line([0,0],[0,L],'#3D3A36',0.8);
-    const g=ctx.createRadialGradient(0,L+5,0,0,L+5,12); g.addColorStop(0,'rgba(255,200,120,.35)'); g.addColorStop(1,'rgba(255,200,120,0)'); ctx.fillStyle=g; ctx.fillRect(-12,L-7,24,24);
     ell(0,L+5,4.6,5,'#E0392B'); ell(1.2,L+5.2,3.2,4.6,'#C42A20'); ell(-1.6,L+4.2,1.2,2.8,'#FF8A6A');
     ctx.strokeStyle='rgba(120,20,10,.45)'; ctx.lineWidth=0.7; ctx.beginPath(); ctx.ellipse(0,L+5,2,5,0,0,Math.PI*2); ctx.stroke();
     ctx.fillStyle='#E3B94A'; ctx.fillRect(-2.6,L-0.4,5.2,1.6); ctx.fillRect(-2.6,L+9.2,5.2,1.6);
@@ -971,11 +991,13 @@ function drawLanterns(x,y,t){
 }
 
 /* ---------- 跷跷板 seesaw (1x1) ---------- */
-function drawSeesaw(x,y,t){
+function drawSeesaw(x,y){
   decoShadow(x,y,11);
   poly(topQ(x+0.1,y+0.3,x+0.9,y+0.7,0.3),'#EAD7A6');
   box(x+0.42,y+0.4,x+0.58,y+0.6,0,6,'#E8513E');
   box(x+0.45,y+0.38,x+0.55,y+0.62,6,9,'#C9473A');
+}
+function drawSeesawLv(x,y,t){
   const d=reduceMotion?5:Math.sin(t*1.7)*6.5, zA=9.5+d, zB=9.5-d, Y0=y+0.43, Y1=y+0.57, A=x+0.04, B=x+0.96;
   const zt=u=>zA+(zB-zA)*(u-A)/(B-A);
   poly([P(A,Y1,zA-1.8),P(B,Y1,zB-1.8),P(B,Y1,zB),P(A,Y1,zA)],'#D99A16');
@@ -1015,17 +1037,18 @@ function ndBird(bx,by,dir,col,dip,wing){   // tiny round bird facing dir (+1 rig
   poly([[hx+dir*1.6,hy-0.4],[hx+dir*3.4,hy+0.2],[hx+dir*1.6,hy+0.8]],'#F2A33A'); disc(hx+dir*0.7,hy-0.5,0.5,'#2A2A2A');
   if (!wing) ell(bx-dir*0.6,by-0.4,1.8,1.2,shade(col,-0.16));
 }
-function drawBirdbath(x,y,t){
+function drawBirdbath(x,y){
   decoShadow(x,y,9);
-  const c=P(x+0.5,y+0.5,0), S0='#DCD6CA', ph=reduceMotion?0:t;
+  const c=P(x+0.5,y+0.5,0), S0='#DCD6CA';
   for (const [dx,dy,i] of [[-10,2,0],[-7,4.5,3],[9,3,1],[11.5,0.5,4],[6,5,2]]) ndBlossom(c[0]+dx,c[1]+dy-1,ND_FLOWER[i],1.8);
   ndCyl(c[0],c[1],6.5,3.2,3,S0);
   ndCyl(c[0],c[1]-3,2.6,1.3,13,S0); ell(c[0],c[1]-10,3.6,1.8,shade(S0,0.05));
   ndBowl(c[0],c[1]-19,12,6,4,S0,'#7CC7E8');
-  // two birds on the rim (the left one dips to drink now and then) and one fluttering above
-  const dp=reduceMotion?0:Math.max(0,Math.sin(ph*1.6))**8*2.6;
-  ndBird(c[0]-9,c[1]-21,1,'#4F9BD8',dp,0);
   ndBird(c[0]+9.5,c[1]-20,-1,'#F06C5B',0,0);
+}
+function drawBirdbathLv(x,y,t){   // the bird on the left dips to drink now and then, one flutters above
+  const c=P(x+0.5,y+0.5,0), ph=reduceMotion?0:t, dp=reduceMotion?0:Math.max(0,Math.sin(ph*1.6))**8*2.6;
+  ndBird(c[0]-9,c[1]-21,1,'#4F9BD8',dp,0);
   const fx=c[0]+(reduceMotion?4:Math.cos(ph*0.9)*7), fy=c[1]-34+(reduceMotion?0:Math.sin(ph*1.8)*2), fl=reduceMotion?2:(Math.sin(ph*18)>0?3:-1.5);
   ndBird(fx,fy,reduceMotion?-1:(Math.sin(ph*0.9)>0?-1:1),'#F5C33B',0,fl);
 }
@@ -1064,15 +1087,14 @@ function ndTower(sx,sy,r,h,col){   // slightly tapered round tower with three no
   ell(sx,sy-h,r*0.86,r*0.43,shade(col,0.16)); ell(sx,sy-h+0.3,r*0.56,r*0.26,shade(col,-0.12));
   ctx.fillStyle=shade(col,-0.3); for (const d of [-0.5,0,0.5]) ctx.fillRect(sx+d*r*1.2-0.8,sy-h+r*0.3,1.6,2);
 }
-function drawSandcastle(x,y,t){
+function drawSandcastleLv(x,y,t){ const bt=P(x+0.38,y+0.38,0.8), wv=reduceMotion?0:Math.sin(t*5)*1; line([bt[0],bt[1]-19],[bt[0],bt[1]-28],'#8A5B36',0.9); poly([[bt[0],bt[1]-28],[bt[0]+7,bt[1]-26+wv],[bt[0],bt[1]-24]],'#E8513E'); }
+function drawSandcastle(x,y){
   const c=P(x+0.5,y+0.5,0), SC='#E9C987';
   ell(c[0]+3,c[1]+1,17,8.5,'rgba(120,90,40,.16)');
   ell(c[0],c[1],16,8,'#DDB874'); ell(c[0]-1,c[1]-1,14,6.6,'#E8CC92');
   ctx.strokeStyle='rgba(95,174,214,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(c[0],c[1]-0.5,12.5,6,0,0.15,Math.PI-0.15); ctx.stroke();
   const tw=(u,v,r,h)=>{ const p=P(x+u,y+v,0.8); ndTower(p[0],p[1],r,h,SC); return p; };
-  const bt=tw(0.38,0.38,4.4,19);
-  // flag on the back tower
-  const wv=reduceMotion?0:Math.sin(t*5)*1; line([bt[0],bt[1]-19],[bt[0],bt[1]-28],'#8A5B36',0.9); poly([[bt[0],bt[1]-28],[bt[0]+7,bt[1]-26+wv],[bt[0],bt[1]-24]],'#E8513E');
+  tw(0.38,0.38,4.4,19);
   box(x+0.36,y+0.38,x+0.64,y+0.64,0.8,11,SC);
   for (const u of [0.38,0.46,0.54,0.62]) box(x+u-0.025,y+0.6,x+u+0.025,y+0.64,11,13,SC);
   for (const v of [0.44,0.54]) box(x+0.6,y+v-0.025,x+0.64,y+v+0.025,11,13,SC);
@@ -1099,6 +1121,315 @@ function drawSculpture(x,y,t){
   ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.ellipse(cx-1,oy,rx-1.2,ry-1.2,rot,2.6,4.2); ctx.stroke();
   disc(cx-1.5,oy+5,4.6,'#F5C33B'); disc(cx-3,oy+3.4,1.6,'rgba(255,255,255,.6)');
   ctx.lineWidth=1;
+}
+/* ---- decor batch 3: street furniture and park pieces. Static parts are cached sprites (ND_SPRITE, after the DRAW table);
+   the nd*Lv painters draw only what moves (water, koi, a flag, clock hands). ---- */
+function ndPave(x0,y0,x1,y1,z,col,step){   // paved top at height z with joints every step tiles
+  poly(topQ(x0,y0,x1,y1,z),col); ctx.beginPath();
+  for (let u=x0+step;u<x1-0.01;u+=step){ const a=P(u,y0,z), b=P(u,y1,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }
+  for (let v=y0+step;v<y1-0.01;v+=step){ const a=P(x0,v,z), b=P(x1,v,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); }
+  rrStroke(shade(col,-0.12),0.7);
+}
+function ndDots(cx,cy,rx,ry,n,seed){ const p=[]; for (let i=0;i<n;i++){ const a=hash2(i,seed)*6.283, d=Math.sqrt(hash2(seed,i+5)); p.push([cx+Math.cos(a)*rx*d,cy+Math.sin(a)*ry*d]); } return p; }   // n points in a screen ellipse
+function ndLeafE(sx,sy,rx,ry,col){   // oval clump of clipped leaves lit from the upper left
+  const g=ctx.createRadialGradient(sx-rx*0.4,sy-ry*0.5,1,sx-rx*0.1,sy-ry*0.1,Math.max(rx,ry)*1.1);
+  g.addColorStop(0,shade(col,0.24)); g.addColorStop(0.55,col); g.addColorStop(1,coolShade(col,-0.26));
+  ctx.beginPath(); ctx.ellipse(sx,sy,rx,ry,0,0,Math.PI*2); ctx.fillStyle=g; ctx.fill();
+}
+function ndBed(sx,sy,rx,ry,h,seed,cols){   // round raised bed: stone rim, soil, a mound of leaves and blooms
+  ndCyl(sx,sy,rx,ry,h,'#DCD2C0'); ell(sx,sy-h,rx*0.86,ry*0.8,'#6B4A2C');
+  ctx.beginPath(); for (const p of ndDots(sx,sy-h-1.4,rx*0.7,ry*0.6,Math.round(rx*0.8)+2,seed)) rrC(p[0],p[1],2.6); rrFill('#4E9A3E');
+  rrBlooms(ndDots(sx,sy-h-2.6,rx*0.72,ry*0.62,Math.round(rx)+2,seed+3),cols||ND_FLOWER,1.8);
+}
+function ndLily(sx,sy,r,flower){   // lily pad with its notch, maybe a pink flower
+  ell(sx,sy,r,r*0.5,'#4E9A3E'); poly([[sx,sy],[sx+r*0.9,sy-r*0.12],[sx+r*0.9,sy+r*0.22]],'#5FA9D2'); ell(sx-r*0.3,sy-r*0.12,r*0.35,r*0.14,'rgba(255,255,255,.2)');
+  if (flower){ ctx.beginPath(); for (const a of [-0.9,-0.3,0.3,0.9]) rrE(sx+a*2.4,sy-2.6,1.5,3,a*0.6); rrFill('#F49AC1'); disc(sx,sy-2.4,1.3,'#F7D36A'); }
+}
+const ND_ROSES = ['#E8456F','#FFFFFF','#F7A6C4','#C9304F'];
+
+/* 消防栓 hydrant (1x1) */
+function ndHydrant(x,y){
+  decoShadow(x,y,7); ndPave(x+0.27,y+0.27,x+0.73,y+0.73,0.4,'#D8D2C6',0.23);
+  const [cx,cy]=P(x+0.5,y+0.5,0.4), R='#D8352A', Y='#F4C430';
+  ell(cx+11,cy+5,6,2.2,'rgba(110,185,230,.55)');
+  ndCyl(cx,cy,5,2.5,2.4,'#A9271F'); ndCyl(cx,cy-2.4,3.6,1.8,11,R);
+  for (const d of [-1,1]){ ell(cx+d*4.4,cy-9.4,2,1.7,shade(R,d<0?0.1:-0.25)); ell(cx+d*5.6,cy-9.4,0.9,1.4,'#7E1A14'); }
+  disc(cx+0.8,cy-7.4,2.5,shade(R,-0.12)); disc(cx+0.8,cy-7.4,1.3,Y);
+  ndCyl(cx,cy-13.4,4.4,2.2,1.4,Y); ctx.beginPath(); ctx.ellipse(cx,cy-14.8,3.7,3.4,0,Math.PI,0); rrFill(Y);
+  ctx.fillStyle='#C99A1E'; ctx.fillRect(cx-1,cy-19.6,2,1.6); disc(cx-1.4,cy-16.4,1,'rgba(255,255,255,.55)');
+  line([cx-2.2,cy-12],[cx-2.2,cy-4],'rgba(255,255,255,.3)',1);
+}
+/* 石雕花盆 stone urn with geraniums and trailing ivy (1x1) */
+function ndUrn(x,y){
+  decoShadow(x,y,9); const S0='#E6DFD2';
+  box(x+0.3,y+0.3,x+0.7,y+0.7,0,3,S0); box(x+0.38,y+0.38,x+0.62,y+0.62,3,11,S0); box(x+0.34,y+0.34,x+0.66,y+0.66,11,13,S0);
+  const [cx,cy]=P(x+0.5,y+0.5,13), g=ctx.createLinearGradient(cx-11,0,cx+11,0); g.addColorStop(0,shade(S0,0.08)); g.addColorStop(1,shade(S0,-0.3));
+  ndCyl(cx,cy,3,1.5,3,S0);
+  ctx.beginPath(); ctx.moveTo(cx-3,cy-3); ctx.bezierCurveTo(cx-9,cy-4,cx-11.5,cy-9,cx-11.5,cy-14); ctx.lineTo(cx+11.5,cy-14); ctx.bezierCurveTo(cx+11.5,cy-9,cx+9,cy-4,cx+3,cy-3); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx-10.8,cy-10.5); ctx.quadraticCurveTo(cx,cy-5.5,cx+10.8,cy-10.5); rrStroke(shade(S0,-0.2),0.9);
+  ell(cx,cy-14,11.8,4.4,shade(S0,0.16)); ell(cx,cy-14.3,10,3.4,'#6B4A2C');
+  const iv=[[-9.5,9],[-4.5,12],[5,10],[10,8]];
+  ctx.beginPath(); for (const [a,L] of iv){ ctx.moveTo(cx+a,cy-13); ctx.quadraticCurveTo(cx+a*1.3,cy-9,cx+a*1.12,cy-13+L); } rrStroke('#4E8F3A',1.1);
+  ctx.beginPath(); for (const [a,L] of iv) for (const k of [0.3,0.5,0.7,0.88,1]){ const s=k*10%2<1?1:-1; rrE(cx+a*(1+0.15*k)+s*1.2,cy-13+L*k,1.5,0.9,s*0.6); } rrFill('#5FAA4A');
+  rrLeaf(cx-5,cy-17,6,'#4E9A3E'); rrLeaf(cx+5,cy-17,6,'#4A9440'); rrLeaf(cx,cy-21,6.5,'#5DA846');
+  rrBlooms(ndDots(cx,cy-20,9,5,11,7),['#F06C9B','#FFFFFF','#E8513E'],1.7);
+}
+/* 自行车架 bike rack with two parked bicycles (1x1) */
+function ndBike(u,v,col,basket){   // bicycle standing in the plane x=u, wheels at v±0.17
+  const Q=(dv,z)=>P(u,v+dv,z), K=1/35.8;
+  ctx.beginPath(); for (const w of [-0.17,0.17]) for (let i=0;i<=12;i++){ const a=i/12*Math.PI*2, p=Q(w+Math.cos(a)*3.6*K,4+Math.sin(a)*3.6); if (i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); } rrStroke('#2E2E30',1.1);
+  const ra=Q(-0.17,4), fa=Q(0.17,4), bb=Q(-0.02,3.8), st=Q(-0.07,10.5), hd=Q(0.11,11), hb=Q(0.12,13.4);
+  ctx.beginPath(); ctx.moveTo(ra[0],ra[1]); ctx.lineTo(bb[0],bb[1]); ctx.lineTo(hd[0],hd[1]); ctx.lineTo(st[0],st[1]); ctx.lineTo(ra[0],ra[1]); ctx.moveTo(st[0],st[1]); ctx.lineTo(bb[0],bb[1]); ctx.moveTo(fa[0],fa[1]); ctx.lineTo(hb[0],hb[1]); rrStroke(col,1.4);
+  line([st[0]-2,st[1]-0.6],[st[0]+1.6,st[1]-1.4],'#3A3A3A',1.6); line(P(u-0.06,v+0.12,13.4),P(u+0.06,v+0.12,13.4),'#3A3A3A',1.3);
+  if (basket){ const b=Q(0.2,11); ctx.fillStyle='#B98A4A'; ctx.fillRect(b[0]-2.5,b[1]-3,5,3.4); rrBlooms([[b[0]-1.2,b[1]-3.6],[b[0]+1.2,b[1]-4]],['#F06C9B','#F5B941'],1.2); }
+}
+function ndBikerack(x,y){
+  ndPave(x+0.12,y+0.2,x+0.88,y+0.8,0.4,'#D8D2C6',0.19);
+  const hoop=u=>{ const a=P(u,y+0.36,0.4), b=P(u,y+0.36,8), c=P(u,y+0.64,8), d=P(u,y+0.64,0.4), m=P(u,y+0.5,12);
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.quadraticCurveTo(m[0],m[1],c[0],c[1]); ctx.lineTo(d[0],d[1]); rrStroke('#7D878F',2);
+    ctx.beginPath(); ctx.moveTo(b[0]-0.6,b[1]); ctx.quadraticCurveTo(m[0]-0.6,m[1]-0.6,c[0]-0.6,c[1]); rrStroke('rgba(255,255,255,.55)',0.7); };
+  hoop(x+0.26); ndBike(x+0.37,y+0.5,'#3F7FD6',false); hoop(x+0.5); ndBike(x+0.61,y+0.5,'#E8513E',true); hoop(x+0.74);
+}
+/* 欧式灯柱 cast-iron post with two lanterns on scroll arms and a flower basket (1x1) */
+function ndTwinlamp(x,y){
+  const [cx,cy]=P(x+0.5,y+0.5,0), I='#2E4A44', Au='#D9B24A';
+  ell(cx+3,cy+1,9,3.6,'rgba(40,70,30,.18)');
+  rrBlooms(ndDots(cx,cy+1,12,5.5,10,3),['#F06C9B','#FFFFFF','#B07CE0'],1.8);
+  ndCyl(cx,cy,4.6,2.3,3,I); ndCyl(cx,cy-3,3,1.5,6,I);
+  poly([[cx-1.9,cy-9],[cx+1.9,cy-9],[cx+1.2,cy-38],[cx-1.2,cy-38]],I); line([cx-0.7,cy-10],[cx-0.5,cy-37],'rgba(255,255,255,.22)',0.8);
+  ell(cx,cy-24,2.4,1.1,Au); ell(cx,cy-37.5,2.2,1,Au);
+  ctx.beginPath(); for (const d of [-1,1]){ ctx.moveTo(cx,cy-36); ctx.bezierCurveTo(cx+d*4,cy-43,cx+d*9,cy-43,cx+d*10,cy-38.5); ctx.moveTo(cx+d*0.8,cy-31); ctx.quadraticCurveTo(cx+d*5,cy-31,cx+d*5.6,cy-35); } rrStroke(I,1.4);
+  for (const d of [-1,1]){ const lx=cx+d*10, ly=cy-38;
+    feGlow(lx,ly+5,14,'255,232,160',0.5);
+    poly([[lx-3.4,ly],[lx+3.4,ly],[lx+2.3,ly+7.5],[lx-2.3,ly+7.5]],'#FFF1B0'); line([lx,ly],[lx,ly+7.5],'rgba(46,74,68,.6)',0.6);
+    poly([[lx-4.4,ly+0.5],[lx+4.4,ly+0.5],[lx,ly-3.8]],I); disc(lx,ly-4.2,0.9,Au); ctx.fillStyle=I; ctx.fillRect(lx-1.8,ly+7.5,3.6,1.4); }
+  disc(cx,cy-40.5,1.5,Au);
+  line([cx+1.2,cy-27],[cx+6.5,cy-27],I,1.1); line([cx+6.5,cy-27],[cx+6.5,cy-24],'#55606A',0.6);
+  ctx.beginPath(); ctx.ellipse(cx+6.5,cy-22.6,3.6,2.6,0,0,Math.PI); rrFill('#8A5B36');
+  rrBlooms([[cx+4.6,cy-23.4],[cx+6.6,cy-24.4],[cx+8.4,cy-23.2],[cx+5.4,cy-21],[cx+7.8,cy-20.6]],['#F06C9B','#FFFFFF','#E8513E'],1.4);
+}
+/* 报刊亭 news kiosk: striped awning, newspapers on the counter, magazines on the side (1x1) */
+function ndKiosk(x,y){
+  groundShadow(x+0.2,y+0.24,x+0.8,y+0.78,0.12);
+  const X0=x+0.25, X1=x+0.75, Y0=y+0.27, Y1=y+0.7, H=21, G='#2F7D5B', MC=['#E8513E','#3F9FD6','#F5C33B','#9C6FD6','#4CAF6A','#F28DB8'];
+  snWalls(X0,Y0,X1,Y1,0,H,G);
+  poly(faceY(X0+0.07,X1-0.07,Y1+0.003,8,17.5),'#33403B');
+  const v=P(x+0.5,Y1-0.08,8); disc(v[0],v[1]-6,2.3,'#F2C9A0'); ctx.beginPath(); ctx.arc(v[0],v[1]-6.6,2.4,Math.PI,0); rrFill('#5A3E2B'); poly([[v[0]-3.4,v[1]],[v[0]+3.4,v[1]],[v[0]+2.6,v[1]-3.6],[v[0]-2.6,v[1]-3.6]],'#F4F1EA');
+  box(X0+0.04,Y1,X1-0.04,Y1+0.07,7,8.2,'#ECE5D6');
+  for (const [u,c] of [[0.35,'#F4F1EA'],[0.47,'#E3DED2'],[0.62,'#F4F1EA']]) box(x+u-0.04,Y1+0.01,x+u+0.04,Y1+0.06,8.2,9.8,c);
+  for (let r=0;r<2;r++) for (let i=0;i<3;i++){ const v0=Y0+0.05+i*0.13; poly(faceX(v0,v0+0.1,X1+0.004,4+r*8,10.5+r*8),MC[r*3+i]); poly(faceX(v0+0.02,v0+0.08,X1+0.006,8+r*8,9.2+r*8),'rgba(255,255,255,.75)'); }
+  const n=6, ua=i=>X0-0.03+(X1-X0+0.06)*i/n;
+  for (let i=0;i<n;i++) poly([P(ua(i),Y1,19.5),P(ua(i+1),Y1,19.5),P(ua(i+1),Y1+0.15,15.5),P(ua(i),Y1+0.15,15.5)],i%2?'#FFFFFF':'#D8352A');
+  for (const k of [0,1]){ ctx.beginPath(); for (let i=k;i<n;i+=2){ const p=P(ua(i+0.5),Y1+0.15,15.5); ctx.moveTo(p[0]+2.6,p[1]); ctx.arc(p[0],p[1],2.6,0,Math.PI); } rrFill(k?'#FFFFFF':'#D8352A'); }
+  box(X0-0.05,Y0-0.05,X1+0.05,Y1+0.05,H,H+2.2,'#24624A');
+  pyramidRoof(X0-0.03,Y0-0.03,X1+0.03,Y1+0.03,H+2.2,H+11,G);
+  const tp=P(x+0.5,(Y0+Y1)/2,H+11); disc(tp[0],tp[1]-1.5,1.8,'#E3B94A');
+  poly(faceY(X0+0.07,X1-0.07,Y1+0.07,H+2.4,H+8.6),'#F4C430'); const sc=P(x+0.5,Y1+0.075,H+5.5); feText('报刊',sc[0],sc[1],5.4,'#2F3B40','L');
+}
+/* 玫瑰花墙 white trellis covered in climbing roses over a planter; joins up along x like the fence (1x1) */
+function ndRosewall(x,y){
+  const fy=y+0.55;
+  poly(topQ(x,fy-0.04,x+1,fy+0.2,0),'rgba(40,70,30,.14)');
+  ctx.save(); ctx.beginPath(); rrSub(faceY(x+0.03,x+0.97,fy,5,30)); ctx.clip(); ctx.beginPath();
+  for (let i=-5;i<=12;i++){ const u=x+i*0.12; for (const s of [1,-1]){ const a=P(u,fy,5), b=P(u+s*0.5,fy,30); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } }
+  rrStroke('#F6F3EC',1.1); ctx.restore();
+  for (const u of [x+0.03,x+0.97]) box(u-0.03,fy-0.03,u+0.03,fy+0.03,0,32,'#FFFFFF');
+  box(x,fy-0.03,x+1,fy+0.03,29.5,31.5,'#FFFFFF');
+  const lf=[], bl=[]; for (let i=0;i<26;i++){ const u=x+0.05+hash2(i,31)*0.9, z=6+Math.pow(hash2(32,i),0.8)*23, p=P(u,fy+0.02,z); lf.push(p); if (i%2) bl.push([p[0]+1,p[1]-1]); }
+  ctx.beginPath(); for (const p of lf) rrC(p[0],p[1],3.4); rrFill('#3F8A3A');
+  ctx.beginPath(); for (const p of lf) rrC(p[0]-1,p[1]-1.2,2); rrFill('#56A447');
+  rrBlooms(bl,ND_ROSES,1.7);
+  box(x+0.02,fy+0.02,x+0.98,fy+0.18,0,6,'#B98A5A'); poly(topQ(x+0.05,fy+0.05,x+0.95,fy+0.15,6.05),'#6B4A2C');
+  rrBlooms([0.12,0.3,0.5,0.7,0.88].map((u,i)=>{ const p=P(x+u,fy+0.1,7.5); return [p[0],p[1]-(i%2)*1.5]; }),['#C9304F','#F7A6C4','#E8456F'],2);
+}
+
+/* 玫瑰园 rose garden: four beds in box hedges round a gravel cross, a white obelisk of climbing roses (2x2) */
+function ndRosegarden(x,y){
+  poly(topQ(x+0.06,y+0.06,x+1.94,y+1.94,0.4),'#E9DEC4');
+  const bed=(u,v,s)=>{ const x0=x+u, y0=y+v, x1=x0+0.72, y1=y0+0.72, pts=[];
+    box(x0,y0,x1,y1,0,3.4,'#4C8F3E'); poly(topQ(x0+0.08,y0+0.08,x1-0.08,y1-0.08,3.45),'#6B4A2C');
+    for (let i=0;i<3;i++) for (let j=0;j<3;j++) pts.push(P(x0+0.18+0.18*i,y0+0.18+0.18*j,4));
+    for (const p of pts) rrLeaf(p[0],p[1]-3,4.4,'#3F8A3A');
+    rrBlooms(pts.flatMap(p=>[[p[0]-1.8,p[1]-4.6],[p[0]+1.9,p[1]-3.6],[p[0],p[1]-6.8]]),[ND_ROSES[s],ND_ROSES[(s+2)%4],'#FFFFFF'],1.5); };
+  bed(0.14,0.14,0); bed(1.14,0.14,3); bed(0.14,1.14,2);
+  const [cx,cy]=P(x+1,y+1,0.4), h=40; ndCyl(cx,cy,10,5,2.5,'#E4DCCF');
+  ctx.beginPath(); for (const [a,b] of [[-6,0],[6,0],[0,-3],[0,3]]){ ctx.moveTo(cx+a,cy-2.5+b); ctx.lineTo(cx,cy-h); } for (const k of [0.3,0.6]){ ctx.moveTo(cx-6*(1-k),cy-2.5-(h-2.5)*k); ctx.lineTo(cx+6*(1-k),cy-2.5-(h-2.5)*k); } rrStroke('#FFFFFF',1.3);
+  const lf=[], rs=[]; for (let i=0;i<26;i++){ const k=i/26, w=(1-k)*7.5, a=k*16, p=[cx+Math.cos(a)*w,cy-5-k*(h-8)+Math.sin(a)*w*0.5]; lf.push(p); if (i%2===0) rs.push(p); }
+  ctx.beginPath(); for (const p of lf) rrC(p[0],p[1],3); rrFill('#3F8A3A'); ctx.beginPath(); for (const p of lf) rrC(p[0]-0.8,p[1]-1,1.7); rrFill('#56A447'); rrBlooms(rs,['#E8456F','#F7A6C4','#FFFFFF'],1.7);
+  disc(cx,cy-h-1,1.8,'#FFFFFF');
+  bed(1.14,1.14,1);
+}
+/* 花钟 flower clock: a sloping round bed laid out as a clock face; the hands show the time (2x2) */
+const ND_CLOCK = {FX:37, FY:24, fz:10};
+function ndFlowerclock(x,y){
+  const [cx,cy]=P(x+1,y+1,0), {FX,FY,fz}=ND_CLOCK, RX=40, RY=20, fy=cy-fz;
+  for (const [u,v] of [[0.2,0.2],[1.8,0.2],[0.2,1.8]]){ const p=P(x+u,y+v,0); rrLeaf(p[0],p[1]-5,6,'#4E9A3E'); rrBlooms(ndDots(p[0],p[1]-6,4,3,4,u*9+v),['#FFFFFF','#F06C9B'],1.4); }
+  ell(cx+5,cy+3,RX+3,RY+2,'rgba(40,70,30,.17)');
+  ndCyl(cx,cy,RX,RY,3,'#DCD3C2');
+  ctx.beginPath(); ctx.moveTo(cx-RX+2,cy-3); ctx.lineTo(cx-FX,fy); ctx.ellipse(cx,fy,FX,FY,0,Math.PI,0,true); ctx.lineTo(cx+RX-2,cy-3); ctx.ellipse(cx,cy-3,RX-2,RY-1,0,0,Math.PI); ctx.closePath(); rrFill('#4F8F3C');
+  ell(cx,fy,FX,FY,'#6DB04F');
+  const ring=(k,n,cols,r,ph)=>{ const pts=[]; for (let i=0;i<n;i++){ const a=(i+(ph||0))/n*Math.PI*2; pts.push([cx+Math.sin(a)*FX*k,fy-Math.cos(a)*FY*k]); } rrBlooms(pts,cols,r); };
+  ring(0.92,40,['#E8513E','#C9304F'],2.1); ring(0.5,20,['#F5C33B','#F28A3A'],1.7); ring(0.3,11,['#B07CE0'],1.6,0.5);
+  for (let i=0;i<12;i++){ const a=i/12*Math.PI*2, k=i%3?0.74:0.72, px=cx+Math.sin(a)*FX*k, py=fy-Math.cos(a)*FY*k;
+    ell(px,py,i%3?2.2:3.4,i%3?1.5:2.2,i%3?'#FFFFFF':'#F7D36A'); }
+  const p=P(x+1.78,y+1.78,0); rrLeaf(p[0],p[1]-5,6,'#4E9A3E'); rrBlooms(ndDots(p[0],p[1]-6,4,3,4,5),['#FFFFFF','#F06C9B'],1.4);
+}
+function ndFlowerclockLv(x,y,t){
+  const [cx,cy]=P(x+1,y+1,ND_CLOCK.fz), {FX,FY}=ND_CLOCK, d=new Date(), m=(d.getMinutes()+d.getSeconds()/60)/60*Math.PI*2, h=(d.getHours()%12+d.getMinutes()/60)/12*Math.PI*2;
+  ctx.lineCap='round'; line([cx,cy],[cx+Math.sin(h)*FX*0.5,cy-Math.cos(h)*FY*0.5],'#2F3B40',3); line([cx,cy],[cx+Math.sin(m)*FX*0.78,cy-Math.cos(m)*FY*0.78],'#2F3B40',2);
+  if (!reduceMotion){ const s=(d.getSeconds()+d.getMilliseconds()/1000)/60*Math.PI*2; line([cx,cy],[cx+Math.sin(s)*FX*0.84,cy-Math.cos(s)*FY*0.84],'#E8513E',0.9); }
+  ctx.lineCap='butt'; disc(cx,cy,2.4,'#E3B94A');
+}
+/* 动物绿雕 topiary animals on a lawn: an elephant, a giraffe and a rabbit, with a clipped box border (2x2) */
+function ndTopiaryzoo(x,y){
+  const G='#4E9A3E', GD='#3F8436', hedge=(x0,y0,x1,y1)=>box(x0,y0,x1,y1,0,4.5,'#3E8436');
+  poly(topQ(x+0.06,y+0.06,x+1.94,y+1.94,0.3),'#7CBF5A');
+  hedge(x+0.06,y+0.06,x+1.94,y+0.18); hedge(x+0.06,y+0.18,x+0.18,y+1.94);
+  const bed=(u,v,r)=>{ const p=P(x+u,y+v,0.3); ndCyl(p[0],p[1],r,r/2,1.6,'#B98A5A'); ell(p[0],p[1]-1.6,r*0.85,r*0.42,'#6B4A2C'); return [p[0],p[1]-1.6]; };
+  const tex=(cx,cy,rx,ry,n,s)=>{ ctx.beginPath(); for (const p of ndDots(cx,cy,rx,ry,n,s)) rrC(p[0],p[1],0.9); rrFill('rgba(200,240,160,.35)'); };
+  { // giraffe, back left, looking left
+    const [gx,gy]=bed(0.5,0.6,12);
+    ctx.lineCap='round'; for (const [d,c] of [[-5,GD],[4,GD],[-3,G],[6,G]]) line([gx+d,gy-1],[gx+d*0.9,gy-15],c,2.4);
+    ndLeafE(gx+1,gy-19,9,5.5,G); line([gx-5,gy-21],[gx-9,gy-40],G,4.2); line([gx+9,gy-20],[gx+12,gy-14],GD,1.2);
+    ndLeafE(gx-11,gy-42,4.6,2.8,G); line([gx-9.5,gy-44],[gx-9,gy-47.5],GD,1.1); line([gx-11.5,gy-44],[gx-12,gy-47.5],GD,1.1); ctx.lineCap='butt';
+    tex(gx+1,gy-19,7,4,6,1); }
+  { // elephant, back right, trunk raised
+    const [ex,ey]=bed(1.32,0.72,17);
+    for (const [d,c,h] of [[7,GD,2],[-5,GD,2],[10,G,0],[-3,G,0]]) ndCyl(ex+d,ey-h,2.6,1.3,10,c);
+    ndLeafE(ex,ey-16,13,9,G); line([ex-12.5,ey-16],[ex-15,ey-10],GD,1.2); rrLeaf(ex+12,ey-21,6.6,G); ndLeafE(ex+7.5,ey-20,4,6,shade(G,-0.08));
+    ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(ex+16,ey-19); ctx.quadraticCurveTo(ex+24,ey-14,ex+23,ey-28); rrStroke(G,3.4); ctx.lineCap='butt';
+    tex(ex,ey-16,10,6,9,2); }
+  { // rabbit, front
+    const [rx,ry]=bed(0.72,1.4,13);
+    ndLeafE(rx,ry-7,7.5,6,G); rrLeaf(rx-4.5,ry-15,4.4,G);
+    ndLeafE(rx-6,ry-23,1.6,5,G); ndLeafE(rx-2.8,ry-23.4,1.6,5.2,shade(G,0.06)); disc(rx+7,ry-6,2.2,'#7FC26A');
+    tex(rx,ry-7,6,4,6,3); }
+  const fp=P(x+1.4,y+1.45,0); rrBlooms(ndDots(fp[0],fp[1],14,7,12,9),['#FFFFFF','#F5C33B','#F06C9B'],1.7);
+  hedge(x+0.18,y+1.82,x+1.94,y+1.94); hedge(x+1.82,y+0.18,x+1.94,y+1.82);
+}
+/* 游乐城堡 play fort: a tower with a pointed roof, a climbing wall, a wavy slide and a sandpit (2x2) */
+function ndPlayfort(x,y){
+  poly(topQ(x+0.08,y+0.08,x+1.92,y+1.92,0.4),'#E2C68E'); ctx.beginPath(); for (const p of ndDots(P(x+1,y+1,0)[0],P(x+1,y+1,0)[1]-0.4,50,24,40,4)) rrC(p[0],p[1],0.7); rrFill('rgba(150,110,60,.35)');
+  const X0=x+0.5, X1=x+1.14, Y0=y+0.42, Y1=y+1.06, Z=18, W='#C98A4A';
+  const post=(u,v)=>box(u-0.035,v-0.035,u+0.035,v+0.035,0,38,W);
+  post(X0,Y0); post(X1,Y0); post(X0,Y1);
+  poly(faceY(X0,X1,Y0,Z,Z+8),'#E8513E'); poly(faceX(Y0,Y1,X0,Z,Z+8),'#3F9FD6');
+  poly(faceX(Y0,Y1,X1,0,Z),'#3F7FD6');
+  rrBlooms([[0.2,4],[0.35,9],[0.5,3],[0.62,12],[0.78,6],[0.3,14],[0.86,13],[0.55,7.5]].map(([v,z])=>P(X1+0.004,y+0.42+v*0.64,z)),['#F5C33B','#E8513E','#4CAF6A','#FFFFFF'],1.2);
+  box(X0-0.04,Y0-0.04,X1+0.04,Y1+0.04,Z-1.5,Z,'#B0703F');
+  post(X1,Y1);
+  poly(faceY(X0,X1,Y1+0.002,Z,Z+8),'#F5C33B'); poly(faceX(Y0,Y1,X1+0.002,Z,Z+8),'#4CAF6A');
+  { const c=P((X0+X1)/2,Y1+0.004,Z+4); ell(c[0],c[1],2.6,2.6,'#FFFFFF'); ell(c[0],c[1],1.8,1.8,'#9CD3EC'); }
+  pyramidRoof(X0-0.08,Y0-0.08,X1+0.08,Y1+0.08,38,56,'#E8513E');
+  // wavy slide from the deck down towards the front-left
+  const s0=x+0.64, s1=x+0.92, sz=v=>Z*(1-(v-Y1)/0.84)+Math.sin((v-Y1)/0.84*Math.PI*2)*1.6, top=[], bot=[];
+  for (let i=0;i<=10;i++){ const v=Y1+0.84*i/10; top.push(P(s0,v,sz(v)+1),P(s1,v,sz(v)+1)); }
+  const L=[], R=[]; for (let i=0;i<=10;i++){ L.push(top[i*2]); R.push(top[i*2+1]); }
+  const side=[]; for (let i=0;i<=10;i++){ const v=Y1+0.84*i/10; side.push(P(s1,v,sz(v)-1.5)); }
+  poly([...R,...side.reverse()],'#D99A16'); poly([...L,...R.slice().reverse()],'#F7C33E');
+  ctx.beginPath(); L.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]-2):ctx.moveTo(p[0],p[1]-2)); rrStroke('#E0A21A',1.6);
+  ctx.beginPath(); R.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]-2):ctx.moveTo(p[0],p[1]-2)); rrStroke('#FFF0B0',1.6);
+  // sandpit, bucket and spade
+  box(x+1.32,y+1.3,x+1.86,y+1.84,0,3,'#C98A4A'); poly(topQ(x+1.37,y+1.35,x+1.81,y+1.79,3.05),'#F2DFA6');
+  const k=P(x+1.6,y+1.55,3); poly([[k[0]-3,k[1]-5],[k[0]+3,k[1]-5],[k[0]+2.3,k[1]],[k[0]-2.3,k[1]]],'#3F9FD6'); ell(k[0],k[1]-5,3,1.2,'#2F7FB8');
+  const s=P(x+1.45,y+1.68,3); line([s[0]+4,s[1]-6],[s[0],s[1]-1.5],'#E8513E',1.3); poly([[s[0]-2.2,s[1]-2],[s[0]+1,s[1]-2.5],[s[0]+0.4,s[1]+1],[s[0]-1.4,s[1]+1.2]],'#F5C33B');
+}
+function ndPlayfortLv(x,y,t){ const p=P(x+0.82,y+0.74,56); line(p,[p[0],p[1]-9],'#8C97A1',1); rrFlag(p[0]+0.5,p[1]-9,9,5,'#3F9FD6',t,x); }
+/* 假山瀑布 rockery: stacked limestone with holes, a twisted pine on top, a waterfall into a lily pool (2x2) */
+function ndRockery(x,y){
+  groundShadow(x+0.2,y+0.2,x+1.85,y+1.85,0.2);
+  const pc=P(x+1.2,y+1.32,0), RK='#A9AFAA';
+  ell(pc[0],pc[1]+1,35,15.5,'#A9A397'); ell(pc[0],pc[1],33,14.5,'#C9C3B6'); ell(pc[0],pc[1]+0.5,29,12,'#5FA9D2'); ell(pc[0]-8,pc[1]-3,10,3,'rgba(255,255,255,.3)');
+  snRock(x+0.5,y+0.45,0.42,26,RK,0); snRock(x+1.3,y+0.36,0.4,32,shade(RK,-0.05),0); snRock(x+0.85,y+0.5,0.36,46,RK,0); snRock(x+1.0,y+0.45,0.26,18,shade(RK,0.06),44);
+  ctx.beginPath(); for (const [u,v,z,r] of [[0.75,0.62,30,2.4],[0.95,0.62,18,1.8],[1.35,0.55,22,2],[0.48,0.6,14,1.8],[1.02,0.52,52,1.6]]){ const p=P(x+u,y+v,z); rrE(p[0],p[1],r,r*1.4,0); } rrFill('rgba(60,66,64,.55)');
+  // the waterfall sheet
+  const a=P(x+1.06,y+0.95,28), b=P(x+1.06,y+0.95,0);
+  ctx.beginPath(); ctx.moveTo(a[0]-4,a[1]); ctx.quadraticCurveTo(a[0]-6,a[1]+6,b[0]-5,b[1]); ctx.lineTo(b[0]+5,b[1]); ctx.quadraticCurveTo(a[0]+6,a[1]+6,a[0]+4,a[1]); ctx.closePath(); rrFill('rgba(196,234,250,.85)');
+  ell(a[0],a[1],4.6,1.6,'#E9F7FD'); ell(b[0],b[1]+1,8,2.6,'rgba(255,255,255,.75)');
+  snRock(x+0.42,y+1.05,0.3,16,RK,0); snRock(x+1.62,y+0.95,0.28,14,shade(RK,0.04),0);
+  // pine on the top stone: twisted trunk, flat pads of needles
+  const tp=P(x+1.0,y+0.45,62); ctx.beginPath(); ctx.moveTo(tp[0],tp[1]); ctx.bezierCurveTo(tp[0]+3,tp[1]-5,tp[0]-4,tp[1]-8,tp[0]+5,tp[1]-14); rrStroke('#6E4A2E',2.4);
+  for (const [dx,dy,r] of [[-6,-7,6],[7,-13,7],[1,-18,5.5]]){ ell(tp[0]+dx,tp[1]+dy+1,r,r*0.42,'#2F6B3A'); ell(tp[0]+dx-1,tp[1]+dy,r*0.8,r*0.32,'#4C8F4A'); }
+  for (const [u,v] of [[0.3,1.3],[1.75,1.25],[0.7,1.7]]){ const p=P(x+u,y+v,0); ctx.beginPath(); for (let i=-2;i<=2;i++){ ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+i*2,p[1]-6,p[0]+i*4,p[1]-7+Math.abs(i)*2); } rrStroke('#4E9A3E',1.3); }
+  ndLily(pc[0]-16,pc[1]+3,5,true); ndLily(pc[0]+14,pc[1]+5,4.4,false); ndLily(pc[0]+4,pc[1]+8,3.6,false);
+}
+function ndRockeryLv(x,y,t){
+  const a=P(x+1.06,y+0.95,28), ph=(t*1.3)%1;
+  ctx.beginPath(); for (let i=0;i<3;i++){ const k=(ph+i/3)%1, yy=a[1]+k*24, dx=(i-1)*2.6; ctx.moveTo(a[0]+dx,yy); ctx.lineTo(a[0]+dx*1.2,yy+5); } rrStroke('rgba(255,255,255,.9)',1);
+  ctx.strokeStyle=`rgba(255,255,255,${(0.7*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(a[0],a[1]+29,7+ph*9,2.4+ph*3.4,0,0,Math.PI*2); ctx.stroke();
+}
+/* 紫藤花廊 white pergola over a paved walk with wisteria hanging from the rafters (2x2) */
+function ndPergola(x,y){
+  groundShadow(x+0.1,y+0.3,x+1.95,y+1.75,0.3);
+  ndPave(x+0.04,y+0.64,x+1.96,y+1.36,0.4,'#E6DDCB',0.19);
+  const W='#F4F0E6', Z=30, posts=[x+0.2,x+1,x+1.8], racemes=[];
+  for (let i=0;i<8;i++) for (let j=0;j<7;j++){ const u=x+0.12+i*0.25, v=y+0.42+j*0.19, L=6+hash2(i,j+40)*10; racemes.push([u,v,L]); }
+  const hang=f=>{ for (const [u,v,L] of racemes) if (f(v)){ const p=P(u,v,Z+2); poly([[p[0]-1.8,p[1]],[p[0]+1.8,p[1]],[p[0]+0.3,p[1]+L]],'#9C7BD6'); poly([[p[0]-1.2,p[1]],[p[0]+0.4,p[1]],[p[0],p[1]+L*0.7]],'#C3A8EE'); } };
+  const row=v=>{ for (const u of posts){ box(u-0.05,v-0.05,u+0.05,v+0.05,0,Z,W); const p=P(u,v+0.05,0); rrBlooms(ndDots(p[0]-2,p[1],6,2.6,5,u*7+v),['#B07CE0','#FFFFFF'],1.5); } box(x+0.04,v-0.04,x+1.96,v+0.04,Z,Z+3,W); };
+  row(y+0.5); hang(v=>v<y+1.5); row(y+1.5); hang(v=>v>=y+1.5);
+  for (let i=0;i<8;i++){ const u=x+0.12+i*0.25; box(u-0.025,y+0.34,u+0.025,y+1.66,Z+3,Z+5,W); }
+  const lf=[]; for (let i=0;i<40;i++){ lf.push(P(x+0.1+hash2(i,50)*1.8,y+0.4+hash2(51,i)*1.2,Z+5.5)); }
+  ctx.beginPath(); for (const p of lf) rrC(p[0],p[1],3); rrFill('#5E9E46'); ctx.beginPath(); for (const p of lf) rrC(p[0]-0.8,p[1]-1,1.8); rrFill('#7DB85A');
+  rrBlooms(lf.filter((p,i)=>i%2),['#B79AE8','#9C7BD6'],1.5);
+}
+function ndPergolaLv(x,y,t){ const p=P(x+1,y+1,22); rrButterfly(p[0]+Math.sin(t*0.7+x)*16,p[1]+Math.sin(t*1.3)*5,t,'#F5C33B'); }
+/* 喷泉广场 grand fountain: round plaza, a wide basin with a ring of jets arching towards a gilded globe, lamps and beds (3x3) */
+const ND_JETS = 12, ND_DASH = [3,4], ND_SOLID = [];
+function ndGrandJets(x,y){   // the arcs of water as one path: rim (r .9, z 8) up to z 30 and down near the centre
+  const cx=x+1.5, cy=y+1.5; ctx.beginPath();
+  for (let i=0;i<ND_JETS;i++){ const a=i/ND_JETS*Math.PI*2, c=Math.cos(a), s=Math.sin(a), p=P(cx+c*0.92,cy+s*0.92,8), m=P(cx+c*0.62,cy+s*0.62,46), q=P(cx+c*0.3,cy+s*0.3,27);
+    ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(m[0],m[1],q[0],q[1]); }
+}
+function ndGrandfountain(x,y){
+  const cx=x+1.5, cy=y+1.5, [sx,sy]=P(cx,cy,0.4), K=SN_K, S0='#EDE6D8';
+  poly(topQ(x+0.04,y+0.04,x+2.96,y+2.96,0.4),'#E6DFD0');
+  ell(sx,sy,1.42*K,0.71*K,'#D6CCB8'); ell(sx,sy,1.3*K,0.65*K,'#EAE3D5');
+  ctx.beginPath(); for (let i=0;i<24;i++){ const a=i/24*Math.PI*2, p=P(cx+Math.cos(a)*1.3,cy+Math.sin(a)*1.3,0.4), q=P(cx+Math.cos(a)*1.42,cy+Math.sin(a)*1.42,0.4); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } rrStroke('#C2B7A2',0.8);
+  const corner=(u,v,lamp)=>{ const p=P(x+u,y+v,0); ndBed(p[0],p[1],15,7.5,3,u*10+v,['#E8513E','#FFFFFF','#F5C33B']); if (lamp) drawLamp(x+u-0.5+(u<1.5?0.18:-0.18),y+v-0.5+(v<1.5?-0.05:0.05)); };
+  corner(0.42,0.42,1); corner(2.58,0.42,1); corner(0.42,2.58,1);
+  ndCyl(sx,sy,1.08*K,0.54*K,7,S0); ell(sx,sy-7,1.0*K,0.5*K,'#5DAFD8'); ell(sx-14,sy-14,22,5,'rgba(255,255,255,.28)');
+  ctx.beginPath(); ctx.ellipse(sx,sy-7,1.04*K,0.52*K,0,0,Math.PI*2); rrStroke(shade(S0,0.12),2);
+  ndGrandJets(x,y); rrStroke('rgba(200,236,252,.55)',1.3);
+  ndCyl(sx,sy-7,9,4.5,4,S0); ndCyl(sx,sy-11,4.4,2.2,14,S0); ndBowl(sx,sy-25,16,8,4,S0,'#7CC7E8'); ndCyl(sx,sy-25,3,1.5,9,S0); ell(sx,sy-34,4.4,2.2,shade(S0,0.12));
+  snBall(sx,sy-42,8,'#E3B94A'); ctx.beginPath(); ctx.ellipse(sx,sy-42,8,3,0.3,0,Math.PI*2); ctx.moveTo(sx+3,sy-42); ctx.ellipse(sx,sy-42,3,8,0,0,Math.PI*2); rrStroke('rgba(140,95,30,.6)',0.8);
+  corner(2.58,2.58,0);
+}
+function ndGrandfountainLv(x,y,t){
+  ctx.setLineDash(ND_DASH); ctx.lineDashOffset=-t*16; ndGrandJets(x,y); rrStroke('rgba(240,250,255,.95)',1.4); ctx.setLineDash(ND_SOLID); ctx.lineDashOffset=0;
+  const [sx,sy]=P(x+1.5,y+1.5,7), ph=(t*0.7)%1;
+  ctx.strokeStyle=`rgba(255,255,255,${(0.65*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(sx,sy,14+ph*22,7+ph*11,0,0,Math.PI*2); ctx.stroke();
+}
+/* 湖心亭 lake pavilion: a pond with a round pavilion on an island, a zigzag bridge, lotus, a willow and koi (3x3) */
+const ND_KOI = [[0.8,2.0,0.25,0.9,'#F28A3A'],[2.2,0.9,0.22,-1.1,'#FFFFFF'],[1.25,2.35,0.18,1.3,'#F5C33B']];
+function ndLakepavilion(x,y){
+  const cx=x+1.5, cy=y+1.5, edge=[], ring=(k,dx,z)=>edge.map(([a,b])=>P(cx+dx+a*k,cy+dx+b*k,z));
+  for (let i=0;i<24;i++){ const a=i/24*Math.PI*2, r=1.36+0.1*Math.sin(a*3+1)+0.05*Math.sin(a*5); edge.push([Math.cos(a)*r,Math.sin(a)*r]); }
+  drawPine(x-0.22,y-0.22); hpWillow(x+2.62,y+0.32,0.9);
+  poly(ring(1.04,0,0),'#B9B2A2'); poly(ring(1,0,0.2),'#CFC8B8'); poly(ring(0.95,0,-1),'#4C90BA'); poly(ring(0.9,0.05,-1),'#5FA9D2');
+  for (const [u,v,r,f] of [[0.5,1.4,5,1],[0.75,2.3,4.2,0],[2.5,1.2,4.6,1],[2.6,1.5,3.6,0],[1.9,0.45,4,0],[1.5,2.6,4.4,1]]){ const p=P(x+u,y+v,-1); ndLily(p[0],p[1],r,f); }
+  // island and a hexagonal pavilion with red columns and a dark tiled roof
+  const ix=x+1.05, iy=y+1.0, Z0=4, Z1=22, cols=[];
+  snPrism(Array.from({length:8},(_,i)=>{ const a=i/8*Math.PI*2+0.39; return [ix+Math.cos(a)*0.4,iy+Math.sin(a)*0.4]; }),-1,Z0,'#C9C1AE','#E2DBCB');
+  for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+0.26; cols.push([ix+Math.cos(a)*0.27,iy+Math.sin(a)*0.27,Math.cos(a)+Math.sin(a)]); }
+  cols.sort((p,q)=>p[2]-q[2]);
+  for (const [u,v,d] of cols){ const b=P(u,v,Z0), tp=P(u,v,Z1); poly([[b[0]-1.3,b[1]],[b[0]+1.3,b[1]],[tp[0]+1.3,tp[1]],[tp[0]-1.3,tp[1]]],d>0?'#C0392B':'#962D22'); }
+  { const a=P(ix-0.27,iy+0.1,Z0+6), b=P(ix+0.1,iy+0.27,Z0+6), c=P(ix+0.27,iy-0.1,Z0+6); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.lineTo(c[0],c[1]); rrStroke('#7A2A20',1.4); }
+  snBand(ix,iy,0.31,0.31,Z1-3,Z1,'#7A2A20');
+  const ap=rrCone(ix,iy,0.52,Z1,19,'#3F4E5C',3); for (const s of [-1,1]){ const e=rrOn(ix,iy,0.52,Z1,s<0?Math.PI:0); ctx.beginPath(); ctx.moveTo(e[0]-s*3,e[1]+0.5); ctx.quadraticCurveTo(e[0]+s*2,e[1]+1,e[0]+s*3.6,e[1]-4); rrStroke('#3F4E5C',2); }
+  line(ap,[ap[0],ap[1]-7],'#B8862A',1.4); disc(ap[0],ap[1]-4,2,'#E3B94A'); disc(ap[0],ap[1]-8,1.4,'#E3B94A');
+  // zigzag bridge out to the bank: stone deck, low white railings with posts
+  const path=[[1.38,1.25],[1.8,1.25],[1.8,1.75],[2.3,1.75],[2.3,2.25],[2.95,2.25]], S1='#E6DFD2';
+  for (let i=0;i<path.length-1;i++){ const [a,b]=path[i], [c,d]=path[i+1], x0=Math.min(a,c)-0.1, x1=Math.max(a,c)+0.1, y0=Math.min(b,d)-0.1, y1=Math.max(b,d)+0.1;
+    box(x+x0,y+y0,x+x1,y+y1,0,3,S1);
+    const rails=a===c?[[[x0,y0],[x0,y1]],[[x1,y0],[x1,y1]]]:[[[x0,y0],[x1,y0]],[[x0,y1],[x1,y1]]];
+    ctx.beginPath(); for (const [[p,q],[r,s]] of rails){ const A=P(x+p,y+q,7), B=P(x+r,y+s,7); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); for (let k=0;k<=3;k++){ const C=P(x+p+(r-p)*k/3,y+q+(s-q)*k/3,3); ctx.moveTo(C[0],C[1]); ctx.lineTo(C[0],C[1]-4.4); } } rrStroke('#FFFFFF',1.2); }
+  for (const [u,v,r,h] of [[0.25,1.55,0.2,11],[2.78,0.95,0.18,9],[1.0,2.78,0.2,10],[2.85,1.92,0.15,7]]) snRock(x+u,y+v,r,h,'#A9AFAA',0);
+  for (const [u,v] of [[0.38,2.15],[2.45,0.55]]){ const p=P(x+u,y+v,0); ctx.beginPath(); for (let i=-2;i<=2;i++){ ctx.moveTo(p[0]+i,p[1]); ctx.lineTo(p[0]+i*2.4,p[1]-14+Math.abs(i)*2); } rrStroke('#5E9E46',1.2); ctx.beginPath(); for (const i of [-1,1]) rrE(p[0]+i*2.4,p[1]-13,1.2,2.6,0); rrFill('#7A5236'); }
+  drawMaple(x-0.2,y+2.2);
+}
+function ndLakepavilionLv(x,y,t){
+  for (const [u,v,r,w,col] of ND_KOI){ const a=t*w*0.5+u*3, c=P(x+u+Math.cos(a)*r,y+v+Math.sin(a)*r*0.9,-1), dx=(-Math.sin(a)-Math.cos(a)*0.9)*Math.sign(w), dy=(-Math.sin(a)+Math.cos(a)*0.9)*0.5*Math.sign(w), q=Math.atan2(dy,dx);
+    ctx.save(); ctx.translate(c[0],c[1]); ctx.rotate(q); ctx.globalAlpha*=0.9; poly([[-3.4,0],[-6.4,-1.8],[-6.4,1.8]],col); ell(0,0,3.8,1.5,col); disc(0.6,-0.2,0.9,col==='#FFFFFF'?'#E8513E':'#FFFFFF'); ctx.restore(); }
 }
 /* ---- special-shape buildings, batch 2: lighthouse, TV tower, pagoda, observatory, aquarium, courtyard house, gas station, bowling ----
    Each painter gets the top-left tile (x,y) of its footprint and the time t (seconds); they are drawn every frame.
@@ -3708,6 +4039,26 @@ FE.giftpile={
   lv(x,y,t){ const c=P(x+0.5,y+0.55,0); rrTwinkle(c[0]-9,c[1]-30,4,t,0.1); rrTwinkle(c[0]+11,c[1]-18,3.4,t,0.55); }
 };
 for (const k in FE) DRAW[k]=feDraw;
+/* Decorations drawn from a cached sprite: ND_SPRITE[k] = [static painter (x,y), live painter (x,y,t), live even when motion
+   is reduced]. The static part is drawn once per type and zoom step (shopSprite), the live part every frame on top of it.
+   When motion is reduced the live part goes into the sprite at t=0, except the clock hands, which only tell the time. */
+const ND_SPRITE = {
+  tree:[(x,y)=>drawTree(x+0.5,y+0.5,1,'#4E9A3E','#6DB858')], sakura:[(x,y)=>drawTree(x+0.5,y+0.5,1.05,'#E992B4','#F7C6D8')],
+  pine:[drawPine], maple:[drawMaple], hedge:[drawHedge], flowers:[drawFlowers], flowerbed:[drawFlowerbed], bench:[drawBench], lamp:[drawLamp],
+  statue:[drawStatue], gazebo:[drawGazebo], mailbox:[drawMailbox], phonebooth:[drawPhonebooth], arch:[drawArch], topiary:[drawTopiary],
+  swing:[drawSwing], slide:[drawSlide], picnic:[drawPicnic], parasol:[drawParasol], icecart:[drawIcecart], flowercart:[drawFlowercart],
+  court:[drawCourt], fence:[drawFence], busstop:[drawBusstop], sculpture:[drawSculpture],
+  palm:[drawPalm,drawPalmLv], fountain:[drawFountain,drawFountainLv], pond:[drawPond,drawPondLv], windmill:[drawWindmill,drawWindmillLv],
+  balloon:[drawBalloon,drawBalloonLv], flagpole:[drawFlagpole,drawFlagpoleLv], streetclock:[drawStreetclock,drawStreetclockLv,1],
+  tierfountain:[drawTierfountain,drawTierfountainLv], maze:[drawMaze,drawMazeLv], lanterns:[drawLanterns,drawLanternsLv],
+  seesaw:[drawSeesaw,drawSeesawLv], birdbath:[drawBirdbath,drawBirdbathLv], sandcastle:[drawSandcastle,drawSandcastleLv],
+  hydrant:[ndHydrant], flowerurn:[ndUrn], bikerack:[ndBikerack], twinlamp:[ndTwinlamp], kiosk:[ndKiosk], rosewall:[ndRosewall],
+  rosegarden:[ndRosegarden], flowerclock:[ndFlowerclock,ndFlowerclockLv,1], topiaryzoo:[ndTopiaryzoo], playfort:[ndPlayfort,ndPlayfortLv],
+  rockery:[ndRockery,ndRockeryLv], pergola:[ndPergola,ndPergolaLv], grandfountain:[ndGrandfountain,ndGrandfountainLv], lakepavilion:[ndLakepavilion,ndLakepavilionLv]
+};
+for (const k in ND_SPRITE){ let [st,lv,keep]=ND_SPRITE[k];
+  if (lv && reduceMotion && !keep){ const s0=st, l0=lv; st=(x,y)=>{ s0(x,y); l0(x,y,0); }; lv=null; }
+  DRAW[k]=(o,t)=>shopSprite(o,t,st,lv); }
 /* ================= building art ================= */
 // Ordinary buildings are drawn from TYPES[k].art (fields in docs/扩展指南.md). The static part is cached as a sprite
 // per type, variant (one of VARIANTS, picked from the position) and zoom step; animated bits are drawn live.
@@ -5643,55 +5994,66 @@ function drawRock(o){
   poly([[sx-8,sy-8],[sx-1,sy-12],[sx+8,sy-9],[sx+1,sy-5]],'#B9C0C2');
   if (o.v===1){ disc(sx-6,sy-1,2.2,'#6FAE4E'); disc(sx-3,sy,1.6,'#6FAE4E'); }
 }
-function drawFlowers(x,y){
-  box(x+0.18,y+0.18,x+0.82,y+0.82,0,5,'#B07A4C');
-  poly(topQ(x+0.24,y+0.24,x+0.76,y+0.76,5.1),'#6B4A2C');
-  const cols=['#F06C9B','#F5B941','#FFFFFF','#B07CE0','#E8513E'];
-  for (let i=0;i<7;i++){ const px=x+0.3+hash2(x*7+i,y)*0.4, py=y+0.3+hash2(y*5+i,x)*0.4; const [sx,sy]=P(px,py,7); disc(sx,sy+1,2.6,'#4E9A3E'); disc(sx,sy-1,2.2,cols[(x+y+i)%5]); }
+function drawFlowers(x,y){ decoShadow(x,y,13); const [sx,sy]=P(x+0.5,y+0.5,0); ndBed(sx,sy,17,8.5,4,7); }   // round stone-edged bed
+function drawBench(x,y){   // park bench: wooden slats on cast-iron ends with curled armrests
+  const [sx,sy]=P(x+0.5,y+0.5,0), I='#3A4448', Wd='#C98A4A';
+  ell(sx+3,sy+2,13,5,'rgba(40,70,30,.16)');
+  const end=u=>{ const a=P(u,y+0.64,0), b=P(u,y+0.6,6), c=P(u,y+0.38,0), d=P(u,y+0.42,6), e=P(u,y+0.36,15.5), f=P(u,y+0.4,10.5), g=P(u,y+0.66,9.5);
+    ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.moveTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); ctx.lineTo(e[0],e[1]); ctx.moveTo(f[0],f[1]); ctx.quadraticCurveTo(g[0],g[1]-2,g[0],g[1]); ctx.quadraticCurveTo(g[0]+0.4,g[1]+2.5,b[0],b[1]); rrStroke(I,1.6); };
+  end(x+0.19);
+  for (const z of [8.2,10.8,13.4]){ const v=y+0.405-(z-8)*0.003; poly([P(x+0.15,v,z),P(x+0.85,v,z),P(x+0.85,v-0.006,z+1.9),P(x+0.15,v-0.006,z+1.9)],shade(Wd,0.06)); line(P(x+0.15,v,z),P(x+0.85,v,z),shade(Wd,-0.2),0.6); }
+  for (const v of [0.44,0.51,0.58]) box(x+0.15,y+v,x+0.85,y+v+0.055,6,7.2,Wd);
+  end(x+0.81);
 }
-function drawBench(x,y){
-  const [sx,sy]=P(x+0.5,y+0.5,0); ell(sx+3,sy+1,10,4,'rgba(40,70,30,.16)');
-  for (const lx of [x+0.25,x+0.75]){ box(lx-0.04,y+0.45,lx+0.04,y+0.6,0,5,'#4A4F52'); }
-  box(x+0.18,y+0.42,x+0.82,y+0.62,5,7,'#B0703F');
-  box(x+0.18,y+0.36,x+0.82,y+0.42,7,13,'#B0703F');
+function drawLamp(x,y){   // street lamp: fluted iron post on a stone foot, a glass lantern with a warm glow
+  const [bx,by]=P(x+0.5,y+0.5,0), I='#2F3B40';
+  ell(bx+2,by+1,6,2.6,'rgba(40,70,30,.18)');
+  ndCyl(bx,by,3.8,1.9,3,'#D9D3C5'); ndCyl(bx,by-3,2.6,1.3,5,I);
+  poly([[bx-1.5,by-8],[bx+1.5,by-8],[bx+1,by-33],[bx-1,by-33]],I); line([bx-0.5,by-9],[bx-0.4,by-32],'rgba(255,255,255,.25)',0.8); ell(bx,by-21,2,0.9,'#5A6870');
+  feGlow(bx,by-37,16,'255,232,160',0.55);
+  ctx.fillStyle=I; ctx.fillRect(bx-2.6,by-34.4,5.2,1.6);
+  poly([[bx-3.6,by-42],[bx+3.6,by-42],[bx+2.6,by-34],[bx-2.6,by-34]],'#FFF1B0'); line([bx,by-42],[bx,by-34],'rgba(47,59,64,.55)',0.7); line([bx-1.6,by-41],[bx-1.2,by-35],'rgba(255,255,255,.8)',0.7);
+  poly([[bx-4.8,by-41.6],[bx+4.8,by-41.6],[bx,by-46.5]],I); disc(bx,by-47,1.2,'#D9B24A');
 }
-function drawLamp(x,y,t){
-  const b=P(x+0.5,y+0.5,0), tp=P(x+0.5,y+0.5,30);
-  ell(b[0]+2,b[1]+1,5,2.5,'rgba(40,70,30,.18)');
-  line(b,tp,'#3D4A52',2.2);
-  ctx.fillStyle='#3D4A52'; ctx.fillRect(tp[0]-4,tp[1]-3,8,3);
-  const g=ctx.createRadialGradient(tp[0],tp[1]+2,0,tp[0],tp[1]+2,14); g.addColorStop(0,'rgba(255,236,150,.85)'); g.addColorStop(1,'rgba(255,236,150,0)');
-  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(tp[0],tp[1]+2,14,0,Math.PI*2); ctx.fill();
-  disc(tp[0],tp[1]+2,3,'#FFF3B0');
+function drawStatue(x,y){   // bronze figure of a reader on a two-step stone plinth with a plaque, flowers at its foot
+  decoShadow(x,y,12); const S0='#DCD5C6';
+  box(x+0.16,y+0.16,x+0.84,y+0.84,0,3,S0); box(x+0.26,y+0.26,x+0.74,y+0.74,3,15,'#EAE4D8'); box(x+0.22,y+0.22,x+0.78,y+0.78,15,17.5,S0);
+  poly(faceY(x+0.38,x+0.62,y+0.743,7,12),'#C9A048'); poly(faceX(y+0.38,y+0.62,x+0.743,7,12),'#9E8034');
+  for (const [u,v] of [[0.2,0.8],[0.5,0.82],[0.8,0.8],[0.82,0.5]]){ const p=P(x+u,y+v,3); rrBlooms(ndDots(p[0],p[1]-1,4,1.6,3,u*10+v*3),['#E8513E','#FFFFFF','#F5C33B'],1.5); }
+  const [cx,cy]=P(x+0.5,y+0.5,17.5), L='#C99A5A', D='#6B4826', g=ctx.createLinearGradient(cx-5,0,cx+5,0); g.addColorStop(0,L); g.addColorStop(1,D);
+  ell(cx,cy,6.4,3.2,'#7A5A34');
+  poly([[cx-3.2,cy-0.5],[cx-0.5,cy-0.5],[cx-0.4,cy-10],[cx-3,cy-10]],L); poly([[cx+0.4,cy-0.5],[cx+3.2,cy-1],[cx+2.8,cy-10],[cx+0.3,cy-10]],D);
+  ctx.beginPath(); ctx.moveTo(cx-4.8,cy-7); ctx.lineTo(cx-3.9,cy-18.5); ctx.quadraticCurveTo(cx,cy-20.6,cx+3.9,cy-18.5); ctx.lineTo(cx+5,cy-7); ctx.quadraticCurveTo(cx,cy-5.4,cx-4.8,cy-7); ctx.fillStyle=g; ctx.fill();
+  poly([[cx-6,cy-14.4],[cx-2.6,cy-16],[cx-2.4,cy-11],[cx-5.8,cy-9.6]],'#8A6230'); line([cx-6,cy-14.4],[cx-5.8,cy-9.6],L,0.8);
+  ctx.lineCap='round'; line([cx+3.4,cy-17.6],[cx+7.6,cy-25.4],D,2.3); ctx.lineCap='butt'; disc(cx+7.9,cy-26,1.4,'#8A6230');
+  ell(cx,cy-20.6,1.9,1,'#7A5A34'); disc(cx,cy-23,3,'#9A6E3A'); disc(cx-1.1,cy-23.8,1.4,L); ctx.beginPath(); ctx.arc(cx,cy-23.4,3.1,Math.PI*1.05,Math.PI*1.95); rrStroke('#5A3C1E',1.2);
 }
-function drawStatue(x,y){
-  const [sx,sy]=P(x+0.5,y+0.5,0); ell(sx+4,sy+1,10,4.5,'rgba(40,70,30,.18)');
-  box(x+0.22,y+0.22,x+0.78,y+0.78,0,10,'#D9D3C5');
-  box(x+0.42,y+0.42,x+0.58,y+0.58,10,26,'#B4823F');
-  const h=P(x+0.5,y+0.5,31); disc(h[0],h[1],4.5,'#C08C46');
-  line(P(x+0.58,y+0.5,22),P(x+0.75,y+0.45,32),'#B4823F',2.4);
-}
-function drawFountain(x,y,t){
+function drawFountain(x,y){   // round basin with a pedestal bowl; the jets are drawLiveFountain
   const c=P(x+1,y+1,0), rx=36, ry=18;
   ell(c[0]+4,c[1]+2,rx+3,ry+2,'rgba(40,70,30,.16)');
-  ell(c[0],c[1],rx,ry,'#B8B2A6'); ctx.fillStyle='#CFC9BC'; ctx.fillRect(c[0]-rx,c[1]-7,rx*2,7); ell(c[0],c[1]-7,rx,ry,'#DDD8CC');
-  ell(c[0],c[1]-7,rx-4,ry-2,'#6FB7DC'); ell(c[0]-6,c[1]-9,rx*0.4,ry*0.3,'rgba(255,255,255,.35)');
-  ctx.fillStyle='#CFC9BC'; ctx.fillRect(c[0]-3,c[1]-22,6,15); ell(c[0],c[1]-22,7,3.5,'#DDD8CC');
-  const ph=reduceMotion?0:t*2;
-  ctx.strokeStyle='rgba(190,230,250,.9)'; ctx.lineWidth=1.6;
-  for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+ph*0.2, dx=Math.cos(a)*16, dy=Math.sin(a)*8;
-    ctx.beginPath(); ctx.moveTo(c[0],c[1]-24); ctx.quadraticCurveTo(c[0]+dx*0.5,c[1]-34,c[0]+dx,c[1]-8+dy); ctx.stroke(); }
+  ndCyl(c[0],c[1],rx,ry,7,'#D6D0C3'); ell(c[0],c[1]-7,rx-4,ry-2,'#6FB7DC'); ell(c[0]-6,c[1]-9,rx*0.4,ry*0.3,'rgba(255,255,255,.35)');
+  ndCyl(c[0],c[1]-7,3.4,1.7,13,'#DDD8CC'); ndBowl(c[0],c[1]-20,11,5.5,3,'#DDD8CC','#7CC7E8');
+}
+function drawFountainLv(x,y,t){
+  const c=P(x+1,y+1,0), rx=36, ry=18, ph=t*2;
+  ctx.beginPath(); for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+ph*0.2, dx=Math.cos(a)*16, dy=Math.sin(a)*8; ctx.moveTo(c[0],c[1]-24); ctx.quadraticCurveTo(c[0]+dx*0.5,c[1]-34,c[0]+dx,c[1]-8+dy); } rrStroke('rgba(190,230,250,.9)',1.6);
   for (let i=0;i<5;i++){ const q=((ph*0.5+i/5)%1); disc(c[0]+Math.cos(i*2.3)*rx*0.6*q, c[1]-8+Math.sin(i*2.3)*ry*0.6*q, 1.4,'rgba(255,255,255,'+(1-q).toFixed(2)+')'); }
 }
-function drawGazebo(x,y){
+function drawGazebo(x,y){   // white octagonal gazebo: railings, steps at the front, a teal bell roof with a finial, flowers
+  const cx=x+1, cy=y+1, Z0=5, Z1=36, oct=r=>Array.from({length:8},(_,i)=>{ const a=Math.PI/8+i*Math.PI/4; return [cx+Math.cos(a)*r,cy+Math.sin(a)*r]; });
   groundShadow(x+0.2,y+0.2,x+1.8,y+1.8);
-  box(x+0.2,y+0.2,x+1.8,y+1.8,0,4,'#D9C4A0');
-  const posts=[[x+0.35,y+0.35],[x+1.65,y+0.35],[x+0.35,y+1.65],[x+1.65,y+1.65]];
-  for (const [px,py] of posts) box(px-0.05,py-0.05,px+0.05,py+0.05,4,26,'#FFFFFF');
-  box(x+0.5,y+1.5,x+1.5,y+1.6,8,10,'#B0703F');
-  const ap=P(x+1,y+1,40), e=0.1, z=26, R='#B4483A';
-  const c00=P(x+0.2-e,y+0.2-e,z), c10=P(x+1.8+e,y+0.2-e,z), c11=P(x+1.8+e,y+1.8+e,z), c01=P(x+0.2-e,y+1.8+e,z);
-  poly([c00,c10,ap],shade(R,0.25)); poly([c00,c01,ap],shade(R,0.1)); poly([c01,c11,ap],R); poly([c11,c10,ap],shade(R,-0.2));
+  for (const [u,v] of [[0.25,0.25],[1.75,0.25],[0.25,1.75]]){ const p=P(x+u,y+v,0); rrLeaf(p[0],p[1]-5,6.5,'#4E9A3E'); rrBlooms(ndDots(p[0],p[1]-6,4.5,3,4,u*5+v),['#F06C9B','#FFFFFF'],1.5); }
+  snPrism(oct(0.8),0,Z0,'#E2D6C0','#EFE6D4');
+  { const m=[cx+0.53,cy+0.53], t=[0.17,-0.17], n=[0.1,0.1]; snPrism([[m[0]-t[0],m[1]-t[1]],[m[0]+t[0],m[1]+t[1]],[m[0]+t[0]+n[0],m[1]+t[1]+n[1]],[m[0]-t[0]+n[0],m[1]-t[1]+n[1]]],0,2.5,'#E2D6C0','#EFE6D4'); }
+  const ps=oct(0.66), all=ps.map((p,i)=>[p[0]+p[1],0,i]).concat(ps.map((p,i)=>[(p[0]+p[1]+ps[(i+1)%8][0]+ps[(i+1)%8][1])/2,1,i])).sort((a,b)=>a[0]-b[0]);
+  for (const [d,k,i] of all){ const p=ps[i];
+    if (!k){ const b=P(p[0],p[1],Z0), t=P(p[0],p[1],Z1); poly([[b[0]-1.5,b[1]],[b[0]+1.5,b[1]],[t[0]+1.5,t[1]],[t[0]-1.5,t[1]]],d>cx+cy?'#FFFFFF':'#E4E2DC'); line([b[0]+1.5,b[1]],[t[0]+1.5,t[1]],'rgba(110,110,130,.35)',0.6); }
+    else if (i){ const q=ps[(i+1)%8], a=P(p[0],p[1],Z0+7), b=P(q[0],q[1],Z0+7); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); for (let j=1;j<5;j++){ const m=P(p[0]+(q[0]-p[0])*j/5,p[1]+(q[1]-p[1])*j/5,Z0); ctx.moveTo(m[0],m[1]); ctx.lineTo(m[0],m[1]-7); } rrStroke('#FFFFFF',1.2); } }
+  { const e=P(cx,cy,Z1); ell(e[0],e[1],0.86*SN_K,0.43*SN_K,'#2F7A6C'); }   // the far eave
+  const ap=rrCone(cx,cy,0.86,Z1,24,'#3F9C8A',3);
+  ctx.beginPath(); for (let j=0;j<14;j++){ const e=rrOn(cx,cy,0.84,Z1,(j+0.5)/14*Math.PI); rrC(e[0],e[1]+1.2,1.5); } rrFill('#FFFFFF');
+  line(ap,[ap[0],ap[1]-8],'#B8862A',1.4); disc(ap[0],ap[1]-1,1.8,'#E3B94A'); disc(ap[0],ap[1]-8.5,2,'#E3B94A');
+  const p=P(x+1.78,y+1.78,0); rrLeaf(p[0],p[1]-5,6.5,'#4E9A3E'); rrBlooms(ndDots(p[0],p[1]-6,4.5,3,4,9),['#F06C9B','#FFFFFF'],1.5);
 }
 function pyramidRoof(x0,y0,x1,y1,z,apz,R){
   const ap=P((x0+x1)/2,(y0+y1)/2,apz), c00=P(x0,y0,z), c10=P(x1,y0,z), c11=P(x1,y1,z), c01=P(x0,y1,z);
@@ -5754,24 +6116,30 @@ function drawFerris(x,y,t){
   disc(c[0],c[1],5,'#55606A'); disc(c[0],c[1],2.4,'#F4B21F');
   for (const b of [P(x+2.0,y+1.5,4),P(x+1.5,y+2.0,4)]) line(b,c,'#8C97A1',3.2);
 }
-function drawWindmill(x,y,t){
+function drawWindmill(x,y){   // whitewashed tower with a door and a window; the sails turn in drawWindmillLv
   const b=P(x+0.5,y+0.5,0); ell(b[0]+3,b[1]+1,8,3.5,'rgba(40,70,30,.18)');
   poly([P(x+0.3,y+0.7,0),P(x+0.7,y+0.7,0),P(x+0.6,y+0.6,30),P(x+0.4,y+0.6,30)],'#F3EEE4');
   poly([P(x+0.7,y+0.7,0),P(x+0.7,y+0.3,0),P(x+0.6,y+0.4,30),P(x+0.6,y+0.6,30)],'#D8D0C2');
-  const h=P(x+0.5,y+0.62,32); pyramidRoof(x+0.36,y+0.36,x+0.64,y+0.64,30,40,'#B4483A');
-  const a0=reduceMotion?0.4:t*1.6;
+  rrArchF('L',y+0.69,x+0.5,0.06,0,9,'#8A5B36'); rrArchF('R',x+0.66,y+0.5,0.04,14,20,'#7FB2CB');
+  pyramidRoof(x+0.36,y+0.36,x+0.64,y+0.64,30,40,'#B4483A');
+}
+function drawWindmillLv(x,y,t){
+  const h=P(x+0.5,y+0.62,32), a0=reduceMotion?0.4:t*1.6;
   for (let i=0;i<4;i++){ const a=a0+i*Math.PI/2, ex=h[0]+Math.cos(a)*15, ey=h[1]+Math.sin(a)*15, nx=-Math.sin(a)*3, ny=Math.cos(a)*3;
     line(h,[ex,ey],'#8A5B36',1.4); poly([[h[0]+Math.cos(a)*4+nx,h[1]+Math.sin(a)*4+ny],[ex+nx,ey+ny],[ex,ey],[h[0]+Math.cos(a)*4,h[1]+Math.sin(a)*4]],'rgba(255,255,255,.92)'); }
   disc(h[0],h[1],2,'#55606A');
 }
-function drawPond(x,y,t){
-  const c=P(x+1,y+1,0);
-  ell(c[0],c[1]+1,42,21,'#A69C8A'); ell(c[0],c[1],39,19.5,'#C2B8A5'); ell(c[0],c[1],34,17,'#5FAED6');
-  ell(c[0]-8,c[1]-3,12,4,'rgba(255,255,255,.35)');
-  for (const [dx,dy,r] of [[-14,4,5],[10,-5,4.5],[16,6,4],[-4,-8,3.5]]){ ell(c[0]+dx,c[1]+dy,r,r*0.5,'#5FA84A'); }
-  for (const [dx,dy] of [[-14,1],[16,3]]){ disc(c[0]+dx,c[1]+dy,2.4,'#F49AC1'); disc(c[0]+dx,c[1]+dy-1,1.2,'#FFFFFF'); }
-  const ph=reduceMotion?0:(t*0.6)%1; ctx.strokeStyle=`rgba(255,255,255,${(0.6*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0]+4,c[1]+2,4+ph*12,2+ph*6,0,0,Math.PI*2); ctx.stroke();
+function drawPond(x,y){   // lotus pond: stone rim, lily pads and lotus flowers, reeds, a frog
+  const [cx,cy]=P(x+1,y+1,0), rim=f=>{ for (let i=0;i<22;i++){ const a=i/22*Math.PI*2; if ((Math.sin(a)>0)===f){ const sx=cx+Math.cos(a)*37, sy=cy+Math.sin(a)*18.5; ell(sx,sy+1,6.2,3.4,'#9C9486'); ell(sx-0.6,sy,5.4,2.8,i%3?'#C9C0AE':'#B3A995'); } } };
+  ell(cx+3,cy+3,43,21,'rgba(40,70,30,.16)');
+  rim(false); ell(cx,cy,35,17.5,'#4F9CC6'); ell(cx+2,cy+1.5,32,15.5,'#5FAED6'); ell(cx-8,cy-3,12,4,'rgba(255,255,255,.3)');
+  const r=P(x+0.45,y+0.62,0); ctx.beginPath(); for (let i=-3;i<=3;i++){ ctx.moveTo(r[0]+i*1.5,r[1]); ctx.quadraticCurveTo(r[0]+i*2,r[1]-9,r[0]+i*3,r[1]-17+Math.abs(i)*2); } rrStroke('#5E9E46',1.2);
+  ctx.beginPath(); for (const i of [-2,1,3]) rrE(r[0]+i*3,r[1]-15+Math.abs(i)*2,1.1,2.6,0); rrFill('#7A5236');
+  rim(true);
+  for (const [dx,dy,s,f] of [[-15,4,5.4,1],[11,-6,4.6,0],[17,5,4.4,1],[-3,-8,3.8,0],[3,7,4.2,0]]) ndLily(cx+dx,cy+dy,s,f);
+  ell(cx+3,cy+5.6,2.4,1.6,'#6DB04F'); disc(cx+2,cy+4.4,0.9,'#6DB04F'); disc(cx+4,cy+4.4,0.9,'#6DB04F'); disc(cx+2,cy+4.2,0.4,'#24342A'); disc(cx+4,cy+4.2,0.4,'#24342A');
 }
+function drawPondLv(x,y,t){ const c=P(x+1,y+1,0), ph=(t*0.6)%1; ctx.strokeStyle=`rgba(255,255,255,${(0.6*(1-ph)).toFixed(2)})`; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(c[0]-4,c[1]-2,4+ph*12,2+ph*6,0,0,Math.PI*2); ctx.stroke(); }
 function mtnRGB(h,k,snow){   // grass at the foot, rock higher up, snow on the peaks
   const g=[128,168,96], r=[124,132,120], d=[96,104,104], w=[244,247,250];
   const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*Math.max(0,Math.min(1,t)));
