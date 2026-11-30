@@ -1,8 +1,8 @@
 // Test server: static game files + a fake Supabase (auth stub + rpc over PGlite running the real schema.sql)
 import http from 'http'; import fs from 'fs'; import path from 'path'; import crypto from 'crypto';
 import { PGlite } from '@electric-sql/pglite';
-import { ROOT } from './lib.mjs';
-const PORT = 8791;
+import { ROOT, port } from './lib.mjs';
+const PORT = port(8791);
 const db = new PGlite();
 await db.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(path.join(ROOT, 'supabase', 'schema.sql'), 'utf8'));
