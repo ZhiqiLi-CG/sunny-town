@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -203,12 +203,50 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   ok(await ev(() => !__g.colReady('farm') && __g.S.stats.col >= 1), 'the set was used up and counted');
   await ev(() => __g.setMode('select'));
 }
+// ---- lucky tree: a free draw a day, then tickets or coins; 30 draws without a rare building force one
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); });
+  const r0 = await ev(() => { const S = __g.S, t = S.objs.find(o => o.t === 'luckytree');
+    S.lucky = { d: '', n: 0, pity: 0 }; S.tickets = 1; S.coins = Math.max(S.coins, 50000);
+    return { has: !!t, free: __g.luckyFree(), bub: __g.bubbleKind(__g.HW, t, Date.now(), {}), id: t && t.id }; });
+  ok(r0.has && r0.free === 1 && r0.bub === 'lucky', 'the lucky tree stands in town with a free draw: ' + JSON.stringify(r0));
+  await ev(id => { const o = __g.HW.byId.get(id); __g.centerOn(o.x + 1.5, o.y + 1.5); __g.cam.z = 1.2; __g.interact(o); }, r0.id); await pg.waitForTimeout(200);
+  ok(await ev(() => __g.sheetKind) === 'lucky' && (await pg.$$('.lc')).length === 8, 'tapping the tree opens the 8-prize draw');
+  await pg.click('.lmid'); await pg.waitForTimeout(2600);
+  const r1 = await ev(() => ({ free: __g.luckyFree(), t: __g.S.tickets, n: __g.S.stats.lucky }));
+  ok(r1.free === 0 && r1.t === 1 && r1.n >= 1, 'the first draw of the day is free: ' + JSON.stringify(r1));
+  await pg.screenshot({ path: `${OUT}/l1_lucky_tree.png` });
+  const r2 = await ev(() => { const S = __g.S; __g.closeSheet(); __g.luckyDraw('auto'); const t1 = S.tickets, c1 = S.coins; __g.luckyDraw('auto');
+    return { t1, cost: c1 - S.coins + 0, price: __g.LUCKY.coins(S.level) }; });
+  ok(r2.t1 === 0, 'the second draw takes the ticket: ' + JSON.stringify(r2));
+  const r3 = await ev(() => { const S = __g.S, inv0 = Object.assign({}, S.inv); S.lucky.pity = __g.LUCKY.pity - 1; __g.luckyDraw('coins');
+    const got = Object.keys(S.inv).filter(k => __g.TYPES[k].rare && (S.inv[k] || 0) > (inv0[k] || 0)); return { got, pity: S.lucky.pity }; });
+  ok(r3.got.length === 1 && r3.pity === 0, 'the pity counter guarantees a rare building: ' + JSON.stringify(r3));
+  await ev(() => __g.closeModal());
+  ok(await ev(() => { const t = __g.S.objs.find(o => o.t === 'luckytree'); __g.demolish(t); return __g.S.objs.includes(t); }), 'the lucky tree cannot be demolished');
+  const mig = await ev(() => { const s = __g.newState(); s.objs = s.objs.filter(o => o.t !== 'luckytree'); const m = __g.migrate(JSON.parse(JSON.stringify(s))); return m.objs.some(o => o.t === 'luckytree') || m.inv.luckytree === 1; });
+  ok(mig, 'an older town gets the lucky tree');
+}
+// ---- daily wheel: one spin a day, a 7-day streak with ticket bonuses
+{
+  const r = await ev(() => { const S = __g.S; S.wheel = { d: '', s: 0, shown: '' }; S.tickets = 0; return __g.wheelReady(); });
+  ok(r, 'the wheel is ready on a new day');
+  await pg.click('#zwheel'); await pg.waitForTimeout(200);
+  ok(await pg.isVisible('#modal .wheel'), 'the 转盘 button opens the wheel');
+  await pg.click('.wgo'); await pg.waitForTimeout(3700);
+  const w1 = await ev(() => ({ ready: __g.wheelReady(), s: __g.S.wheel.s, res: document.querySelector('#wheelRes').textContent }));
+  ok(!w1.ready && w1.s === 1 && /转到了/.test(w1.res), 'one spin a day: ' + JSON.stringify(w1));
+  await pg.screenshot({ path: `${OUT}/l2_daily_wheel.png` });
+  const w2 = await ev(() => { const S = __g.S; __g.closeModal(); const y = new Date(Date.now() - 86400000); S.wheel.d = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); S.wheel.s = 6; const t0 = S.tickets; __g.spinWheel(); return { s: S.wheel.s, bonus: S.tickets - t0 }; });
+  ok(w2.s === 7 && w2.bonus >= 3, 'day 7 of the streak adds 3 tickets: ' + JSON.stringify(w2));
+  await ev(() => __g.closeModal());
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);
 ok((await pg.textContent('#sheetTitle')) === '玩法指南', 'guide button opens the guide');
 const gtabs = await pg.$$eval('#sheetTabs [data-gtab]', b => b.map(x => x.dataset.gtab));
-ok(gtabs.length === 7, 'guide has 7 tabs: ' + gtabs.join(','));
+ok(gtabs.length === 8, 'guide has 8 tabs: ' + gtabs.join(','));
 const seen = new Set();
 for (const k of gtabs) { await pg.click(`[data-gtab=${k}]`); const t = await pg.textContent('#sheetBody'); ok(t.length > 80 && !seen.has(t) && !/\{(coin|goods|bolt)\}/.test(t), 'guide tab has its own text: ' + k); seen.add(t); }
 await pg.click('[data-gtab=start]'); await pg.waitForTimeout(200); await pg.screenshot({ path: `${OUT}/g1_guide.png` });

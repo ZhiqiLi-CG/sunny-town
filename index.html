@@ -205,6 +205,32 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .visit:not([hidden]) ~ .toasts{top:calc(var(--hud-h) + 84px)}
 .h3n{font-family:var(--f-body);font-weight:900;font-size:15px;color:var(--muted);margin-left:6px}
 .ln .off{color:var(--muted);opacity:.7}
+.zoom .wheelb{position:relative;width:44px;height:44px;margin-left:-3px;border-radius:14px;background:#F48FB8;color:#fff;box-shadow:0 3px 0 #C7578A;font-family:var(--f-display);font-weight:400;font-size:15px}
+.zoom .wheelb .badge{top:-4px;right:-4px;width:12px;min-width:0;height:12px;padding:0;font-size:0;border:2px solid #fff}
+.lstat{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:800;color:var(--muted);margin:2px 0 8px}
+.lstat span{display:inline-flex;align-items:center;gap:3px} .lstat b{color:var(--ink)} .lstat .ic{width:20px;height:20px;flex:none}
+.lgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 auto 12px;max-width:360px}
+.lc{position:relative;border-radius:16px;background:var(--panel2);padding:10px 4px 8px;display:grid;justify-items:center;gap:3px;font-size:13px;font-weight:900;border:3px solid transparent;transition:transform .08s,background .08s}
+.lc.rare{background:linear-gradient(#FFF1F7,#FFDCEB)}
+.lc.on{border-color:#F06EA9;background:#FFE0EE;transform:scale(1.06);box-shadow:0 0 0 3px rgba(240,110,169,.25)}
+.pi{width:46px;height:46px;object-fit:contain} .pi.col{color:#7A4FC2} .pi.decor{color:#3E8A3A} img.pi{width:92px;height:64px;margin:-9px 0}
+.lmid{border:0;border-radius:16px;background:radial-gradient(circle at 50% 35%,#FF9CC6,#E85A99);color:#fff;display:grid;place-items:center;align-content:center;gap:2px;box-shadow:0 4px 0 #B93F77;font-family:var(--f-display)}
+.lmid b{font-size:30px;font-weight:400;line-height:1} .lmid small{font-family:var(--f-body);font-size:11px;font-weight:800}
+.lmid:disabled{opacity:.7}
+.lodds{font-size:11px}
+.wheel{position:relative;width:240px;height:240px;margin:2px auto 4px}
+.wheel::before{content:'';position:absolute;inset:-4px;border-radius:50%;box-shadow:0 6px 0 var(--shadow)}
+.wd{position:absolute;inset:0;border-radius:50%;border:6px solid #fff;box-shadow:0 0 0 4px #F06EA9}
+.wd span{position:absolute;left:50%;top:50%;display:grid;justify-items:center;width:54px;font-size:12px;line-height:1.05;color:#5A3B2A}
+.wd .pi{width:26px;height:26px}
+.wp{position:absolute;left:50%;top:-12px;margin-left:-11px;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;border-top:24px solid #E8513E;filter:drop-shadow(0 2px 0 rgba(0,0,0,.18));z-index:2}
+.wgo{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;border:4px solid #fff;background:var(--sun);box-shadow:0 3px 0 var(--sun-d);font-family:var(--f-display);font-size:22px;color:var(--ink)}
+.wgo:disabled{background:#E9E2D2;box-shadow:none;font-size:16px;color:var(--muted)}
+.streak{display:flex;gap:5px;justify-content:center}
+.streak i{position:relative;width:30px;height:30px;border-radius:9px;background:var(--panel2);font-style:normal;font-size:12px;font-weight:900;display:grid;place-items:center;color:var(--muted)}
+.streak i .ic{position:absolute;right:-5px;top:-6px;width:15px;height:15px}
+.streak i.done{background:#4C9E44;color:#fff} .streak i.now{box-shadow:0 0 0 3px #F06EA9}
+.wres{min-height:20px;font-size:14px}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -225,6 +251,8 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
     <symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5" stroke="currentColor" stroke-width="2" fill="none"/><rect x="3" y="7" width="18" height="4" rx="1" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 7v13M12 7c-1-3-5-4-5-1.5S12 7 12 7zM12 7c1-3 5-4 5-1.5S12 7 12 7z" stroke="currentColor" stroke-width="1.8" fill="none"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-col" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5l-5.2 2.7 1-5.8L3.6 9.3l5.8-.8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6z" fill="#F06EA9"/><path d="M15.5 7.4v9.2" stroke="#FFE3F0" stroke-width="1.3" stroke-dasharray="1.5 1.3"/><path d="M9 8.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="#FFF3C4"/></symbol>
+    <symbol id="i-xp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3F7FA8"/><path d="M12 5.4l1.95 4 4.4.6-3.2 3.05.78 4.35L12 15.3l-3.93 2.1.78-4.35-3.2-3.05 4.4-.6z" fill="#FFF6C8"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-6.5 8 6.5M6.5 9.5V20h11V9.5" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -258,7 +286,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
   </nav>
   <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div></div>
 
-  <div class="zoom"><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
   <div class="card" id="card" hidden></div>
   <section class="sheet" id="sheet" hidden>
@@ -285,7 +313,7 @@ function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
 /* ================= content (content.js) ================= */
-const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS} = window.SUNNY_CONTENT;
+const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL} = window.SUNNY_CONTENT;
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -352,13 +380,15 @@ let S = null;
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,built:{}},
-    q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
+    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,built:{}},
+    q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false,
+    tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
   add('hall', 47, 46);
   for (const k of FIXED) add(k, TYPES[k].fx[0], TYPES[k].fx[1], {open:false, ...FACILITIES[k].init()});
+  add('luckytree', 43, 42);
   const r = mulberry32(20110401), occ = new Set();
   for (const o of s.objs){const T=TYPES[o.t]; for(let dy=0;dy<T.h;dy++)for(let dx=0;dx<T.w;dx++) occ.add((o.y+dy)*N+o.x+dx);}
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){
@@ -380,7 +410,7 @@ function migrate(d){
   out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
   const mv=d.mapv||1; if (mv<MAPV){ const sh=MAP_SHIFT[mv]; for (const o of out.objs){ o.x+=sh; o.y+=sh; } out.owned=upgradeOwned(d.owned,sh); out.mapv=MAPV; }
-  fitTerrain(out);
+  fitTerrain(out); plantLuckyTree(out);
   return out;
 }
 // land blocks owned on an older, smaller map: the old map becomes the coastal corner of the new one
@@ -394,6 +424,20 @@ function fitTerrain(s){
     for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy;
       if ((!buildable(X,Y) && !(o.t==='road' && TERR[Y*N+X]===2)) || fx.has(Y*N+X)){ if (T.cat==='decor') s.inv[o.t]=(s.inv[o.t]||0)+1; else if (T.cost) s.coins+=T.cost; return false; } }
     return true; });
+}
+// the lucky tree came later: an older town gets it on the free 3x3 spot of its own land nearest the town hall, else in the store
+function plantLuckyTree(s){
+  if (s.objs.some(o=>o.t==='luckytree') || s.inv.luckytree) return;
+  const occ=new Uint8Array(N*N);
+  for (const o of s.objs){ const T=TYPES[o.t]; for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++) occ[(o.y+dy)*N+o.x+dx]=1; }
+  const ok=(X,Y)=>buildable(X,Y) && s.owned[Math.floor(Y/BLK)*NB+Math.floor(X/BLK)] && !occ[Y*N+X];
+  let best=null, bd=Infinity;
+  for (let y=0;y+3<=N;y++) for (let x=0;x+3<=N;x++){
+    const d=Math.hypot(x-HOME_X+5, y-HOME_Y+5); if (d>=bd) continue;
+    let f=true; for (let k=0;k<9&&f;k++) f=ok(x+k%3, y+Math.floor(k/3));
+    if (f){ best=[x,y]; bd=d; }
+  }
+  if (best) s.objs.push({id:s.nid++, t:'luckytree', x:best[0], y:best[1], b:0}); else s.inv.luckytree=1;
 }
 function save(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify(S)); }catch(e){} }
 function load(){ try{ const t = localStorage.getItem(SAVE_KEY); return t?JSON.parse(t):null; }catch(e){ return null; } }
@@ -2063,6 +2107,11 @@ const DRAW = {
   observatory:(o,t)=>drawObservatory(o.x,o.y,t), aquarium:(o,t)=>drawAquarium(o.x,o.y,t), courtyard:(o,t)=>drawCourtyard(o.x,o.y,t),
   gasstation:(o,t)=>drawGasstation(o.x,o.y,t), bowling:(o,t)=>drawBowling(o.x,o.y,t),
   mill:(o,t)=>drawMill(o.x,o.y,t), candyhouse:(o,t)=>drawCandyhouse(o.x,o.y,t), treehouse:(o,t)=>drawTreehouse(o.x,o.y,t), mermaid:(o,t)=>drawMermaid(o.x,o.y,t), castle:(o,t)=>drawCastle(o.x,o.y,t)
+};
+if (!DRAW.luckytree) DRAW.luckytree = o => {
+  const cx=o.x+1.5, cy=o.y+1.5, b=P(cx,cy,0);
+  ell(b[0],b[1],60,24,'rgba(36,52,42,.16)'); box(cx-0.18,cy-0.18,cx+0.18,cy+0.18,0,60,'#7A5236');
+  for (const [dx,dz,r,c] of [[0,70,56,'#F2A7C6'],[-26,92,38,'#F7BCD5'],[24,96,40,'#EE93B8'],[0,118,36,'#FAD0E2']]){ const q=P(cx,cy,dz); ell(q[0]+dx,q[1],r,r*0.72,c); }
 };
 function drawObj(o, t){
   const T=TYPES[o.t];
@@ -3909,6 +3958,7 @@ function drawBubble(sx,sy,kind,s){
   ctx.fillStyle='#FFFFFF'; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.moveTo(-5,10); ctx.lineTo(0,16); ctx.lineTo(5,10); ctx.fill();
   ctx.strokeStyle='rgba(36,52,42,.15)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(0,0,12,0,Math.PI*2); ctx.stroke();
   switch(kind){
+    case 'lucky': for (let i=0;i<5;i++){ const a=i/5*Math.PI*2-Math.PI/2; disc(Math.cos(a)*4.4,Math.sin(a)*4.4,3.9,'#F48FB8'); } disc(0,0,3,'#FFD45C'); break;
     case 'coin': disc(0,0,8,'#F4B21F'); disc(0,0,5.6,'#FFD45C'); ctx.fillStyle='#B07A0C'; ctx.fillRect(-1,-3.5,2,7); break;
     case 'crate': ctx.fillStyle='#C98C55'; ctx.fillRect(-7,-6,14,12); ctx.strokeStyle='#8B5A2F'; ctx.lineWidth=1.6; ctx.strokeRect(-7,-6,14,12); ctx.beginPath(); ctx.moveTo(-7,-6); ctx.lineTo(7,6); ctx.moveTo(7,-6); ctx.lineTo(-7,6); ctx.stroke(); break;
     case 'hammer': ctx.rotate(-0.6); ctx.fillStyle='#A0703F'; ctx.fillRect(-1.5,-3,3,11); ctx.fillStyle='#6E7A82'; ctx.fillRect(-6,-7,12,5); break;
@@ -3926,6 +3976,7 @@ function drawBubble(sx,sy,kind,s){
 function bubbleKind(w,o,t,h){
   const T=TYPES[o.t];
   if (!w.home){ return (h.left>0 && h.targets.includes(o.id) && !h.done.includes(o.id)) ? 'heart' : null; }
+  if (o.t==='luckytree') return luckyFree()>0 ? 'lucky' : null;
   if (EV.thief && EV.thief.id===o.id) return 'thief';
   if (EV.patient && EV.patient.id===o.id) return 'patient';
   if (T.cat==='fixed'){ if (!o.open) return fixedReady(o) ? 'sale' : null; const F=FACILITIES[o.t]; return F.bubble ? F.bubble(o,t) : null; }
@@ -4162,15 +4213,18 @@ function updateCars(dt){
 function maybeDrop(from,o){
   const day=dayKey(); if (!S.colDay || S.colDay.d!==day) S.colDay={d:day,n:{}};
   for (const k in COLLECTIONS){ const C=COLLECTIONS[k]; if (C.from!==from || (S.colDay.n[k]||0)>=(C.daily||2) || Math.random()>=C.p) continue;
-    S.colDay.n[k]=(S.colDay.n[k]||0)+1;
-    const ks=Object.keys(C.items), w=ks.map(it=>S.col[it]?1:3); let r=Math.random()*w.reduce((a,b)=>a+b,0), it=ks[ks.length-1];
-    for (let i=0;i<ks.length;i++){ r-=w[i]; if (r<0){ it=ks[i]; break; } }
-    S.col[it]=(S.col[it]||0)+1;
-    const have=ks.filter(i=>S.col[i]>0).length, p=objTop(o);
-    floats.push({x:p[0],y:p[1]-22,text:C.items[it],col:'#7A4FC2',icon:it,t0:Date.now(),dur:2400});
-    toast(`捡到收藏品「${C.items[it]}」：${C.name} ${have}/5${have===5?'，集齐了！点底部「收藏」兑换':''}`);
-    colBadge();
+    S.colDay.n[k]=(S.colDay.n[k]||0)+1; dropItem(k,o,'捡到');
   }
+}
+// one item of set k, missing ones more likely; floats up from o (if any) and says how far the set is
+function dropItem(k,o,verb){
+  const C=COLLECTIONS[k], ks=Object.keys(C.items), w=ks.map(it=>S.col[it]?1:3); let r=Math.random()*w.reduce((a,b)=>a+b,0), it=ks[ks.length-1];
+  for (let i=0;i<ks.length;i++){ r-=w[i]; if (r<0){ it=ks[i]; break; } }
+  S.col[it]=(S.col[it]||0)+1;
+  const have=ks.filter(i=>S.col[i]>0).length;
+  if (o){ const p=objTop(o); floats.push({x:p[0],y:p[1]-22,text:C.items[it],col:'#7A4FC2',icon:it,t0:Date.now(),dur:2400}); }
+  toast(`${verb}收藏品「${C.items[it]}」：${C.name} ${have}/5${have===5?'，集齐了！点底部「收藏」兑换':''}`);
+  colBadge(); return it;
 }
 const colReady = k => Object.keys(COLLECTIONS[k].items).every(it=>S.col[it]>0);
 function colBadge(){ const n=Object.keys(COLLECTIONS).filter(colReady).length, b=$('colBadge'); if (!b) return; b.hidden=!n; b.textContent=n; }
@@ -4179,8 +4233,107 @@ function redeemSet(k){
   for (const it in C.items){ S.col[it]--; if (!S.col[it]) delete S.col[it]; }
   S.inv[C.reward]=(S.inv[C.reward]||0)+1; S.colDone[k]=(S.colDone[k]||0)+1; S.stats.col++; S.coins+=C.coins; addXP(60);
   burst(); colBadge(); touch();
-  showModal(`<img class="rare" alt="" src="${preview(C.reward)}"><div class="big">集齐${C.name}！</div><p>换到稀有建筑 <b>${R.name}</b>（周围 ${DECOR_RADIUS} 格收入 +${R.bonus}%），另奖 ${fmtNum(C.coins)} 金币。它已经放进仓库。</p><div class="row2"><button class="btn sun" data-act="placeRare" data-v="${C.reward}">现在就摆</button><button class="btn soft" data-act="closeModal">稍后再摆</button></div>`);
+  rareModal(C.reward, `集齐${C.name}！`, `换到稀有建筑 <b>${R.name}</b>（周围 ${DECOR_RADIUS} 格收入 +${R.bonus}%），另奖 ${fmtNum(C.coins)} 金币`);
   if (sheetKind) renderSheet();
+}
+function rareModal(k,head,line){
+  showModal(`<img class="rare" alt="" src="${preview(k)}"><div class="big">${head}</div><p>${line}。它已经放进仓库。</p><div class="row2"><button class="btn sun" data-act="placeRare" data-v="${k}">现在就摆</button><button class="btn soft" data-act="closeModal">稍后再摆</button></div>`);
+}
+
+/* ---- lottery: the lucky blossom tree (a free draw a day, then tickets or coins) and the daily wheel ---- */
+const prizeN = p => typeof p.n==='function' ? p.n(S.level) : p.n;
+const PRIZE_NAME = {coins:'金币', energy:'体力', goods:'货物', xp:'经验', ticket:'抽奖券', col:'收藏品', decor:'装饰', rare:'稀有建筑'};
+const luckyFree = () => S.lucky.d===dayKey() ? Math.max(0, LUCKY.free-S.lucky.n) : LUCKY.free;
+const luckyCost = () => LUCKY.coins(S.level);
+const rarePool = () => { const p=LUCKY.prizes.find(p=>p.k==='rare'), ks=((p&&p.it)||[]).filter(k=>TYPES[k]); return ks.length ? ks : Object.keys(TYPES).filter(k=>TYPES[k].rare); };
+const decorPool = () => Object.keys(TYPES).filter(k=>{ const T=TYPES[k]; return T.cat==='decor' && !T.rare && T.cost>=60 && T.cost<=3000 && T.lv<=S.level+2; });
+const pickOne = a => a[Math.floor(Math.random()*a.length)];
+function pickW(list){ let r=Math.random()*list.reduce((a,p)=>a+p.w,0); for (let i=0;i<list.length;i++){ r-=list[i].w; if (r<0) return i; } return list.length-1; }
+function prizeLabel(p){ const n=prizeN(p); return {coins:fmtNum(n), energy:n, goods:n, xp:n, ticket:'×'+n}[p.k] ?? PRIZE_NAME[p.k]; }
+function prizeIcon(p){
+  const sym={coins:'i-coin', energy:'i-bolt', goods:'i-goods', xp:'i-xp', ticket:'i-ticket', col:'i-col', decor:'i-gift'}[p.k];
+  if (sym) return `<svg class="pi ${p.k}"><use href="#${sym}"/></svg>`;
+  return `<img class="pi" alt="" src="${preview(rarePool()[0])}">`;
+}
+// gives the prize now; o (may be null) is where the float rises from. Returns what to tell the player.
+function grantPrize(p,o){
+  const n=prizeN(p); let text, col=COL.coin, it=null;
+  if (p.k==='coins'){ S.coins+=n; text=`金币 +${fmtNum(n)}`; }
+  else if (p.k==='energy'){ addEnergy(n); text=`体力 +${n}`; col=COL.energy; }
+  else if (p.k==='goods'){ S.goods+=n; text=`货物 +${n}`; col=COL.goods; }
+  else if (p.k==='xp'){ addXP(n); text=`经验 +${n}`; col=COL.xp; }
+  else if (p.k==='ticket'){ S.tickets+=n; text=`抽奖券 +${n}`; col='#D6488A'; }
+  else if (p.k==='col'){ const ks=Object.keys(COLLECTIONS), open=ks.filter(k=>!colReady(k)), k=pickOne(open.length?open:ks); it=dropItem(k,null,'抽到'); text=`收藏品「${COLLECTIONS[k].items[it]}」`; col='#7A4FC2'; }
+  else { it=pickOne(p.k==='rare'?rarePool():decorPool()); S.inv[it]=(S.inv[it]||0)+1; text=`${PRIZE_NAME[p.k]}「${TYPES[it].name}」`; col=p.k==='rare'?'#D6488A':COL.xp; }
+  return {text, col, it, k:p.k};
+}
+let luckyPos=0, luckyBusy=false;
+const litRing = () => { for (const c of document.querySelectorAll('.lc')) c.classList.toggle('on', +c.dataset.i===luckyPos); };
+function openLucky(o){ closeCard(); sheetTarget=o.id; openSheet('lucky'); }
+function luckyDraw(how){
+  const o=S.objs.find(o=>o.t==='luckytree'); if (luckyBusy || !o) return;
+  if (how==='auto') how = luckyFree()>0 ? 'free' : S.tickets>0 ? 'ticket' : 'coins';
+  if (how==='free'){ if (luckyFree()<=0) return; const d=dayKey(); if (S.lucky.d!==d){ S.lucky.d=d; S.lucky.n=0; } S.lucky.n++; }
+  else if (how==='ticket'){ if (S.tickets<1){ toast('没有抽奖券了。每日转盘、升级和好友礼物都会送券'); return; } S.tickets--; }
+  else { const c=luckyCost(); if (S.coins<c){ toast(`金币不够：抽一次要 ${fmtNum(c)} 金币`); return; } S.coins-=c; float(o,`-${fmtNum(c)}`,COL.bad); }
+  const ri=LUCKY.prizes.findIndex(p=>p.k==='rare'), i = S.lucky.pity>=LUCKY.pity-1 ? ri : pickW(LUCKY.prizes);
+  S.lucky.pity = i===ri ? 0 : S.lucky.pity+1; S.stats.lucky++;
+  const res=grantPrize(LUCKY.prizes[i],o); touch();   // given at once, so closing the panel mid-spin loses nothing
+  const done=()=>{ luckyBusy=false; float(o,res.text,res.col); toast(`幸运花树：抽中${res.text}`);
+    if (res.k==='rare'){ burst(); rareModal(res.it,'花树开出了大奖',`抽中稀有建筑 <b>${TYPES[res.it].name}</b>（周围 ${DECOR_RADIUS} 格收入 +${TYPES[res.it].bonus}%）`); }
+    if (sheetKind==='lucky') renderSheet(); };
+  if (reduceMotion || sheetKind!=='lucky'){ luckyPos=i; litRing(); return done(); }
+  luckyBusy=true; const total=16+((i-luckyPos+8)%8); let k=0;
+  const step=()=>{ luckyPos=(luckyPos+1)%8; litRing(); if (++k>=total) return done(); setTimeout(step, 45+200*Math.pow(k/total,3)); };
+  setTimeout(step,45);
+}
+function drawLucky(title,body){
+  title.textContent='幸运花树';
+  const free=luckyFree(), cost=luckyCost(), ps=LUCKY.prizes, sum=ps.reduce((a,p)=>a+p.w,0);
+  const auto = free>0 ? '免费' : S.tickets>0 ? '用 1 张券' : `${fmtNum(cost)} 金币`;
+  const cell = i => i===null ? `<button class="lmid" data-act="luckyDraw" data-v="auto" ${luckyBusy?'disabled':''}><b>抽</b><small>${auto}</small></button>`
+    : `<div class="lc${ps[i].k==='rare'?' rare':''}${i===luckyPos?' on':''}" data-i="${i}">${prizeIcon(ps[i])}<span>${prizeLabel(ps[i])}</span></div>`;
+  body.innerHTML=`<p class="note">花树每天送 ${LUCKY.free} 次免费抽奖，之后每次用 1 张抽奖券，或者花 ${fmtNum(cost)} 金币。抽奖券从每日转盘、升级和好友礼物里来。</p>
+    <div class="lstat"><span><svg class="ic"><use href="#i-ticket"/></svg>抽奖券 <b>${S.tickets}</b></span><span>今天免费 <b>${free}</b>/${LUCKY.free}</span><span>再抽 <b>${LUCKY.pity-S.lucky.pity}</b> 次必出稀有建筑</span></div>
+    <div class="lgrid">${[0,1,2,7,null,3,6,5,4].map(cell).join('')}</div>
+    <div class="row2"><button class="btn" data-act="luckyDraw" data-v="ticket" ${S.tickets>0?'':'disabled'}>用券抽（${S.tickets} 张）</button><button class="btn soft" data-act="luckyDraw" data-v="coins" ${S.coins>=cost?'':'disabled'}>${coinIc}${fmtNum(cost)} 抽一次</button></div>
+    <p class="note lodds">概率：${ps.map(p=>`${PRIZE_NAME[p.k]} ${Math.round(p.w/sum*100)}%`).join(' · ')}</p>`;
+}
+// daily wheel: S.wheel = {d: day of the last spin, s: which day of the 7-day streak that was, shown: day it last popped up}
+const wheelReady = () => S.wheel.d!==dayKey();
+const streakNext = () => S.wheel.d===dayKey(Date.now()-86400000) ? S.wheel.s%7+1 : 1;
+let wheelRot=0, wheelBusy=false;
+function wheelBadge(){ const b=$('wheelBadge'); if (b) b.hidden=!wheelReady(); }
+function streakHTML(){
+  const today = wheelReady() ? streakNext() : S.wheel.s, done = wheelReady() ? today-1 : today;
+  return WHEEL.streak.map((b,i)=>`<i class="${i<done?'done':''}${i===today-1?' now':''}">${i+1}${b?`<svg class="ic"><use href="#i-ticket"/></svg>`:''}</i>`).join('');
+}
+function openWheel(){
+  S.wheel.shown=dayKey(); touch();
+  const ps=WHEEL.prizes, seg=360/ps.length, ready=wheelReady();
+  const grad=ps.map((p,i)=>`${p.col} ${i*seg}deg ${(i+1)*seg}deg`).join(',');
+  const labels=ps.map((p,i)=>`<span style="transform:translate(-50%,-50%) rotate(${i*seg+seg/2}deg) translateY(-78px)">${prizeIcon(p)}<b>${prizeLabel(p)}</b></span>`).join('');
+  showModal(`<div class="big">每日转盘</div><p>每天免费转一次。连着每天来转，第 3 天和第 7 天还有抽奖券。</p>
+    <div class="wheel"><div class="wd" id="wheelDisc" style="background:conic-gradient(${grad});transform:rotate(${wheelRot}deg)">${labels}</div><div class="wp"></div><button class="wgo" data-act="spinWheel" ${ready?'':'disabled'}>${ready?'转':'明天'}</button></div>
+    <div class="streak" id="wheelStreak">${streakHTML()}</div><div class="wres" id="wheelRes">${ready?'':'今天已经转过了，明天再来'}</div>
+    <button class="btn soft" data-act="closeModal">关闭</button>`);
+}
+function spinWheel(){
+  if (wheelBusy || !wheelReady()) return;
+  const ps=WHEEL.prizes, seg=360/ps.length, i=pickW(ps), day=streakNext(), B=WHEEL.streak[day-1];
+  S.wheel.d=dayKey(); S.wheel.s=day; S.stats.wheel++;
+  const res=grantPrize(ps[i],null); let extra='';
+  if (B){ extra=grantPrize(B,null).text; if (B.coins){ const c=B.coins(S.level); S.coins+=c; extra+=`、金币 +${fmtNum(c)}`; } }
+  touch(); wheelBadge();
+  wheelRot += 360*5 + (((-(i*seg+seg/2) - wheelRot) % 360) + 360) % 360 + (Math.random()-0.5)*seg*0.6;
+  const disc=$('wheelDisc'), go=document.querySelector('.wgo');
+  const finish=()=>{ wheelBusy=false; if (go){ go.textContent='明天'; }
+    const r=$('wheelRes'); if (r) r.innerHTML=`转到了 <b>${res.text}</b>${extra?`<br>连续第 ${day} 天，另送 ${extra}`:''}`;
+    const st=$('wheelStreak'); if (st) st.innerHTML=streakHTML();
+    toast(`每日转盘：${res.text}${extra?'，'+extra:''}`); };
+  if (go) go.disabled=true;
+  if (!disc || reduceMotion){ if (disc) disc.style.transform=`rotate(${wheelRot}deg)`; return finish(); }
+  wheelBusy=true; disc.style.transition='transform 3.4s cubic-bezier(.15,.7,.2,1)'; disc.style.transform=`rotate(${wheelRot}deg)`; setTimeout(finish,3500);
 }
 const iconURLs = {};
 function iconURL(k, set){   // a collection icon as an image for the panels
@@ -4197,9 +4350,9 @@ function addXP(n){
   if (S.level>=MAX_LEVEL) S.xp=0;
 }
 function onLevelUp(l){
-  const bonus=50*l; S.coins+=bonus; S.energy=Math.max(S.energy,maxEnergy());
+  const bonus=50*l; S.coins+=bonus; S.tickets++; S.energy=Math.max(S.energy,maxEnergy());
   const un=[...Object.values(TYPES).filter(T=>T.lv===l).map(T=>T.name), ...Object.values(CROPS).filter(C=>C.lv===l).map(C=>C.name)];
-  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}<button class="btn" data-act="closeModal">继续经营</button>`);
+  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币和 1 张抽奖券，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}<button class="btn" data-act="closeModal">继续经营</button>`);
   burst();
 }
 function addEnergy(n){ S.energy = Math.max(S.energy, Math.min(S.energy+n, maxEnergy()*2)); }
@@ -4273,7 +4426,7 @@ function paintRoad(tl){
   S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
 }
 function demolish(o){
-  const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall') return;   // fixed facilities and the town hall stay
+  const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall' || T.keep) return;   // fixed facilities and the town hall stay
   if (T.rare) return storeObj(o);   // rare buildings can't be bought back: they go to the store instead
   const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
   S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
@@ -4447,6 +4600,7 @@ function interact(o){
   if (EV.thief && EV.thief.id===o.id) return catchThief(o);
   if (EV.patient && EV.patient.id===o.id) return healPatient(o);
   if (T.cat==='fixed') return fixedTap(o);
+  if (o.t==='luckytree') return openLucky(o);
   if (T.cat==='wild') return clearWild(o);
   if (T.steps && (o.b||0)<T.steps) return buildStep(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
@@ -4501,7 +4655,7 @@ function genTown(nb){
   const adj=(x,y,w,h)=>{ for(let d=0;d<w;d++) if(road(x+d,y-1)||road(x+d,y+h)) return true; for(let d=0;d<h;d++) if(road(x-1,y+d)||road(x+w,y+d)) return true; return false; };
   for (let x=lo;x<hi;x++){ put('road',x,45); put('road',x,51); }
   for (let y=lo;y<hi;y++){ if (y!==45&&y!==51) put('road',48,y); }
-  put('hall',46,43);
+  put('hall',46,43); put('luckytree',42,41);
   const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv);
   for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
   const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
@@ -4547,17 +4701,17 @@ function dailyGifts(){
   S.giftDay=d;
   for (const nb of NEIGHBORS){
     const r=Math.random(); let g;
-    if (r<0.3) g={k:'energy',n:5}; else if (r<0.55) g={k:'coins',n:100+S.level*30}; else if (r<0.75) g={k:'goods',n:20+S.level*3};
+    if (r<0.28) g={k:'energy',n:5}; else if (r<0.5) g={k:'coins',n:100+S.level*30}; else if (r<0.68) g={k:'goods',n:20+S.level*3}; else if (r<0.8) g={k:'ticket',n:1};
     else g={k:'item',it:['tree','flowers','bench','sakura'][Math.floor(Math.random()*4)]};
     S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
     if (Math.random()<0.4){ const k=1+Math.floor(Math.random()*3); S.gifts.push({id:S.gid++,from:nb.id,at:t,k:'coins',n:k*(10+2*S.level),note:`帮你忙了 ${k} 次`}); }
   }
   touch();
 }
-function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:`装饰：${TYPES[g.it].name}`; }
+function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:g.k==='ticket'?`抽奖券 +${g.n}`:`装饰：${TYPES[g.it].name}`; }
 function takeGift(id){
   const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
-  if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
+  if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
   S.gifts.splice(i,1); touch();
 }
 
@@ -4698,6 +4852,7 @@ window.addEventListener('keydown',e=>{
 $('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
 $('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
 $('zhome').onclick=()=>centerOn(HOME_X,HOME_Y);
+$('zwheel').onclick=()=>openWheel();
 $('zguide').onclick=()=>sheetKind==='guide'?closeSheet():openSheet('guide');
 
 /* ================= UI: sheets ================= */
@@ -4757,6 +4912,7 @@ function drawSheet(){
   } else if (FACILITIES[sheetKind]){
     const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
     const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
+  } else if (sheetKind==='lucky'){ drawLucky(title,body);
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
     body.innerHTML = `<p class="note">现有 ${fmtNum(S.coins)} 金币、${fmtNum(S.goods)} 货物。短的作物适合守在电脑前，长的适合出门前种下。</p><div class="list">${Object.entries(CROPS).map(([k,C])=>{ const locked=S.level<C.lv;
@@ -4864,6 +5020,10 @@ function renderCard(){
       if (s==='grow') lines.push(`${C.name}：${fmtTime(C.t-(t-o.p)/1000)} 后成熟，收获 ${C.goods} 货物`);
       if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(witherAfter(C)-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
       if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
+  } else if (o.t==='luckytree'){
+    lines.push(`一年四季都开着花。每天免费抽 ${LUCKY.free} 次，之后用抽奖券或金币抽`);
+    lines.push(luckyFree()>0 ? '<b>今天的免费抽奖还没用</b>' : `抽奖券 ${S.tickets} 张`);
+    acts.push(`<button class="btn sun" data-act="openLucky">去抽奖</button>`);
   } else if (T.cat==='public' || T.cat==='special'){
     lines.push(`人口上限 <b>+${T.cap}</b>`);
     if (T.svc) lines.push(`覆盖周围 <b>${T.R}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?'，不会来小偷':''}${T.beds?`；每天能救治 ${T.beds} 位病人`:''}`);
@@ -4888,7 +5048,7 @@ function renderCard(){
   } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
   if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
-  if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare){
+  if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare && !T.keep){
     const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
     acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
   }
@@ -5238,6 +5398,9 @@ document.addEventListener('click',e=>{
     case 'closeCard': return closeCard();
     case 'closeModal': return closeModal();
     case 'redeem': return redeemSet(d.v);
+    case 'luckyDraw': return luckyDraw(d.v);
+    case 'openLucky': { const t=S.objs.find(o=>o.t==='luckytree'); if (t) openLucky(t); else toast('幸运花树在仓库里，先把它摆出来'); return; }
+    case 'spinWheel': return spinWheel();
     case 'placeRare': closeModal(); closeSheet(); if (S.inv[d.v]>0) setMode('place',{t:d.v,inv:true}); return;
     case 'cancelMode': return setMode('select');
     case 'confirmPlace': return confirmPlace();
@@ -5296,7 +5459,7 @@ function frame(ts){
   render(ts/1000);
   uiT+=dt; saveT+=dt; dayT+=dt;
   if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
-  if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); }
+  if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
   if (uiT===0) tickEvents();
   if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
   requestAnimationFrame(frame);
@@ -5319,8 +5482,9 @@ function bootWorld(){
 function start(){
   S = migrate(load());
   resize(); cam.z = W<600 ? 0.72 : 1;
-  bootWorld(); dailyGifts(); resetNbDay();
+  bootWorld(); dailyGifts(); resetNbDay(); wheelBadge();
   if (!S.welcomed){ S.welcomed=true; touch(); showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。</p><p>跟着左上角的任务一步步来就好。不会玩的话，右下角的「玩法」按钮随时能打开指南。</p><div class="gpick"><button class="btn" data-act="closeModal">开始经营</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div>`); }
+  else if (wheelReady() && S.wheel.shown!==dayKey()) setTimeout(()=>{ if ($('modal').hidden && wheelReady()) openWheel(); }, 900);   // the day's first visit
   window.addEventListener('resize',resize);
   if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) save(); });

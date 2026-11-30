@@ -14,6 +14,7 @@ const TYPES = {
   oilrig:{name:'海上油井',cat:'fixed',w:2,h:2,draw:'oilrig',hz:80,fx:[46,39],need:{lv:15,coins:20000},xp:150},
   bridge:{name:'跨江大桥',cat:'fixed',w:3,h:1,draw:'bridge',hz:22,fx:[0,0],need:{lv:12,coins:30000},xp:200},
   hall:{name:'小镇会馆',cat:'special',w:2,h:2,cap:50,art:{wall:'#F3E6CC',roof:'#5C8DB8',H:30,floors:2,roofType:'flat',tower:true}},
+  luckytree:{name:'幸运花树',cat:'special',w:3,h:3,draw:'luckytree',hz:150,keep:true},   // 一年四季都在的抽奖花树，不能拆，可以搬
   road:{name:'道路',cat:'road',w:1,h:1,cost:10,lv:1,flat:true},
   wild:{name:'野树',cat:'wild',w:1,h:1,draw:'wild',hz:34,clear:{coins:5,xp:2}},
   rock:{name:'石头',cat:'wild',w:1,h:1,draw:'rock',hz:14,clear:{coins:12,xp:2}},
@@ -241,6 +242,12 @@ const GUIDE = [
     '<b>小偷</b>：玩的时候偶尔会出现，房子上冒出红色面罩图标，30 秒内点它就能抓住领赏；派出所覆盖的地方不会来小偷，离线也不会被偷。',
     '<b>病人</b>：建了诊所或医院后，房子上会冒出红十字，点一下救治居民，有奖励。',
   ]},
+  {k:'lucky', name:'抽奖', items:[
+    '<b>幸运花树</b>：镇上那棵粉色的大花树一年四季都在。每天能免费抽 1 次，奖品有金币、体力、货物、经验、抽奖券、收藏品、装饰，还有只有花树才有的稀有建筑。花树头上冒出粉色花朵，就是今天的免费次数还在。',
+    '<b>抽奖券</b>：每日转盘、升级、好友礼物都会送抽奖券。没有券也可以花金币抽，等级越高越贵。连续 30 次没抽到稀有建筑，下一次一定出。',
+    '<b>每日转盘</b>：每天第一次进游戏会弹出转盘，免费转一次，右下角的「转盘」按钮也能打开。连续每天都来转，第 3 天多送 1 张抽奖券，第 7 天多送 3 张和一袋金币。断一天就从第 1 天重新算。',
+    '<b>花树可以搬</b>：花树不能拆，但可以用「移动」挪到喜欢的地方。',
+  ]},
   {k:'tips', name:'小技巧', items:[
     '<b>每次上线的顺序</b>：收房租和商店的钱 → 收菜 → 给商店进货 → 种上下次回来正好成熟的作物 → 把体力用来施工或清理荒地。',
     '<b>马路</b>：住宅和商店只要有一边挨着马路就行。铺成一排一排的路，中间夹 2～3 格放房子，最省地。',
@@ -276,5 +283,36 @@ const COLLECTIONS = {
     items:{telescope:'望远镜', starmap:'星图', meteor:'流星', moonlamp:'月亮灯', rocket:'小火箭'}},
 };
 
-return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS};
+// 抽奖奖品。k：coins 金币、energy 体力、goods 货物、xp 经验、ticket 抽奖券、col 一件收藏品（缺的更容易出）、
+// decor 一件装饰（放进仓库）、rare 一座稀有建筑（放进仓库，从 it 里挑）。n 可以是数字，也可以是按等级算的函数；w 是权重。
+// 幸运花树：每天免费抽 free 次，之后每次花 1 张抽奖券或 coins(等级) 金币。连续 pity 次没出稀有建筑，下一次必出。
+// 九宫格按顺时针排列 prizes（正好 8 格）。
+const LUCKY = {
+  free:1, pity:30, coins:lv=>150+lv*60,
+  prizes:[
+    {k:'coins', n:lv=>80+lv*30, w:26},
+    {k:'energy', n:8, w:15},
+    {k:'goods', n:lv=>20+lv*5, w:15},
+    {k:'xp', n:lv=>12+lv*4, w:12},
+    {k:'ticket', n:2, w:8},
+    {k:'col', n:1, w:10},
+    {k:'decor', n:1, w:11},
+    {k:'rare', n:1, w:3, it:['blossomarch','wishwell']},
+  ]};
+// 每日转盘：每天免费转一次，8 格。连续每天来转，streak[第几天-1] 是额外奖励（7 天一轮）。
+const WHEEL = {
+  prizes:[
+    {k:'coins', n:lv=>60+lv*20, w:20, col:'#FFE08A'},
+    {k:'energy', n:10, w:16, col:'#CDEBC0'},
+    {k:'ticket', n:1, w:14, col:'#FFD3E6'},
+    {k:'goods', n:lv=>15+lv*4, w:16, col:'#F3D9B8'},
+    {k:'xp', n:lv=>10+lv*3, w:12, col:'#CFE3F3'},
+    {k:'coins', n:lv=>200+lv*60, w:8, col:'#FFC94D'},
+    {k:'col', n:1, w:8, col:'#E2D4F5'},
+    {k:'ticket', n:3, w:6, col:'#F9A9CB'},
+  ],
+  streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
+};
+
+return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL};
 })();
