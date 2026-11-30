@@ -205,6 +205,10 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .visit:not([hidden]) ~ .toasts{top:calc(var(--hud-h) + 84px)}
 .h3n{font-family:var(--f-body);font-weight:900;font-size:15px;color:var(--muted);margin-left:6px}
 .ln .off{color:var(--muted);opacity:.7}
+.lvtag{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:10px;background:#2F5FA8;color:#fff;font-family:var(--f-body);font-size:13px;font-weight:900;vertical-align:3px}
+.lvtag.h{background:#D9534A}
+.pips{color:#2F5FA8;letter-spacing:1px}.pips.h{color:#D9534A}.pips span{color:var(--line)}
+.ln .lvc{display:inline-block;padding:0 6px;border-radius:7px;color:#fff;font-size:12px;font-weight:900}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -285,7 +289,7 @@ function dayKey(t){const d=new Date(t||Date.now());return d.getFullYear()+'-'+(d
 function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;}
 
 /* ================= content (content.js) ================= */
-const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS} = window.SUNNY_CONTENT;
+const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, CASES} = window.SUNNY_CONTENT;
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -352,7 +356,7 @@ let S = null;
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,built:{}},
+    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,thiefMax:0,healMax:0,facUp:0,built:{}},
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
@@ -376,6 +380,8 @@ function migrate(d){
   out.stats = Object.assign(newState().stats, d.stats||{});
   out.stats.built = Object.assign({}, (d.stats&&d.stats.built)||{});
   out.objs = d.objs.filter(o => TYPES[o.t]);
+  for (const o of out.objs){ const T=TYPES[o.t]; if (!T.up) continue;   // police, clinics, hospitals: level 1 in saves from before levels
+    o.lv=clamp(Math.floor(o.lv)||1,1,facMax(T)); if (o.up!=null && !(o.up>=0 && o.lv<facMax(T))) delete o.up; }
   if (!d.qv){ const i=d.q||0; out.q = i + (i>=16) + (i>=17) + (i>=19); out.qv=2; }
   out.med = d.med&&d.med.day!=null ? d.med : {day:'',n:0};
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
@@ -441,7 +447,7 @@ function popStats(){
   let pop=0, planned=0, cap=0;
   for (const o of S.objs){ const T=TYPES[o.t];
     if (T.pop){ planned+=T.pop; if (isBuilt(o)) pop+=T.pop; }
-    if (T.cap && isBuilt(o)) cap+=T.cap;
+    if (T.cap && isBuilt(o)) cap+=facStat(o,'cap');
   }
   return {pop, planned, cap};
 }
@@ -468,8 +474,21 @@ const viewBonus = o => { const T=TYPES[o.t]; return T.low && hasView(T,o.x,o.y) 
 const SVC = {safety:'治安', fire:'消防', health:'医疗', edu:'教育'}, SVC_BONUS = 5;
 function gap(a,TA,b,TB){ return Math.max(0, b.x-(a.x+TA.w-1), a.x-(b.x+TB.w-1), b.y-(a.y+TA.h-1), a.y-(b.y+TB.h-1)); }
 function servicesOf(o, objs){ const T=TYPES[o.t], got={};
-  for (const d of objs||S.objs){ const D=TYPES[d.t]; if (!D.svc || got[D.svc] || !isBuilt(d)) continue; if (gap(o,T,d,D)<=D.R) got[D.svc]=true; }
+  for (const d of objs||S.objs){ const D=TYPES[d.t]; if (!D.svc || got[D.svc] || !isBuilt(d)) continue; if (gap(o,T,d,D)<=svcR(d)) got[D.svc]=true; }
   return got; }
+// Police stations, clinics and hospitals have levels: TYPES[k].up lists the upgrades (level 2, 3, ...). o.lv is the level
+// (1 when absent); o.up counts the construction steps of an upgrade in progress (the building keeps working meanwhile).
+// A level can raise the coverage R, the beds and the population cap; a level-k thief or patient needs level k (CASES).
+const facMax = T => T.up ? T.up.length+1 : 1;
+const facLevel = o => { const T=TYPES[o.t]; return T.up ? clamp(Math.floor(o.lv)||1,1,facMax(T)) : 1; };
+function facStat(o,k){ const T=TYPES[o.t]; if (!T.up) return T[k]; for (let l=facLevel(o); l>1; l--){ const v=T.up[l-2][k]; if (v!=null) return v; } return T[k]; }
+const svcR = d => facStat(d,'R');
+// the highest level among the built service buildings of this kind that cover o (0: not covered)
+function svcLevel(o,svc){ const T=TYPES[o.t]; let L=0;
+  for (const d of S.objs){ const D=TYPES[d.t]; if (D.svc!==svc || !isBuilt(d)) continue; if (gap(o,T,d,D)<=svcR(d)) L=Math.max(L,facLevel(d)); }
+  return L; }
+function bestFac(svc){ let b=null; for (const d of S.objs){ const D=TYPES[d.t]; if (D.svc===svc && isBuilt(d) && (!b || facLevel(d)>facLevel(b))) b=d; } return b; }
+const paidFor = o => { const T=TYPES[o.t]; let c=T.cost||0; for (let l=2; l<=facLevel(o); l++) c+=T.up[l-2].coins; return c; };
 function townBonus(){ let b=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.town && isBuilt(d)) b+=D.town; } return b; }
 // shop stars: every sale counts; enough sales lift a shop to 2 and 3 stars (more income, a fancier front)
 function shopStars(o){ const n=o.n||0; let k=1; for (let i=1;i<SHOP_STARS.length;i++) if (n>=SHOP_STARS[i].sales) k=i+1; return k; }
@@ -553,10 +572,10 @@ function disc(sx,sy,r,col){ ctx.beginPath(); ctx.arc(sx,sy,r,0,Math.PI*2); ctx.f
 function ell(sx,sy,rx,ry,col){ ctx.beginPath(); ctx.ellipse(sx,sy,rx,ry,0,0,Math.PI*2); ctx.fillStyle=col; ctx.fill(); }
 
 /* ================= object drawing ================= */
-function topZ(T){
+function topZ(T,o){
   if (T.hz) return T.hz;
   if (!T.art) return 4;
-  const A=T.art; return A.H + (A.roofType==='flat'?4:(A.roofH||12)) + (A.tower?34:0) + (A.flag?14:0) + (A.roofProp?36:0);
+  const A=o && T.up && facLevel(o)>1 ? artVariant(T,0,facLevel(o)) : T.art; return A.H + (A.roofType==='flat'?4:(A.roofH||12)) + (A.tower?34:0) + (A.flag?14:0) + (A.roofProp?36:0);
 }
 // ---- decorations (registered in DRAW) ----
 function decoShadow(x,y,r){ const [sx,sy]=P(x+0.5,y+0.5,0); ell(sx+3,sy+1,r,r*0.45,'rgba(40,70,30,.18)'); }
@@ -2069,6 +2088,7 @@ function drawObj(o, t){
   if (T.steps && (o.b||0) < T.steps) return drawConstruction(o,T);
   const f=DRAW[T.draw]; if (f) return f(o,t);
   if (T.art) drawArtCached(o,T,t);
+  if (o.up!=null && T.up) drawUpScaffold(o,T);
 }
 /* ================= building art ================= */
 // Ordinary buildings are drawn from TYPES[k].art (fields in docs/扩展指南.md). The static part is cached as a sprite
@@ -2457,8 +2477,9 @@ const artCache = new Map();
 function artVariant(T, seed, stars){
   const A=T.art, st=stars>1?stars:1; if (!seed && st===1) return A;
   const key=T.name+'|'+seed+'|'+st; let v=artCache.get(key); if (v) return v;
-  v={...A}; if (st>1) v.stars=st;   // an upgraded shop: lights, gold sign, flags (drawShopFront / drawAfterRoof)
-  if (!seed || A.vary===false){ artCache.set(key,v); return v; }
+  v={...A}; if (st>1 && !T.up) v.stars=st;   // an upgraded shop: lights, gold sign, flags (drawShopFront / drawAfterRoof)
+  const done=()=>{ if (st>1 && T.up){ v.lvl=st; Object.assign(v,(T.lvArt||[])[st-2]||{}); } artCache.set(key,v); return v; };   // a facility's level (drawFacLevel)
+  if (!seed || A.vary===false) return done();
   const h=strHash(T.name), pick=(arr,k)=>arr[(seed*k+h)%arr.length], r=(k)=>vr(seed+h%97,k,h%13);
   const house=T.cat==='house', shop=T.cat==='shop', pitched=A.roofType!=='flat';
   // colours: houses take a palette, shops keep their brand colours (awning, sign) but vary the walls
@@ -2489,7 +2510,7 @@ function artVariant(T, seed, stars){
     v.billboard = A.roofType==='flat' && T.w>=3 && !A.marquee && !A.roofProp && r(13)<0.6;
     if (v.front==='two'){ v.floors=2; v.H=A.H+16; v.shutters=v.shutters||pick(ACCENT,7); }
   }
-  artCache.set(key,v); return v;
+  return done();
 }
 // the volumes of one building, back to front
 function massing(T,A,x0,y0,x1,y1){
@@ -2637,6 +2658,13 @@ function drawFlatRoof(V,A,seed,T){
     poly(topQ(x0+0.3,y0+0.3,x1-0.3,ym+0.1,z+0.1),'#E8E2D4'); poly(topQ(x0+0.38,y0+0.38,x1-0.38,ym+0.02,z+0.15),'#5FB8E0');
     line(P(x0+0.5,y0+0.6,z+0.2),P(xm,y0+0.5,z+0.2),'rgba(255,255,255,.7)',1);
     for (let i=0;i<3;i++){ const b=P(x0+0.45+i*(x1-x0-0.9)/2,y1-0.45,z); line(b,[b[0],b[1]-12],'#8C7B66',1.1); ell(b[0],b[1]-12,7,3,ACCENT[(i+seed)%6]); ell(b[0],b[1]-12.6,7,2.4,'rgba(255,255,255,.35)'); }
+  } else if (what==='helipad'){   // top-level hospital: a landing pad with a big H
+    poly(topQ(x0+0.22,y0+0.22,x1-0.22,y1-0.22,z+0.4),'#5E6A73'); poly(topQ(x0+0.3,y0+0.3,x1-0.3,y1-0.3,z+0.45),'#F2B33D');
+    poly(topQ(x0+0.36,y0+0.36,x1-0.36,y1-0.36,z+0.5),'#5E6A73');
+    const hh=(x1-x0)*0.16, hw=(y1-y0)*0.2;
+    for (const u of [xm-hh,xm+hh-0.12]) poly(topQ(u,ym-hw,u+0.12,ym+hw,z+0.55),'#FFFFFF');
+    poly(topQ(xm-hh,ym-0.05,xm+hh,ym+0.05,z+0.55),'#FFFFFF');
+    for (const [a,b] of [[x0+0.26,y0+0.26],[x1-0.26,y0+0.26],[x1-0.26,y1-0.26],[x0+0.26,y1-0.26]]){ const c=P(a,b,z+0.6); disc(c[0],c[1],1.3,'#7FE07A'); }
   } else if (what==='terrace'){
     for (let u=x0+0.25;u<x1-0.1;u+=0.45){ const c=P(u,y1-0.12,z); disc(c[0],c[1]-3,3,'#5FA84A'); disc(c[0]-1,c[1]-4,1.6,'#7CC25C'); }
     for (let u=y0+0.25;u<y1-0.1;u+=0.45){ const c=P(x1-0.12,u,z); disc(c[0],c[1]-3,3,'#5FA84A'); }
@@ -2660,7 +2688,7 @@ function drawFlatRoof(V,A,seed,T){
     box(bx0,by-0.05,bx1,by+0.03,zb,zt,A.sign||A.awning||'#3F7FA8'); poly(faceY(bx0+0.06,bx1-0.06,by+0.035,zb+2,zt-2),shade(A.sign||A.awning||'#3F7FA8',0.12));
     if (A.logo && LOGOS[A.logo]) LOGOS[A.logo](P(xm,by+0.04,(zb+zt)/2),1.3);
   }
-  if (A.cross && T.w>=3 && V.kind==='main'){ const c=P(xm,ym,H+4.5); ctx.fillStyle='#E25555'; ctx.fillRect(c[0]-7,c[1]-2,14,4); ctx.fillRect(c[0]-2,c[1]-5,4,10); }
+  if (A.cross && T.w>=3 && V.kind==='main' && A.rooftop!=='helipad'){ const c=P(xm,ym,H+4.5); ctx.fillStyle='#E25555'; ctx.fillRect(c[0]-7,c[1]-2,14,4); ctx.fillRect(c[0]-2,c[1]-5,4,10); }
 }
 // one box volume: plinth, walls, floors with windows, roof
 function drawVolume(V,A,seed,T){
@@ -2818,6 +2846,7 @@ function drawBunting(a,b,n,sag){   // a string of little flags between two scree
     poly([[x-2.4,y],[x+2.4,y],[x,y+5]],cols[i%6]); }
 }
 function drawAfterRoof(V,A,seed,T){
+  if (A.lvl>1 && V.kind==='main') drawFacLevel(V,A,T);
   if (A.stars>1 && T.cat==='shop' && V.kind==='main'){   // a gold star plaque on a post at the front corner, visible on every shop shape
     const b=P(V.x0+0.02,V.y1+0.12,0), top=[b[0],b[1]-30], c=[b[0],b[1]-36];
     ell(b[0]+2,b[1]+1,4,1.8,'rgba(40,70,30,.2)'); line(b,top,'#8C7B66',1.8);
@@ -2837,6 +2866,39 @@ function drawAfterRoof(V,A,seed,T){
     poly([P(x0-0.04,y,H+2),P(x1+0.04,y,H+2),P(xm,y,H+15)],col); poly([P(x0+0.12,y+0.003,H+3.5),P(x1-0.12,y+0.003,H+3.5),P(xm,y+0.003,H+12)],shade(col,-0.08));
     line(P(x0-0.06,y+0.004,H+2),P(xm,y+0.004,H+15.5),'#FFFFFF',1.4); line(P(xm,y+0.004,H+15.5),P(x1+0.06,y+0.004,H+2),'#FFFFFF',1.4);
     if (A.logo && LOGOS[A.logo]) LOGOS[A.logo](P(xm,y+0.006,H+7.5),0.75); }
+}
+// An upgraded police station, clinic or hospital (artVariant applied TYPES[k].lvArt: taller, more floors). Police get a
+// blue-and-white chequered band and an emblem, the top level a radio mast; every level above 1 has a plaque with its number.
+function drawFacLevel(V,A,T){
+  const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, L=A.lvl, pol=T.svc==='safety';
+  if (pol){
+    const n=Math.round((x1-x0)*9), m=Math.round((y1-y0)*9);
+    for (let i=0;i<n;i++){ const a=x0+(x1-x0)*i/n, b=x0+(x1-x0)*(i+1)/n; poly(faceY(a,b,y1+0.006,H-7,H-3.5),i%2?'#FFFFFF':'#2F5FA8'); poly(faceY(a,b,y1+0.006,H-3.5,H),i%2?'#2F5FA8':'#FFFFFF'); }
+    for (let i=0;i<m;i++){ const a=y0+(y1-y0)*i/m, b=y0+(y1-y0)*(i+1)/m; poly(faceX(a,b,x1+0.006,H-7,H-3.5),i%2?'#D6DEE8':'#24497F'); poly(faceX(a,b,x1+0.006,H-3.5,H),i%2?'#24497F':'#D6DEE8'); }
+    const fh=(H-3)/(A.floors||1), e=P(xm,y1+0.012,3+Math.min(13,fh*0.78)+7.5), r=L>2?4.2:3.4;
+    disc(e[0],e[1],r+0.8,'#C9962A'); disc(e[0],e[1],r,'#F4C542'); disc(e[0],e[1],r*0.66,'#2F5FA8'); drawStar([e[0],e[1]+0.2],r*0.5,'#FFFFFF');
+  }
+  if (A.mast){ const b=P(x0+0.32,y0+0.32,H+4), tp=[b[0],b[1]-30];
+    line(b,tp,'#7D8790',1.6); for (const k of [9,17,24]) line([tp[0]-4+k*0.08,tp[1]+30-k],[tp[0]+4-k*0.08,tp[1]+30-k],'#7D8790',1);
+    line([b[0]-5,b[1]],[tp[0],tp[1]+6],'#9AA3AA',0.7); line([b[0]+5,b[1]],[tp[0],tp[1]+6],'#9AA3AA',0.7);
+    ell(tp[0]+5,tp[1]+13,3.2,2.2,'#E8EDF1'); ell(tp[0]+5.6,tp[1]+13,2,1.4,'#B9C3CB'); }
+  // level plaque on a post at the front corner
+  const b=P(x0+0.02,y1+0.12,0), c=[b[0],b[1]-34], rim=pol?'#C9962A':'#D9534A', face=pol?'#2F4F7F':'#FFFFFF';
+  ell(b[0]+2,b[1]+1,4,1.8,'rgba(40,70,30,.2)'); line(b,[c[0],c[1]+6],'#8C7B66',1.8);
+  if (pol){ ctx.beginPath(); ctx.moveTo(c[0]-8,c[1]-8); ctx.lineTo(c[0]+8,c[1]-8); ctx.lineTo(c[0]+8,c[1]+1); ctx.quadraticCurveTo(c[0]+8,c[1]+7,c[0],c[1]+10); ctx.quadraticCurveTo(c[0]-8,c[1]+7,c[0]-8,c[1]+1); ctx.closePath(); ctx.fillStyle=rim; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(c[0]-6.6,c[1]-6.6); ctx.lineTo(c[0]+6.6,c[1]-6.6); ctx.lineTo(c[0]+6.6,c[1]+0.8); ctx.quadraticCurveTo(c[0]+6.6,c[1]+5.8,c[0],c[1]+8.4); ctx.quadraticCurveTo(c[0]-6.6,c[1]+5.8,c[0]-6.6,c[1]+0.8); ctx.closePath(); ctx.fillStyle=face; ctx.fill(); }
+  else { disc(c[0],c[1],9.6,rim); disc(c[0],c[1],8.2,face); ctx.fillStyle='#E25555'; ctx.fillRect(c[0]+3,c[1]-7.4,1.6,4.6); ctx.fillRect(c[0]+1.5,c[1]-5.9,4.6,1.6); }
+  ctx.fillStyle=pol?'#FFFFFF':'#D9534A'; ctx.font="900 12px Nunito, 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(L),c[0]-(pol?0:0.6),c[1]+(pol?0.6:1.2));
+}
+// scaffolding around a police station / clinic / hospital while it is being upgraded (it keeps working)
+function drawUpScaffold(o,T){
+  const A=artVariant(T,0,facLevel(o)), m=(A.m??0.17)-0.07, x0=o.x+m, y0=o.y+m, x1=o.x+T.w-m, y1=o.y+T.h-m, top=A.H+8, pole='#B8864F';
+  for (const [px,py] of [[x0,y1],[x1,y1],[x1,y0]]) line(P(px,py,0),P(px,py,top),pole,1.8);
+  for (const u of [(x0+x1)/2]) line(P(u,y1,0),P(u,y1,top),pole,1.4);
+  for (let z=9; z<top; z+=9){ line(P(x0,y1,z),P(x1,y1,z),pole,1.3); line(P(x1,y1,z),P(x1,y0,z),pole,1.3); poly(faceY(x0,x1,y1+0.01,z-1.2,z),'rgba(184,134,79,.55)'); }
+  line(P(x0,y1,0),P((x0+x1)/2,y1,top),shade(pole,-0.18),1); line(P(x1,y1,0),P(x1,y0,top),shade(pole,-0.18),1);
+  poly(faceY(x0+0.1,(x0+x1)/2-0.05,y1+0.012,top*0.45,top*0.8),'rgba(76,158,68,.28)');
+  const s=P(o.x+T.w-0.2,o.y+T.h-0.04,0); ctx.fillStyle='#F4B21F'; ctx.fillRect(s[0]-1,s[1]-12,2,12); ctx.fillRect(s[0]-8,s[1]-19,16,8); ctx.fillStyle='#24342A'; ctx.beginPath(); ctx.moveTo(s[0],s[1]-18); ctx.lineTo(s[0]+3,s[1]-14.5); ctx.lineTo(s[0]-3,s[1]-14.5); ctx.fill(); ctx.fillRect(s[0]-1,s[1]-15,2,3);
 }
 function drawFalseFront(V,A,seed){   // decorative false front rising above a shop's flat roof, with a stepped or curved top
   const {x0,x1,y1,H}=V, xm=(x0+x1)/2;
@@ -2871,6 +2933,7 @@ function drawArtLive(T,x,y,t){
   if (A.marquee && A.sign){ for (let i=0;i<9;i++){ const px=x0+0.3+(x1-x0-0.6)*i/8; const on=reduceMotion||((Math.floor(t*4)+i)%2===0); disc(...P(px,y1-0.01,H+13),1.4,on?'#FFF6C8':'#8C6A1A'); } }
   if (A.siren){ const on=reduceMotion||Math.floor(t*3)%2===0; box(xm-0.22,ym-0.08,xm-0.06,ym+0.08,H+4,H+8,on?'#3F7FE0':'#2A4E8F'); box(xm+0.06,ym-0.08,xm+0.22,ym+0.08,H+4,H+8,on?'#8F2A2A':'#E25555'); }
   if (A.crown==='spire' && !reduceMotion && Math.floor(t*1.5)%2===0){ const c=P(xm,ym,H+3.6); disc(c[0],c[1]-34,2,'#FF5A4A'); }
+  if (A.mast && (reduceMotion || Math.floor(t*1.2)%2===0)){ const c=P(x0+0.32,y0+0.32,H+4); disc(c[0],c[1]-31,2,'#FF5A4A'); }
   if (A.smoke && !reduceMotion){   // chimney smoke puffs
     const main=massing(T,A,x0,y0,x1,y1).find(v=>v.kind==='main'), ch=chimneyAt(main,A), c=P(ch.x,ch.y,ch.z1+2);
     for (let i=0;i<3;i++){ const k=((t*0.35+i/3)%1); ctx.globalAlpha=0.55*(1-k); disc(c[0]+k*8+Math.sin(t+i)*1.5, c[1]-k*22, 2.2+k*4, '#F2F2F2'); }
@@ -2880,7 +2943,7 @@ function drawArtLive(T,x,y,t){
 const SPRITES = new Map();
 function drawArtCached(o,T,t){
   if (!o.id || o.pv){ drawArt(T,o.x,o.y,t,0,false); drawArt(T,o.x,o.y,t,0,true); return; }
-  const seed=Math.floor(hash2(o.x*3+1,o.y*7+2)*VARIANTS), S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), st=T.cat==='shop'?shopStars(o):1, key=o.t+'|'+seed+'|'+st+'|'+S;
+  const seed=Math.floor(hash2(o.x*3+1,o.y*7+2)*VARIANTS), S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), st=T.cat==='shop'?shopStars(o):T.up?facLevel(o):1, key=o.t+'|'+seed+'|'+st+'|'+S;
   let sp=SPRITES.get(key);
   if (!sp){
     if (SPRITES.size>900) SPRITES.clear();
@@ -3926,10 +3989,9 @@ function drawBubble(sx,sy,kind,s){
 function bubbleKind(w,o,t,h){
   const T=TYPES[o.t];
   if (!w.home){ return (h.left>0 && h.targets.includes(o.id) && !h.done.includes(o.id)) ? 'heart' : null; }
-  if (EV.thief && EV.thief.id===o.id) return 'thief';
-  if (EV.patient && EV.patient.id===o.id) return 'patient';
   if (T.cat==='fixed'){ if (!o.open) return fixedReady(o) ? 'sale' : null; const F=FACILITIES[o.t]; return F.bubble ? F.bubble(o,t) : null; }
   if (T.steps && (o.b||0)<T.steps) return 'hammer';
+  if (o.up!=null && T.up) return 'hammer';
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
   if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
   if (T.cat==='farm'){ const s=cropState(o,t); return s==='ripe'?'harvest':s==='wither'?'wither':null; }
@@ -4053,7 +4115,7 @@ function render(t){
   const items=[];
   for (const o of w.objs){
     if (o.t==='road') continue;
-    const T=TYPES[o.t], l=P(o.x,o.y+T.h)[0], r=P(o.x+T.w,o.y)[0], b=P(o.x+T.w,o.y+T.h)[1], tp=P(o.x,o.y,topZ(T)+6)[1];
+    const T=TYPES[o.t], l=P(o.x,o.y+T.h)[0], r=P(o.x+T.w,o.y)[0], b=P(o.x+T.w,o.y+T.h)[1], tp=P(o.x,o.y,topZ(T,o)+6)[1];
     if (r<wl||l>wr||b<wt||tp>wb) continue;
     items.push({o, x:o.x,y:o.y,w:T.w,h:T.h,l,r,t:tp,b});
   }
@@ -4062,13 +4124,17 @@ function render(t){
     items.push({car:c, x:fx-0.25,y:fy-0.25,w:0.5,h:0.5,l:p[0]-14,r:p[0]+14,t:p[1]-16,b:p[1]+8});
   }
   if (w.home) for (const o of w.objs){ if (o.t==='station' && o.open) pushTrains(items,o,nowMs); else if (o.t==='harbor' && o.open) pushShips(items,o,nowMs); }
+  if (pedWorld===w) for (const p of peds) pushPed(items,p,wl,wr,wt,wb);
+  if (w.home) for (const p of [EV.thief,EV.patient]) if (p) pushPed(items,p,wl,wr,wt,wb);
   drawList = depthSort(items);
   for (const it of drawList){
-    if (it.car) drawCar(it.car);
+    if (it.ped) drawPed(it.ped,t);
+    else if (it.car) drawCar(it.car);
     else if (it.train) drawTrainAt(it.train,t);
     else if (it.ship) drawShipAt(it.ship,t);
     else drawObj(it.o, t);
   }
+  if (w.home) for (const p of [EV.thief,EV.patient]) if (caseLive(p)) drawPed(p,t,0.5);   // seen through the buildings in front
   // ghost object
   if (ghost){ ctx.globalAlpha=0.72; drawObj({id:0,t:ghost.t,x:ghost.x,y:ghost.y,b:TYPES[ghost.t].steps||0,c:ghost.t==='farm'?null:undefined,r:Infinity,s:1,e:Infinity},t); ctx.globalAlpha=1; }
   // bubbles
@@ -4076,10 +4142,11 @@ function render(t){
   for (const it of drawList){
     if (!it.o) continue;
     const k=bubbleKind(w,it.o,nowMs,help); if (!k) continue;
-    const T=TYPES[it.o.t], p=P(it.o.x+T.w/2,it.o.y+T.h/2,topZ(T)+16);
+    const T=TYPES[it.o.t], p=P(it.o.x+T.w/2,it.o.y+T.h/2,topZ(T,it.o)+16);
     const bob=reduceMotion?0:Math.sin(t*3+it.o.id)*2.2;
     drawBubble(p[0],p[1]+bob,k,k==='thief'&&!reduceMotion?bs*(1.15+Math.sin(t*10)*0.12):bs);
   }
+  if (w.home) for (const p of [EV.thief,EV.patient]) if (caseLive(p)) drawCaseBubble(p,t,nowMs,bs);
   if (w.home && mode==='expand'){
     for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){ const p=P(bx*BLK+BLK/2,by*BLK+BLK/2,26); drawBubble(p[0],p[1],'sale',bs*1.2); }
   }
@@ -4101,14 +4168,25 @@ function render(t){
   // screen space
   ctx.setTransform(dpr,0,0,dpr,0,0);
   for (const c of clouds){ drawCloud(c.x,c.y,c.s); }
+  drawEdgeMarks(t);
   for (let i=confetti.length-1;i>=0;i--){ const p=confetti[i]; p.vy+=0.12; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; if (p.y>H+20){ confetti.splice(i,1); continue; } ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-4,-2.5,8,5); ctx.restore(); }
 }
 function drawCloud(x,y,s){ ctx.globalAlpha=0.55; disc(x,y,22*s,'#FFFFFF'); disc(x+22*s,y+4*s,17*s,'#FFFFFF'); disc(x-22*s,y+6*s,15*s,'#FFFFFF'); disc(x+6*s,y-10*s,16*s,'#FFFFFF'); ctx.globalAlpha=1; }
 function depthSort(items){
   const n=items.length;
   for (const a of items){ a.behind=null; a.vis=0; }
-  for (let i=0;i<n;i++){ const a=items[i];
-    for (let j=0;j<n;j++){ if (i===j) continue; const b=items[j];
+  // only items whose screen boxes overlap can hide each other: bucket them into 64px screen cells and compare within the
+  // cells (the same pairs in the same order as comparing every pair, far fewer tests with many walkers on screen)
+  let x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+  for (const a of items){ if (a.l<x0) x0=a.l; if (a.r>x1) x1=a.r; if (a.t<y0) y0=a.t; if (a.b>y1) y1=a.b; }
+  const CS=64, nx=Math.floor((x1-x0)/CS)+1, cells=new Array(nx*(Math.floor((y1-y0)/CS)+1)), seen=new Int32Array(n).fill(-1), cand=new Int32Array(n);
+  const span=(a,f)=>{ const c0=Math.floor((a.l-x0)/CS), c1=Math.floor((a.r-x0)/CS), r0=Math.floor((a.t-y0)/CS), r1=Math.floor((a.b-y0)/CS);
+    for (let r=r0;r<=r1;r++) for (let c=c0;c<=c1;c++) f(r*nx+c); };
+  for (let i=0;i<n;i++) span(items[i],k=>{ (cells[k]||(cells[k]=[])).push(i); });
+  for (let i=0;i<n;i++){ const a=items[i]; let m=0;
+    span(a,k=>{ const cl=cells[k]; for (let q=0;q<cl.length;q++){ const j=cl[q]; if (j!==i && seen[j]!==i){ seen[j]=i; cand[m++]=j; } } });
+    const cs=cand.subarray(0,m).sort();
+    for (let q=0;q<m;q++){ const b=items[cs[q]];
       if (b.r<=a.l||b.l>=a.r||b.b<=a.t||b.t>=a.b) continue;
       if (b.x+b.w<=a.x+1e-6 || b.y+b.h<=a.y+1e-6) (a.behind||(a.behind=[])).push(b);
     }
@@ -4122,7 +4200,7 @@ function depthSort(items){
 function pickObj(wx,wy){
   for (let i=drawList.length-1;i>=0;i--){
     const it=drawList[i]; if (!it.o) continue;
-    const o=it.o, T=TYPES[o.t], Z=topZ(T)*0.92;
+    const o=it.o, T=TYPES[o.t], Z=topZ(T,o)*0.92;
     const hex=[P(o.x,o.y,Z),P(o.x+T.w,o.y,Z),P(o.x+T.w,o.y,0),P(o.x+T.w,o.y+T.h,0),P(o.x,o.y+T.h,0),P(o.x,o.y+T.h,Z)];
     if (inPoly(wx,wy,hex)) return o;
   }
@@ -4131,7 +4209,7 @@ function pickObj(wx,wy){
 function inPoly(x,y,pts){ let c=false; for (let i=0,j=pts.length-1;i<pts.length;j=i++){ const [xi,yi]=pts[i],[xj,yj]=pts[j]; if (((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; }
 
 /* ================= effects ================= */
-function objTop(o){ const T=TYPES[o.t]; return P(o.x+T.w/2,o.y+T.h/2,topZ(T)+4); }
+function objTop(o){ const T=TYPES[o.t]; return P(o.x+T.w/2,o.y+T.h/2,topZ(T,o)+4); }
 function float(o,text,col,dy){ const p=objTop(o); floats.push({x:p[0],y:p[1]+(dy||0),text,col,t0:Date.now()}); }
 function puff(o){ const T=TYPES[o.t]; for (let i=0;i<10;i++){ const p=P(o.x+Math.random()*T.w,o.y+Math.random()*T.h,4); puffs.push({x:p[0],y:p[1],vx:Math.random()*2-1,vy:Math.random()*2-1,t0:Date.now()}); } }
 function burst(){ if (reduceMotion) return; const cols=['#F4B21F','#4C9E44','#3F7FA8','#E06C9F','#D65A35']; for (let i=0;i<90;i++) confetti.push({x:W/2+(Math.random()-0.5)*200,y:H*0.35,vx:(Math.random()-0.5)*9,vy:-Math.random()*8-3,r:Math.random()*6,vr:(Math.random()-0.5)*0.3,c:cols[i%5]}); }
@@ -4155,6 +4233,266 @@ function updateCars(dt){
       if (pick.length){ const q=pick[Math.floor(Math.random()*pick.length)]; c.nx=q[0]; c.ny=q[1]; } else { c.t=1; }
     }
   }
+}
+
+/* ================= pedestrians ================= */
+// Residents walk on the pavement: the light strip around each road tile. Every road tile has a walking point near each
+// corner (PA/PB inside the tile, corner bits c: 1 = east, 2 = south). From a point a walker goes along a side of its tile
+// (on the pavement, or across the road where that side opens onto another road: a crossing, mostly at junctions) or over
+// to the matching point of the next road tile. How many walk depends on the roads and the population of the town on
+// screen (home or a friend's). Each look is drawn once per zoom step into a strip of 8 small frames (4 walk frames, seen
+// from the front and from the back; walking left is the mirror image), so a big crowd costs one drawImage per person.
+const PA=0.065, PB=0.935, PED_MAX=180, PCW=30, PCH=44, PAX=15, PAY=37;
+let peds=[], pedWorld=null, pedTick=1, pedGoal=0, pedSpawnT=0;
+const pedPos = (x,y,c) => [x+((c&1)?PB:PA), y+((c&2)?PB:PA)];
+const pedId = (x,y,c) => ((y*N+x)<<2)|c;
+function roadDeg(w,x,y){ return isRoad(w,x-1,y)+isRoad(w,x+1,y)+isRoad(w,x,y-1)+isRoad(w,x,y+1); }
+// the points a walker can go to from corner c of road tile (x,y), with a weight: [x, y, c, weight]
+function pedEdges(w,x,y,c){
+  const dx=(c&1)?1:-1, dy=(c&2)?1:-1, rx=isRoad(w,x+dx,y), ry=isRoad(w,x,y+dy), cw=roadDeg(w,x,y)>=3?0.7:0.05, out=[];
+  out.push([x,y,c^1,ry?cw:1]);   // along the side that faces (x, y+dy): a crossing if that is a road
+  out.push([x,y,c^2,rx?cw:1]);   // along the side that faces (x+dx, y)
+  if (rx) out.push([x+dx,y,c^1,1]);
+  if (ry) out.push([x,y+dy,c^2,1]);
+  return out;
+}
+function pedXY(p){ const a=pedPos(p.x,p.y,p.c), b=pedPos(p.X,p.Y,p.C), k=p.len>0?Math.min(1,p.d/p.len):0; return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k]; }
+// p has arrived at (X,Y,C): pick the next point (its path if it has one, else a weighted random turn, not straight back)
+function pedNext(w,p){
+  const px=p.x, py=p.y, pc=p.c; p.x=p.X; p.y=p.Y; p.c=p.C;
+  let nx=null;
+  if (p.path){
+    if (p.path.length){ const id=p.path.shift(), k=id>>2; nx=[k%N, (k-k%N)/N, id&3]; if (!isRoad(w,nx[0],nx[1])){ nx=null; p.path=null; } }
+    else { p.path=null; if (p.arrive) p.arrive(p); }
+  }
+  if (!nx){
+    if (!p.kind && !p.goal && Math.random()<0.04){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.25+Math.random()*0.6; p.idle=true; return; }   // stops for a moment
+    let opts=pedEdges(w,p.x,p.y,p.c);
+    if (p.goal) opts=opts.filter(e=>p.goal.has(pedId(e[0],e[1],e[2])));   // a thief pacing in front of his target
+    const fw=opts.filter(e=>!(e[0]===px&&e[1]===py&&e[2]===pc)); if (fw.length) opts=fw;
+    if (!opts.length){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.4; p.idle=true; return; }
+    let tot=0; for (const e of opts) tot+=e[3];
+    let r=Math.random()*tot; nx=opts[opts.length-1]; for (const e of opts){ r-=e[3]; if (r<0){ nx=e; break; } }
+  }
+  p.idle=false; p.X=nx[0]; p.Y=nx[1]; p.C=nx[2];
+  const a=pedPos(p.x,p.y,p.c), b=pedPos(p.X,p.Y,p.C), dx=b[0]-a[0], dy=b[1]-a[1];
+  p.len=Math.hypot(dx,dy)||0.4; if (dx||dy){ p.back=dx+dy<0; p.left=dx-dy<0; }
+}
+function newPed(w,L,x,y,c){
+  const p={L, x, y, c, X:x, Y:y, C:c, d:0, len:0, sp:L.sp*(0.85+Math.random()*0.3), walk:Math.random()*4, age:0, life:40+Math.random()*90, a:0};
+  pedNext(w,p); return p;
+}
+function movePed(w,p,dt){
+  p.age+=dt;
+  if (!isRoad(w,p.x,p.y) && !isRoad(w,p.X,p.Y)){ p.dead=true; return; }   // its road was taken up
+  if (p.sp>0 && !p.stop){ const step=dt*p.sp; p.d+=step; if (!p.idle) p.walk+=step*8/(p.L.k||1);
+    for (let g=0; g<4 && p.d>=p.len; g++){ p.d-=p.len; pedNext(w,p); } }
+  p.a=Math.min(1, p.age/0.7, Math.max(0,(p.life-p.age)/0.8));
+  if (p.age>=p.life) p.dead=true;
+}
+// road tiles next to a building (its doors), and a breadth-first walk over the pavement points
+function doorTiles(w,o){ const T=TYPES[o.t], out=[];
+  for (let d=0; d<T.w; d++) for (const y of [o.y-1,o.y+T.h]) if (isRoad(w,o.x+d,y)) out.push([o.x+d,y]);
+  for (let d=0; d<T.h; d++) for (const x of [o.x-1,o.x+T.w]) if (isRoad(w,x,o.y+d)) out.push([x,o.y+d]);
+  return out; }
+function frontPoints(w,o){   // pavement points that touch the building, on the sides facing the viewer if it has road there
+  const T=TYPES[o.t], g=new Set(), front=new Set();
+  for (const [x,y] of doorTiles(w,o)) for (let c=0;c<4;c++){ const q=pedPos(x,y,c);
+    const ox=Math.max(o.x-q[0],0,q[0]-(o.x+T.w)), oy=Math.max(o.y-q[1],0,q[1]-(o.y+T.h)); if (Math.max(ox,oy)>=0.1) continue;
+    g.add(pedId(x,y,c)); if (x>=o.x+T.w || y>=o.y+T.h) front.add(pedId(x,y,c)); }
+  return front.size ? front : g; }
+const frontDoors = (w,o) => { const T=TYPES[o.t], d=doorTiles(w,o), f=d.filter(([x,y])=>x>=o.x+T.w||y>=o.y+T.h); return f.length?f:d; };
+function pedPath(w,from,goal){
+  const prev=new Int32Array(N*N*4).fill(-2), q=[from]; prev[from]=-1;
+  for (let h=0; h<q.length; h++){ const id=q[h];
+    if (goal.has(id)){ const path=[]; for (let k=id; k!==from; k=prev[k]) path.push(k); return path.reverse(); }
+    const k=id>>2, x=k%N, y=(k-x)/N;
+    for (const e of pedEdges(w,x,y,id&3)){ const j=pedId(e[0],e[1],e[2]); if (prev[j]===-2){ prev[j]=id; q.push(j); } } }
+  return null; }
+
+// ---- how they look ----
+const SKIN=['#F6D3B3','#EDC09A','#D9A27A','#F3CBA5','#C68B62','#9A6646'];
+const HAIR=['#3B2A20','#5A3A26','#1F1A17','#8A5A32','#C98E4E','#E3BF78','#6B4A3A','#2B2B33'];
+const TOPS=['#E8513E','#3F7FA8','#F4B21F','#4C9E44','#7A5BD6','#F06C9B','#FFFFFF','#3FA0B5','#E8813A','#2F4F7F','#F2E3C6','#B0485A','#7FC6A4'];
+const BOTTOMS=['#3B4A6B','#2D3550','#6B5A4A','#4A4F52','#7A8794','#C9B58E','#355E7A','#5A4A6B'];
+const SHOES=['#3A3A3A','#FFFFFF','#8B5A2F','#5A3E2B','#E8513E','#3F7FA8'];
+const DOGS=[['#C98C55','#8B5A2F'],['#F4F1EA','#C9A27A'],['#3B3530','#1F1A17'],['#E3B566','#B98A3E'],['#A9AFB2','#6E7A82']];
+const UMBS=[['#E8513E','#FFFFFF'],['#3F9FD6','#FFE07A'],['#F06C9B','#FFFFFF'],['#4C9E44','#F4E3A2'],['#7A5BD6','#F6D3E8'],['#F4B21F','#E8513E']];
+const BALLOONS=['#E8513E','#F4B21F','#3F9FD6','#F06C9B','#4C9E44','#9B6CE0'];
+const PED_LOOKS=(()=>{ const r=mulberry32(81723), pick=a=>a[Math.floor(r()*a.length)], out=[];
+  for (let i=0;i<52;i++){
+    const L={id:'p'+i, skin:pick(SKIN), hair:pick(HAIR), top:pick(TOPS), bottom:pick(BOTTOMS), shoe:pick(SHOES), sp:0.34+r()*0.1, hs:'short'}, q=r();
+    if (q<0.34){ L.hs=pick(['short','short','spiky','side']); if (r()<0.2){ L.hat='cap'; L.hatC=pick(TOPS); } }
+    else if (q<0.68){ L.hs=pick(['long','bun','pony','bob']); L.dress=r()<0.55; L.blush=true; if (r()<0.16){ L.hat='sunhat'; L.hatC=pick(['#F2E3C6','#FFFFFF','#F6D3E8']); } }
+    else if (q<0.84){ L.k=0.72; L.sp=0.42; L.blush=true; L.hs=pick(['short','pig','bob','spiky']); if (L.hs==='pig'||L.hs==='bob') L.dress=r()<0.6;
+      const a=r(); if (a<0.45) L.pack=pick(TOPS); else if (a<0.75){ L.acc='balloon'; L.ball=pick(BALLOONS); } if (r()<0.3){ L.hat='cap'; L.hatC=pick(TOPS); } }
+    else if (q<0.93){ L.old=true; L.bend=true; L.sp=0.22; L.hair=pick(['#D9D9D9','#BFC3C7','#EDEDED']); L.hs=pick(['bald','short','bun']); if (r()<0.6) L.acc='cane'; L.top=pick(['#9C5B3B','#6B5A4A','#B0485A','#3F7FA8','#7A8794']); }
+    else { L.run=true; L.sp=0.85; L.hs=pick(['short','pony']); L.band=pick(['#FFFFFF','#E8513E','#F4B21F']); L.top=pick(['#E8513E','#3F9FD6','#4C9E44','#F06C9B','#F4B21F']); L.bottom='#2D3550'; L.shoe='#FFFFFF'; L.shorts=true; }
+    if (!L.acc && !L.k && !L.run){ const a=r(); if (a<0.15){ L.acc='umbrella'; L.umb=pick(UMBS); } else if (a<0.29){ L.acc='dog'; L.dog=pick(DOGS); L.sp=Math.min(L.sp,0.38); } else if (a<0.45 && !L.old){ L.acc='bag'; L.bag=pick(['#F2E3C6','#E8513E','#FFFFFF','#F4B21F','#3F7FA8']); } }
+    L.top_=pedTop(L); out.push(L); }
+  return out; })();
+function pedTop(L){ return L.acc==='umbrella'?22.5:L.acc==='balloon'?22:14*(L.k||1)+(L.hat==='tophat'?6:L.hat==='police'?1.5:0); }
+const LOOK_OFFICER={id:'officer', skin:'#EDC09A', hair:'#1F1A17', hs:'short', top:'#2F4F8F', bottom:'#22314F', shoe:'#1F1A17', hat:'police', belt:true, sp:0.4};
+const LOOK_MEDIC={id:'medic', skin:'#F6D3B3', hair:'#3B2A20', hs:'bun', top:'#FFFFFF', coat:true, bottom:'#7FC6C9', shoe:'#FFFFFF', hat:'nurse', blush:true, sp:0.38};
+const LOOK_THIEF=[   // 1 pickpocket: grey hoodie; 2 burglar: striped shirt, beanie, sack; 3 master thief: top hat, cape, monocle, a sack of gold
+  {id:'thief1', skin:'#EDC09A', hair:'#3B2A20', hs:'short', top:'#7D8790', bottom:'#3B4A6B', shoe:'#FFFFFF', hood:'#6E7780', mask:true, sp:0.55},
+  {id:'thief2', skin:'#EDC09A', hair:'#1F1A17', hs:'short', top:'#FFFFFF', stripes:'#24282C', bottom:'#24282C', shoe:'#3A3A3A', hat:'beanie', hatC:'#24282C', mask:true, acc:'sack', sp:0.6},
+  {id:'thief3', skin:'#F3CBA5', hair:'#1F1A17', hs:'short', top:'#2A2D36', bottom:'#2A2D36', shoe:'#1F1A17', hat:'tophat', hatC:'#1F2128', mask:true, mono:true, cape:'#5B2A86', acc:'sack', gold:true, sp:0.68},
+];
+for (const L of [LOOK_OFFICER,LOOK_MEDIC,...LOOK_THIEF]) L.top_=pedTop(L);
+function sickLook(L,k){ const s={...L, id:L.id+'~'+k, ill:k, acc:null, hat:k===2?null:L.hat, sp:CASES.patient[k-1].sp}; if (k===3) s.dress=false; s.top_=pedTop(s)+(k===2?1:0); return s; }
+
+function pedLimb(a,b,c,d,col,w){ ctx.beginPath(); ctx.moveTo(a,b); ctx.lineTo(c,d); ctx.strokeStyle=col; ctx.lineWidth=w; ctx.stroke(); }
+function drawDog(L,f,back){
+  const [c1,c2]=L.dog, ox=6.4, oy=back?-1.3:1.5, sw=[1,0,-1,0][f];
+  ell(ox+0.4,oy+0.3,3,0.9,'rgba(30,45,25,.2)');
+  for (const [lx,ph] of [[-1.5,1],[-0.7,-1],[0.9,-1],[1.7,1]]) pedLimb(ox+lx,oy-2.2,ox+lx+sw*ph*0.6,oy,ph>0?shade(c2,-0.1):c2,0.85);
+  pedLimb(ox-2.3,oy-2.9,ox-3.3,oy-4.3+(f&1)*0.7,c1,0.9);
+  ell(ox,oy-2.7,2.7,1.35,c1); ell(ox-0.4,oy-2.2,1.6,0.6,shade(c1,-0.08));
+  disc(ox+2.6,oy-3.7,1.3,c1); ell(ox+3.75,oy-3.35,0.8,0.55,c1); disc(ox+4.45,oy-3.45,0.3,'#222');
+  ell(ox+2.0,oy-3.9,0.55,1.0,c2); if (!back) disc(ox+3.05,oy-4.0,0.24,'#222');
+}
+function drawSack(x,y,L){ ell(x,y,2.5,2.9,'#C9A574'); ell(x-0.6,y-0.8,1.1,1.3,'rgba(255,255,255,.18)'); pedLimb(x+0.6,y-2.6,x+1.4,y-3.4,'#8B6A3E',0.8);
+  if (L.gold){ disc(x,y+0.4,1.25,'#F4C542'); disc(x,y+0.4,0.8,'#E0A92A'); } else pedLimb(x-1.2,y+0.6,x+1.0,y+0.2,'#A8875A',0.5); }
+// one person, feet at (0,0), facing right (the sprite builder mirrors it for the left), f: walk frame 0..3
+function drawFigure(L,f,back){
+  const k=L.k||1, sw=[1,0,-1,0][f]*(L.run?1.5:1)*(L.ill===3?0.45:1), lift=L.run&&!(f&1)?-0.7:0;
+  ell(0.3,0.25,3.8*k,1.4*k,'rgba(30,45,25,.22)');
+  if (L.acc==='dog' && back) drawDog(L,f,true);
+  ctx.save(); ctx.scale(k,k); ctx.translate(0,lift);
+  const hipY=-4.5, shY=-8.6, hx=L.bend?0.8:0.25, hy=-11.25+(L.bend?0.6:0), hr=2.5;
+  const legC=L.dress?L.skin:L.bottom, topD=shade(L.top,-0.2);
+  // hands: the right-hand one (drawn in front of the body) holds things; the left one swings behind
+  const free=[1.5-sw*1.4,shY+3.7], handF=L.acc==='umbrella'?[1.7,shY-1.3]:L.acc==='balloon'?[1.8,shY-1.8]:L.acc==='dog'?[2.3,shY+3.0]:L.acc==='cane'?[2.3,shY+3.3]:free;
+  const handB=[-1.5+sw*1.4,shY+3.7];
+  if (L.cape){ const fl=sw*0.5; poly([[-1.2,shY-0.3],[1.2,shY-0.3],[-1.8+fl,-1.4],[-6.0+fl,-2.2]],L.cape); poly([[-1.8+fl,-1.4],[-6.0+fl,-2.2],[-5.4+fl,-3.1]],'#B8322B'); }
+  if (L.acc==='sack' && !back) drawSack(-2.9,shY+0.4,L);
+  if (L.pack && !back) poly([[-3.4,shY+0.3],[-1.5,shY+0.1],[-1.5,shY+4.3],[-3.4,shY+4.1]],L.pack);
+  if ((L.hs==='long'||L.hs==='pony') && !back && !L.hood){ if (L.hs==='long') poly([[hx-2.5,hy-0.6],[hx-0.2,hy-0.8],[hx-0.4,hy+4.0],[hx-2.7,hy+3.6]],L.hair); else ell(hx-2.9,hy+0.8,1.05,1.9,L.hair); }
+  // left arm (behind the body), back leg
+  if (L.ill===3){ pedLimb(-1.4,shY+0.7,-2.2+sw*0.5,0,'#A8B0B6',0.8); pedLimb(-2.0,shY+0.7,-0.8,shY+0.7,'#A8B0B6',0.8); }
+  else { pedLimb(-1.2,shY+0.6,handB[0],handB[1],topD,1.6); disc(handB[0],handB[1],0.8,L.skin); }
+  pedLimb(-0.55,hipY,-0.55-sw*1.5,-0.3,shade(legC,-0.18),L.dress?1.2:2.0); disc(-0.55-sw*1.5+0.5,-0.3,0.95,shade(L.shoe,-0.2));
+  // front leg
+  const fl=[0.55+sw*1.5,-0.3];
+  if (L.ill===3){ pedLimb(0.55,hipY,fl[0],fl[1],'#FFFFFF',2.6); disc(fl[0]+0.45,fl[1],1.0,'#FFFFFF'); }
+  else { pedLimb(0.55,hipY,fl[0],fl[1],legC,L.dress?1.2:2.0); disc(fl[0]+0.5,fl[1],0.95,L.shoe); }
+  if (L.shorts){ pedLimb(-0.55,hipY,-0.55-sw*0.7,hipY+1.6,L.bottom,2.2); pedLimb(0.55,hipY,0.55+sw*0.7,hipY+1.6,L.bottom,2.2); }
+  // body
+  if (L.dress){ poly([[-1.8,-5.6],[1.8,-5.6],[2.8,-2.1],[-2.8,-2.1]],L.bottom); line([-2.8,-2.1],[2.8,-2.1],shade(L.bottom,0.25),0.5); }
+  else if (!L.shorts){ pedLimb(-0.55,hipY,-0.5,hipY+0.8,L.bottom,2.2); pedLimb(0.55,hipY,0.5,hipY+0.8,L.bottom,2.2); }
+  const bot=L.coat?-2.5:L.dress?-5.3:hipY+0.3;
+  poly([[-2.0,shY-0.4],[2.0,shY-0.4],[L.coat?2.2:1.8,bot],[L.coat?-2.2:-1.8,bot]],L.top);
+  ctx.beginPath(); ctx.arc(0,shY-0.2,2.0,Math.PI,0); ctx.fillStyle=L.top; ctx.fill();   // round shoulders
+  if (L.stripes) for (const y of [shY+0.7,shY+1.9,shY+3.1]) pedLimb(-1.85,y,1.85,y,L.stripes,0.7);
+  if (L.coat){ pedLimb(0.3,shY,0.3,bot,'#D9E1E6',0.4); if (!back){ ctx.fillStyle='#E25555'; ctx.fillRect(0.9,shY+1.0,1.2,0.4); ctx.fillRect(1.3,shY+0.6,0.4,1.2); } }
+  if (L.belt) pedLimb(-1.8,hipY+0.4,1.8,hipY+0.4,'#1A1F2B',0.6);
+  if (L.belt && !back) disc(1.1,shY+1.2,0.48,'#F4C542');
+  if (L.pack && back){ poly([[-2.1,shY+0.1],[2.1,shY+0.1],[2.0,shY+4.1],[-2.0,shY+4.1]],L.pack); pedLimb(-1.9,shY+1.7,1.9,shY+1.7,shade(L.pack,-0.25),0.55); }
+  if (L.acc==='sack' && back) drawSack(0.4,shY+0.6,L);
+  if (L.ill===1){ pedLimb(-1.9,shY,2.0,shY,'#E04A3F',1.2); pedLimb(-1.2,shY+0.3,-1.7,shY+3.2,'#E04A3F',0.9); }
+  if (L.ill===3 && !back) poly([[-0.7,shY+0.6],[2.1,shY+0.6],[0.9,shY+3.1]],'#FFFFFF');
+  // right arm (in front) and what it holds
+  if (L.ill===3){ pedLimb(1.6,shY+0.7,2.6+sw*0.5,0,'#A8B0B6',0.8); pedLimb(2.0,shY+0.7,3.0,shY+0.7,'#A8B0B6',0.8); }
+  else { pedLimb(1.2,shY+0.6,handF[0],handF[1],L.top,1.6); disc(handF[0],handF[1],0.8,L.skin); }
+  if (L.acc==='bag'){ ctx.fillStyle=L.bag; ctx.fillRect(handF[0]-1.4,handF[1]+0.7,2.8,2.9); ctx.strokeStyle=shade(L.bag,-0.3); ctx.lineWidth=0.45; ctx.beginPath(); ctx.arc(handF[0],handF[1]+0.7,0.95,Math.PI,0); ctx.stroke(); }
+  if (L.acc==='cane') pedLimb(handF[0],handF[1],handF[0]+0.9,-0.1,'#7A5236',0.75);
+  // head
+  if (L.hood){ disc(hx-0.15,hy-0.1,hr*1.14,L.hood); if (!back) disc(hx+0.6,hy+0.45,hr*0.74,L.skin); }
+  else if (back){ if (L.hs==='bald'){ disc(hx,hy,hr,L.skin); ctx.beginPath(); ctx.arc(hx,hy,hr*1.02,0.15,Math.PI-0.15); ctx.fillStyle=L.hair; ctx.fill(); }
+    else { disc(hx,hy,hr*1.03,L.hair); if (L.hs==='long') poly([[hx-2.4,hy],[hx+2.4,hy],[hx+2.2,hy+3.8],[hx-2.2,hy+3.8]],L.hair); if (L.hs==='pony') ell(hx-0.2,hy+2.5,1.0,1.8,L.hair); } }
+  else {
+    if (L.hs!=='bald') disc(hx-0.5,hy-0.3,hr*1.03,L.hair); else disc(hx-1.0,hy+0.4,hr*0.72,L.hair);
+    disc(hx+0.3,hy+0.22,hr*0.9,L.skin);
+    if (L.hs!=='bald'){ ctx.beginPath(); ctx.arc(hx-0.05,hy-0.05,hr*1.02,Math.PI*0.96,Math.PI*(L.hs==='side'?1.95:1.86)); ctx.lineTo(hx-0.3,hy+0.2); ctx.closePath(); ctx.fillStyle=L.hair; ctx.fill(); }
+    if (L.hs==='spiky') for (const a of [-0.5,0.5,1.4]) pedLimb(hx+a-0.3,hy-hr+0.25,hx+a-0.7,hy-hr-0.9,L.hair,0.8);
+  }
+  if (L.hs==='bun' && !L.hat) disc(hx-1.1,hy-hr-0.2,1.2,L.hair);
+  if (L.hs==='pig' && !L.hood){ disc(hx-2.4,hy+0.7,1.0,L.hair); if (back) disc(hx+2.4,hy+0.7,1.0,L.hair); }
+  if (L.hs==='bob' && !back) poly([[hx-2.5,hy-0.5],[hx-0.6,hy-0.5],[hx-0.8,hy+2.4],[hx-2.6,hy+2.2]],L.hair);
+  if (!back){
+    const ey=hy+0.35, e1=hx+0.85, e2=hx+2.0;
+    if (L.mask){ poly([[hx-0.8,ey-0.75],[hx+2.75,ey-0.75],[hx+2.75,ey+0.8],[hx-0.8,ey+0.8]],'#1A1A1E'); disc(e1,ey,0.48,'#FFFFFF'); disc(e2,ey-0.03,0.44,'#FFFFFF'); disc(e1+0.12,ey+0.03,0.23,'#1A1A1E'); disc(e2+0.1,ey,0.21,'#1A1A1E'); }
+    else { disc(e1,ey,0.4,'#2A2320'); disc(e2,ey-0.04,0.37,'#2A2320'); }
+    if (L.blush || L.ill===2) disc(hx+2.2,hy+1.4,L.ill===2?0.8:0.5,L.ill===2?'rgba(232,70,60,.75)':'rgba(240,120,120,.45)');
+    if (L.mono){ ctx.beginPath(); ctx.arc(e2,ey,0.72,0,Math.PI*2); ctx.strokeStyle='#F4C542'; ctx.lineWidth=0.35; ctx.stroke(); }
+    if (L.ill===1){ poly([[hx+0.3,hy+0.95],[hx+2.65,hy+0.95],[hx+2.5,hy+2.3],[hx+0.45,hy+2.3]],'#EAF4F8'); pedLimb(hx+0.3,hy+1.05,hx-1.0,hy+0.15,'#EAF4F8',0.35); }
+  } else if (L.mask){ pedLimb(hx-hr,hy,hx+hr,hy,'#1A1A1E',1.0); pedLimb(hx-hr*0.6,hy,hx-hr-0.9,hy+1.5,'#1A1A1E',0.5); }
+  if (L.band) pedLimb(hx-hr*0.95,hy-1.0,hx+hr*0.95,hy-1.25,L.band,0.85);
+  // hats
+  const hc=L.hatC||'#E8513E';
+  if (L.hat==='cap'){ ctx.beginPath(); ctx.arc(hx,hy-0.4,hr*1.06,Math.PI,0); ctx.fillStyle=hc; ctx.fill(); ell(hx+2.2,hy-0.45,1.8,0.55,shade(hc,-0.15)); }
+  else if (L.hat==='sunhat'){ ell(hx,hy-1.1,4.2,1.25,hc); ctx.beginPath(); ctx.arc(hx,hy-1.1,hr*0.95,Math.PI,0); ctx.fillStyle=hc; ctx.fill(); pedLimb(hx-2.2,hy-1.35,hx+2.2,hy-1.35,'#E8513E',0.55); }
+  else if (L.hat==='police'){ ctx.fillStyle='#22345A'; ctx.fillRect(hx-2.3,hy-2.6,4.6,2.1); ell(hx,hy-2.6,2.8,0.9,'#2A3F6B'); ell(hx+1.8,hy-0.5,1.8,0.55,'#141A26'); disc(hx+0.7,hy-1.6,0.62,'#F4C542'); }
+  else if (L.hat==='beanie'){ ctx.beginPath(); ctx.arc(hx,hy-0.35,hr*1.1,Math.PI*0.97,Math.PI*2.03); ctx.fillStyle=hc; ctx.fill(); pedLimb(hx-hr,hy-0.55,hx+hr,hy-0.55,shade(hc,0.2),0.8); }
+  else if (L.hat==='tophat'){ ell(hx,hy-1.7,3.4,0.95,hc); ctx.fillStyle=hc; ctx.fillRect(hx-1.8,hy-7.4,3.6,5.8); ctx.fillStyle='#B8322B'; ctx.fillRect(hx-1.8,hy-3.1,3.6,0.9); ell(hx,hy-7.4,1.8,0.55,shade(hc,0.2)); }
+  else if (L.hat==='nurse'){ ell(hx-0.2,hy-2.2,2.2,0.9,'#FFFFFF'); ctx.fillStyle='#E25555'; ctx.fillRect(hx-0.5,hy-2.9,0.8,1.3); ctx.fillRect(hx-0.85,hy-2.55,1.5,0.6); }
+  if (L.ill===2){ ell(hx-0.1,hy-2.4,2.4,1.05,'#9FD8F2'); ell(hx-0.45,hy-2.7,1.1,0.45,'#D9F1FB'); pedLimb(hx-hr,hy-1.0,hx+hr,hy-1.35,'#FFFFFF',0.55); disc(hx-2.9,hy-1.1,0.55,'#7FC6E8'); }
+  // umbrella and balloon above everything
+  if (L.acc==='umbrella'){ const [a,b]=L.umb, ux=handF[0], uy=-18.2; pedLimb(ux,handF[1],ux,uy-0.5,'#5A4A3A',0.55);
+    for (let i=0;i<4;i++){ ctx.beginPath(); ctx.moveTo(ux,uy); ctx.ellipse(ux,uy+0.2,6.6,3.3,0,Math.PI+i*Math.PI/4,Math.PI+(i+1)*Math.PI/4); ctx.closePath(); ctx.fillStyle=i%2?b:a; ctx.fill(); }
+    ctx.beginPath(); ctx.ellipse(ux,uy+0.2,6.6,1.0,0,0,Math.PI); ctx.fillStyle=shade(a,-0.25); ctx.fill(); pedLimb(ux,uy-3.1,ux,uy-4.1,'#5A4A3A',0.6); }
+  if (L.acc==='balloon'){ ctx.beginPath(); ctx.moveTo(handF[0],handF[1]); ctx.quadraticCurveTo(handF[0]+2.4,handF[1]-6,handF[0]+1.6,-24); ctx.strokeStyle='rgba(90,90,90,.7)'; ctx.lineWidth=0.4; ctx.stroke();
+    ell(handF[0]+1.6,-27.2,2.5,3.0,L.ball); ell(handF[0]+0.9,-28.2,0.7,1.0,'rgba(255,255,255,.5)'); }
+  ctx.restore();
+  if (L.acc==='dog'){ if (!back) drawDog(L,f,false); const ox=6.4+2.0, oy=(back?-1.3:1.5)-3.2; pedLimb(handF[0]*k,(handF[1]+lift)*k,ox,oy,'rgba(70,50,35,.8)',0.45); }
+}
+const PED_SPR=new Map();
+const pedScale = () => clamp(Math.round(cam.z*dpr*2)/2,1,4);
+function pedSprite(L,S){   // 8 frames: walk 0..3 seen from the front, then from the back (facing right; left is mirrored when drawn)
+  let sp=PED_SPR.get(L.id); if (sp && sp.S===S) return sp;
+  const c=document.createElement('canvas'); c.width=8*PCW*S; c.height=PCH*S;
+  const keep=ctx; ctx=c.getContext('2d'); ctx.lineCap='round'; ctx.lineJoin='round';
+  for (let i=0;i<8;i++){ ctx.setTransform(S,0,0,S,(i*PCW+PAX)*S,PAY*S); drawFigure(L,i&3,i>3); }
+  ctx=keep; sp={S,c}; PED_SPR.set(L.id,sp); return sp;
+}
+function drawPed(p,t,ghost){
+  const [x,y]=pedXY(p), q=P(x,y), S=pedScale(), sp=pedSprite(p.L,S), a=ghost||p.a;
+  if (p.kind && !p.stop && !ghost){ const k=reduceMotion?0.5:(t*1.6)%1;   // a pulsing ring on the pavement marks a thief or a patient
+    ctx.beginPath(); ctx.ellipse(q[0],q[1],5+k*7,2.5+k*3.5,0,0,Math.PI*2); ctx.strokeStyle=`rgba(${p.kind==='thief'?'232,81,62':'226,85,85'},${(0.85*(1-k)).toFixed(2)})`; ctx.lineWidth=1.6; ctx.stroke(); }
+  const f=p.idle||p.stop?1:Math.floor(p.walk)&3, col=f+(p.back?4:0);
+  if (a<1) ctx.globalAlpha=a;
+  if (p.left){ ctx.save(); ctx.translate(q[0],q[1]); ctx.scale(-1,1); ctx.drawImage(sp.c,col*PCW*S,0,PCW*S,PCH*S,-PAX,-PAY,PCW,PCH); ctx.restore(); }
+  else ctx.drawImage(sp.c,col*PCW*S,0,PCW*S,PCH*S,q[0]-PAX,q[1]-PAY,PCW,PCH);
+  if (a<1) ctx.globalAlpha=1;
+}
+function pushPed(items,p,wl,wr,wt,wb){
+  const [x,y]=pedXY(p), q=P(x,y); if (q[0]<wl||q[0]>wr||q[1]<wt||q[1]>wb+40) return;
+  const d=p.L.acc==='dog'?12:8;
+  items.push({ped:p, x:x-0.06, y:y-0.06, w:0.12, h:0.12, l:q[0]-d, r:q[0]+d, t:q[1]-p.L.top_-3, b:q[1]+3});
+}
+// how many people are out: grows with the roads and the population (0.22 to 1 walker per road tile)
+function pedTarget(w){
+  const n=w.roads.length; if (!n) return 0;
+  let pop=0; for (const o of w.objs){ const T=TYPES[o.t]; if (T.pop && isBuilt(o)) pop+=T.pop; }
+  return Math.min(PED_MAX, n, Math.max(4, Math.round(n*(0.22+0.78*Math.min(1,pop/2200)))));
+}
+// a police officer near a police station, a nurse near a clinic or hospital (more of them the higher the levels), else a resident
+function pedLookFor(w){
+  let pol=0, med=0, nP=0, nM=0;
+  for (const p of peds){ if (p.L===LOOK_OFFICER) nP++; else if (p.L===LOOK_MEDIC) nM++; }
+  const fac=[];
+  for (const o of w.objs){ const T=TYPES[o.t]; if (!T.svc || !isBuilt(o) || (T.svc!=='safety' && T.svc!=='health')) continue; const l=facLevel(o); if (T.svc==='safety') pol+=l; else med+=l; fac.push(o); }
+  const want = nP<Math.min(6,pol) ? 'safety' : nM<Math.min(4,med) ? 'health' : null;
+  if (want && Math.random()<0.5){ const fs=fac.filter(o=>TYPES[o.t].svc===want), o=fs[Math.floor(Math.random()*fs.length)], ds=o&&doorTiles(w,o);
+    if (ds && ds.length){ const [x,y]=ds[Math.floor(Math.random()*ds.length)]; return {L:want==='safety'?LOOK_OFFICER:LOOK_MEDIC, x, y}; } }
+  const r=w.roads[Math.floor(Math.random()*w.roads.length)];
+  return {L:PED_LOOKS[Math.floor(Math.random()*PED_LOOKS.length)], x:r.x, y:r.y};
+}
+function spawnPed(w,scatter){
+  const s=pedLookFor(w), p=newPed(w,s.L,s.x,s.y,Math.floor(Math.random()*4));
+  if (scatter){ p.d=Math.random()*p.len; p.age=1+Math.random()*20; p.life=p.age+15+Math.random()*100; }
+  return p;
+}
+function updatePeds(dt){
+  const w=VW; if (!w) return;
+  if (pedWorld!==w){ peds=[]; pedWorld=w; pedTick=1; }
+  pedTick+=dt; pedSpawnT-=dt;
+  if (pedTick>=1){ const fill=!peds.length; pedTick=0; pedGoal=pedTarget(w); if (fill) while (peds.length<pedGoal) peds.push(spawnPed(w,true)); }
+  if (peds.length<pedGoal && pedSpawnT<=0){ peds.push(spawnPed(w,false)); pedSpawnT=0.35; }
+  if (peds.length>pedGoal+4){ for (const p of peds) if (!p.kind && p.life>p.age+1.5){ p.life=p.age+1.2; break; } }
+  for (let i=peds.length-1;i>=0;i--){ const p=peds[i]; movePed(w,p,dt); if (p.dead) peds.splice(i,1); }
+  if (w.home) for (const k of ['thief','patient']){ const p=EV[k]; if (!p) continue; movePed(HW,p,dt); if (p.dead) EV[k]=null; }
 }
 
 /* ================= game actions ================= */
@@ -4275,7 +4613,7 @@ function paintRoad(tl){
 function demolish(o){
   const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall') return;   // fixed facilities and the town hall stay
   if (T.rare) return storeObj(o);   // rare buildings can't be bought back: they go to the store instead
-  const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
+  const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
   S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
   removeObj(o); touch(); toast(`拆除了${T.name}${back?`，返还 ${back} 金币`:''}`);
 }
@@ -4444,11 +4782,10 @@ function upgradeOil(o){
 }
 function interact(o){
   const T=TYPES[o.t], t=Date.now();
-  if (EV.thief && EV.thief.id===o.id) return catchThief(o);
-  if (EV.patient && EV.patient.id===o.id) return healPatient(o);
   if (T.cat==='fixed') return fixedTap(o);
   if (T.cat==='wild') return clearWild(o);
   if (T.steps && (o.b||0)<T.steps) return buildStep(o);
+  if (o.up!=null && T.up) return upgradeStep(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
   if (T.cat==='shop'){ if (!o.s) return stockShop(o); if (t>=o.e) return collectShop(o); }
   if (T.cat==='farm'){ const s=cropState(o,t); if (s==='empty') return openSeeds(o); if (s==='ripe') return harvest(o); if (s==='wither') return plow(o); }
@@ -4456,39 +4793,171 @@ function interact(o){
 }
 
 /* ================= events while playing ================= */
-// A thief appears on a house or shop that no police station covers; tap it within 30 s or it steals a little.
-// With a clinic or hospital, sick residents appear on houses; tap to treat them (limited beds per day).
+// Incidents come from the people on the street (CASES in content.js, levels 1..3).
+// A level-k thief walks to a house or shop that no police station of level k or more covers, waits at its door and breaks
+// in when his time is up; tap him before that. Level 1 can be caught by anyone, higher levels need a police station of
+// level k somewhere in town. With a clinic or hospital, sick residents walk the streets; tap one to send him to a clinic
+// or hospital of his level (limited beds per day). Nothing happens while the game is closed or hidden.
 const EV = {thief:null, patient:null, next:0};
-function medCap(){ let n=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.beds && isBuilt(d)) n+=D.beds; } return n; }
+const LV_COL = ['#4C9E44','#F08A24','#D23A3A'];
+const caseName = (kind,k) => `${k} 级${CASES[kind][k-1].name}`;
+const caseLive = p => !!p && !p.stop && !p.gone;
+function medCap(){ let n=0; for (const d of S.objs){ const D=TYPES[d.t]; if (D.beds && isBuilt(d)) n+=facStat(d,'beds'); } return n; }
 function medLeft(){ const d=dayKey(); if (S.med.day!==d) S.med={day:d,n:0}; return medCap()-S.med.n; }
+function pickCaseLevel(kind,ok){
+  const L=CASES[kind], c=[]; let tot=0;
+  for (let k=1;k<=L.length;k++) if (S.level>=L[k-1].from && ok(k)){ c.push(k); tot+=L[k-1].w; }
+  let r=Math.random()*tot; for (const k of c){ r-=L[k-1].w; if (r<0) return k; } return c[c.length-1]||0;
+}
 function tickEvents(){
-  const t=Date.now();
-  if (EV.thief && t>EV.thief.until){
-    const o=HW.byId.get(EV.thief.id); EV.thief=null;
-    if (o){ const amt=Math.min(Math.floor(S.coins), 20+S.level*15); S.coins-=amt; float(o,`-${amt}`,COL.bad); toast(`小偷从${TYPES[o.t].name}偷走了 ${amt} 金币。派出所周围的建筑不会被偷`); touch(); }
+  const t=Date.now(), th=EV.thief, pa=EV.patient;
+  if (caseLive(th) && !document.hidden){
+    const o=HW.byId.get(th.home);
+    if (!o) thiefLeaves(th,null);
+    else if (svcLevel(o,'safety')>=th.k) thiefLeaves(th,`${caseName('thief',th.k)}看到派出所，吓跑了`);
+    else if (t>th.until) thiefStrikes(th,o);
   }
-  if (EV.patient && t>EV.patient.until) EV.patient=null;
+  if (caseLive(pa) && t>pa.until){ pa.stop=true; pa.life=pa.age+1; }   // went home on his own
   if (!EV.next){ EV.next=t+90000; return; }
   if (t<EV.next || document.hidden || !VW || !VW.home) return;
   EV.next=t+(240+Math.random()*360)*1000;
-  const live=S.objs.filter(o=>(TYPES[o.t].cat==='house'||TYPES[o.t].cat==='shop') && isBuilt(o));
-  if (S.level>=5 && !EV.thief && Math.random()<0.5){
-    const open=live.filter(o=>!servicesOf(o).safety);
-    if (open.length){ const o=open[Math.floor(Math.random()*open.length)]; EV.thief={id:o.id, until:t+30000}; toast(`${TYPES[o.t].name}来了个小偷！30 秒内点它抓住`); return; }
+  if (!HW.roads.length) return;
+  const live=S.objs.filter(o=>(TYPES[o.t].cat==='house'||TYPES[o.t].cat==='shop') && isBuilt(o) && connected(HW,o));
+  if (S.level>=CASES.thief[0].from && !EV.thief && Math.random()<0.5){
+    const safe=new Map(live.map(o=>[o.id,svcLevel(o,'safety')])), k=pickCaseLevel('thief',k=>live.some(o=>safe.get(o.id)<k));
+    if (k){ const open=live.filter(o=>safe.get(o.id)<k); if (spawnThief(k,open[Math.floor(Math.random()*open.length)])) return; }
   }
   if (!EV.patient && medLeft()>0){
     const homes=live.filter(o=>TYPES[o.t].cat==='house');
-    if (homes.length){ const o=homes[Math.floor(Math.random()*homes.length)]; EV.patient={id:o.id, until:t+180000}; toast(`${TYPES[o.t].name}有居民生病了，点红十字送去救治`); }
+    if (homes.length) spawnPatient(pickCaseLevel('patient',()=>true), homes[Math.floor(Math.random()*homes.length)]);
   }
 }
-function catchThief(o){
-  EV.thief=null; const amt=40+S.level*12; S.coins+=amt; addXP(6); S.stats.thief++;
-  float(o,`抓住小偷 +${amt}`,COL.coin); puff(o); toast('抓住了小偷！建派出所能让附近的建筑更安全'); touch();
+// a thief appears a few blocks away from his target and sneaks along the pavement to its door
+function spawnThief(k,o){
+  const C=CASES.thief[k-1], goal=frontPoints(HW,o), doors=doorTiles(HW,o); if (!goal.size) return false;
+  const dist=new Int16Array(N*N).fill(-1), q=[];
+  for (const [x,y] of doors){ dist[y*N+x]=0; q.push(y*N+x); }
+  for (let h=0; h<q.length; h++){ const i=q[h], x=i%N, y=(i-x)/N;
+    for (const [X,Y] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) if (isRoad(HW,X,Y) && dist[Y*N+X]<0){ dist[Y*N+X]=dist[i]+1; q.push(Y*N+X); } }
+  const far=Math.max(...q.map(i=>dist[i])), lo=Math.min(5,far), hi=Math.max(lo,Math.min(11,far)), cand=q.filter(i=>dist[i]>=lo&&dist[i]<=hi);
+  const s=cand[Math.floor(Math.random()*cand.length)], sx=s%N, sy=(s-sx)/N, sc=Math.floor(Math.random()*4);
+  const p=newPed(HW,LOOK_THIEF[k-1],sx,sy,sc);
+  Object.assign(p,{kind:'thief', k, home:o.id, life:Infinity, sp:C.sp, t0:Date.now(), dur:C.t*1000, until:Date.now()+C.t*1000});
+  p.path=pedPath(HW,pedId(sx,sy,sc),goal); p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0; pedNext(HW,p);
+  p.arrive=th=>{ th.goal=goal; th.sp=0.2; };   // at the door: pace up and down in front of it
+  EV.thief=p;
+  const pol=bestFac('safety'), can=k===1 || (pol && facLevel(pol)>=k);
+  toast(`${caseName('thief',k)}盯上了${TYPES[o.t].name}！${C.t} 秒内点他抓住${can?'':`（要 ${k} 级派出所才抓得住）`}`);
+  return true;
 }
-function healPatient(o){
-  EV.patient=null; if (medLeft()<=0) return; S.med.n++;
-  const amt=25+S.level*8; S.coins+=amt; addXP(5); S.stats.heal++;
-  float(o,`救治 +${amt}`,COL.coin); toast(`居民康复了，今天还能救治 ${Math.max(0,medLeft())} 人`); touch();
+function spawnPatient(k,o){
+  const C=CASES.patient[k-1], ds=frontDoors(HW,o); if (!ds.length) return false;
+  const [x,y]=ds[Math.floor(Math.random()*ds.length)], pool=PED_LOOKS.filter(L=>!L.k&&!L.run), base=pool[Math.floor(Math.random()*pool.length)];
+  const p=newPed(HW,sickLook(base,k),x,y,Math.floor(Math.random()*4));
+  Object.assign(p,{kind:'patient', k, base, home:o.id, life:Infinity, t0:Date.now(), dur:C.t*1000, until:Date.now()+C.t*1000});
+  EV.patient=p;
+  const fac=bestFac('health'), can=fac && facLevel(fac)>=k;
+  toast(`${TYPES[o.t].name}的居民${C.name}了（${k} 级）！点他送去救治${can?'':`（要 ${k} 级诊所或医院）`}`);
+  return true;
+}
+function pedFloat(p,text,col){ const [x,y]=pedXY(p), q=P(x,y); floats.push({x:q[0],y:q[1]-p.L.top_-8,text,col,t0:Date.now()}); }
+function pedPuff(p){ const [x,y]=pedXY(p), q=P(x,y); for (let i=0;i<8;i++) puffs.push({x:q[0]+Math.random()*8-4,y:q[1]-4-Math.random()*8,vx:Math.random()*2-1,vy:Math.random()*2-1,t0:Date.now()}); }
+function thiefLeaves(p,msg){ p.stop=false; p.kind=null; p.goal=null; p.path=null; p.sp=CASES.thief[p.k-1].sp*2.4; p.life=p.age+2.5; p.gone=true; if (msg) toast(msg); }
+function thiefStrikes(p,o){
+  const C=CASES.thief[p.k-1], amt=Math.min(Math.floor(S.coins), Math.round((20+S.level*15)*C.mul));
+  S.coins-=amt; float(o,`-${amt}`,COL.bad); puff(o);
+  toast(`${caseName('thief',p.k)}从${TYPES[o.t].name}偷走了 ${amt} 金币。有 ${p.k} 级以上派出所覆盖的地方，他不敢来`);
+  thiefLeaves(p,null); touch();
+}
+function tapCase(p){ if (p.kind==='thief') return catchThief(p); if (p.kind==='patient') return healPatient(p); }
+function catchThief(p){
+  const k=p.k, C=CASES.thief[k-1], pol=bestFac('safety');
+  if (k>1 && !(pol && facLevel(pol)>=k)){
+    toast(`${caseName('thief',k)}太狡猾了，要 ${k} 级以上的派出所才抓得住${pol?`（镇上最高 ${facLevel(pol)} 级），点开派出所升级吧`:'，先建一座派出所吧'}`);
+    if (pol){ openCard(pol); centerOn(pol.x+1,pol.y+1); } return;
+  }
+  const amt=Math.round((40+S.level*12)*C.mul); S.coins+=amt; addXP(C.xp); S.stats.thief++; S.stats.thiefMax=Math.max(S.stats.thiefMax||0,k);
+  pedFloat(p,`抓住${C.name} +${amt}`,COL.coin); pedPuff(p);
+  p.stop=true; p.kind=null; p.path=null; p.goal=null; p.life=p.age+1.1; p.gone=true;
+  if (pol && pedWorld===HW){ const c=newPed(HW,LOOK_OFFICER,p.x,p.y,p.c); c.life=24; peds.push(c); }
+  toast(k===1&&!pol?'抓住了扒手！建派出所能让附近的建筑更安全':`抓住了${caseName('thief',k)}！${pol?`${TYPES[pol.t].name}的警察把他带走了`:''}`); touch();
+}
+function healPatient(p){
+  const k=p.k, C=CASES.patient[k-1], [x,y]=pedXY(p);
+  let fac=null, fd=Infinity;
+  for (const d of S.objs){ const D=TYPES[d.t]; if (D.svc!=='health' || !isBuilt(d) || facLevel(d)<k) continue; const g=Math.abs(d.x+D.w/2-x)+Math.abs(d.y+D.h/2-y); if (g<fd){ fd=g; fac=d; } }
+  if (!fac){ const b=bestFac('health'); toast(`${caseName('patient',k)}要 ${k} 级以上的诊所或医院才能治${b?`（镇上最高 ${facLevel(b)} 级），点开它升级吧`:''}`); if (b){ openCard(b); centerOn(b.x+1,b.y+1); } return; }
+  if (medLeft()<=0){ toast('今天的病床都满了。多建或升级诊所和医院，每天能多救几个人'); return; }
+  S.med.n++; const amt=Math.round((25+S.level*8)*C.mul); S.coins+=amt; addXP(C.xp); S.stats.heal++; S.stats.healMax=Math.max(S.stats.healMax||0,k);
+  pedFloat(p,`救治 +${amt}`,COL.coin); pedPuff(p);
+  EV.patient=null; p.kind=null; p.L=p.base; p.sp=p.base.sp; p.life=p.age+18; if (pedWorld===HW) peds.push(p);   // better already: walks on, healthy
+  toast(`把${caseName('patient',k)}的居民送到了${facLevel(fac)} 级${TYPES[fac.t].name}，康复了！今天还能救治 ${Math.max(0,medLeft())} 人`); touch();
+}
+// time spent hidden (another tab, phone locked) does not count against the player
+let evHiddenAt=0;
+document.addEventListener('visibilitychange',()=>{ if (document.hidden){ evHiddenAt=Date.now(); return; } if (!evHiddenAt) return; const d=Date.now()-evHiddenAt; evHiddenAt=0;
+  for (const p of [EV.thief,EV.patient]) if (p && p.until) p.until+=d; });
+// on the map: a bubble over the head (icon, level, time left) and, when the person is off screen, a marker at the edge
+function drawCaseBubble(p,t,now,bs){
+  const [x,y]=pedXY(p), q=P(x,y), cy=q[1]-p.L.top_-6-16*bs+(reduceMotion?0:Math.sin(t*3)*1.6), s=p.kind==='thief'&&!reduceMotion?bs*(1.06+Math.sin(t*9)*0.06):bs;
+  drawBubble(q[0],cy,p.kind,s);
+  const frac=clamp((p.until-now)/p.dur,0,1);
+  ctx.beginPath(); ctx.arc(q[0],cy,14*s,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); ctx.strokeStyle=frac>0.3?'#4C9E44':'#E8513E'; ctx.lineWidth=2.6*s; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt';
+  const txt=caseName(p.kind,p.k).replace(' ',''); ctx.font=`900 ${9.5*s}px Nunito, 'Noto Sans SC', sans-serif`; const tw=ctx.measureText(txt).width;
+  const bx=q[0]+12*s, by=cy-12*s, h=12*s;
+  pill(bx-1.2*s,by-h/2-1.2*s,tw+8.4*s,h+2.4*s,'#FFFFFF'); pill(bx,by-h/2,tw+6*s,h,LV_COL[p.k-1]);
+  ctx.fillStyle='#FFFFFF'; ctx.textAlign='left'; ctx.textBaseline='middle'; ctx.fillText(txt,bx+3*s,by+0.5*s);
+}
+function pill(x,y,w,h,col){ const r=h/2; ctx.beginPath(); ctx.arc(x+r,y+r,r,Math.PI/2,Math.PI*1.5); ctx.arc(x+w-r,y+r,r,-Math.PI/2,Math.PI/2); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); }
+let edgeMarks=[];
+function drawEdgeMarks(t){
+  edgeMarks=[]; if (!VW.home) return;
+  const top=Math.max(64,(parseFloat(document.documentElement.style.getPropertyValue('--hud-h'))||50)+14), bot=H-96, m=30;
+  for (const p of [EV.thief,EV.patient]){ if (!caseLive(p)) continue;
+    const [x,y]=pedXY(p), q=P(x,y,8), sx=(q[0]-cam.x)*cam.z+W/2, sy=(q[1]-cam.y)*cam.z+H/2;
+    if (sx>m && sx<W-m && sy>top && sy<bot) continue;
+    const ex=clamp(sx,m,W-m), ey=clamp(sy,top+16,bot-16), a=Math.atan2(sy-ey,sx-ex), pu=reduceMotion?0:Math.sin(t*6)*1.5;
+    ctx.save(); ctx.translate(ex,ey); ctx.rotate(a); ctx.fillStyle=p.kind==='thief'?'#E8513E':'#E25555'; ctx.beginPath(); ctx.moveTo(25+pu,0); ctx.lineTo(13,-8); ctx.lineTo(13,8); ctx.fill(); ctx.restore();
+    disc(ex,ey,17,'rgba(36,52,42,.18)'); disc(ex,ey,15.5,'#FFFFFF');
+    if (p.kind==='thief'){ disc(ex,ey,11,'#E8513E'); disc(ex,ey,7,'#3B3F45'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(ex-6,ey-2.5,12,4); disc(ex-2.6,ey-0.5,1.3,'#3B3F45'); disc(ex+2.6,ey-0.5,1.3,'#3B3F45'); }
+    else { ctx.fillStyle='#E25555'; ctx.fillRect(ex-2.5,ey-7,5,14); ctx.fillRect(ex-7,ey-2.5,14,5); }
+    disc(ex+11,ey-11,6.5,'#FFFFFF'); disc(ex+11,ey-11,5.4,LV_COL[p.k-1]); ctx.fillStyle='#FFFFFF'; ctx.font="900 9px Nunito, sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(String(p.k),ex+11,ey-10.6);
+    edgeMarks.push({p,x:ex,y:ey});
+  }
+}
+// which thief/patient (or edge marker) is under a tap at screen point (sx,sy)
+function caseAt(sx,sy){
+  for (const m of edgeMarks) if (Math.hypot(sx-m.x,sy-m.y)<26) return {p:m.p, edge:true};
+  const w=screenToWorld(sx,sy), bs=clamp(1/Math.sqrt(cam.z),0.85,1.5);
+  for (const p of [EV.thief,EV.patient]){ if (!caseLive(p)) continue;
+    const [x,y]=pedXY(p), q=P(x,y), by=q[1]-p.L.top_-6-16*bs;
+    if (Math.hypot(w.x-q[0],w.y-(q[1]-7))<Math.max(11,16/cam.z) || Math.hypot(w.x-q[0],w.y-by)<15*bs+6/cam.z) return {p}; }
+  return null;
+}
+function lookAtCase(p){ const [x,y]=pedXY(p); centerOn(x,y); cam.z=Math.max(cam.z,0.9); }
+
+/* ---- upgrading police stations, clinics and hospitals ---- */
+function startUpgrade(o){
+  const T=TYPES[o.t], l=facLevel(o), U=T.up&&T.up[l-1];
+  if (!U || !isBuilt(o) || o.up!=null) return;
+  if (S.level<U.lv){ toast(`${U.lv} 级才能把${T.name}升到 ${l+1} 级`); return; }
+  if (S.coins<U.coins){ toast(`金币不够：升级要 ${fmtNum(U.coins)} 金币`); return; }
+  S.coins-=U.coins; o.up=0; float(o,`-${fmtNum(U.coins)}`,COL.bad); puff(o); touch();
+  if (!U.steps) return finishUpgrade(o);
+  toast(`${T.name}开始升级：点它施工 ${U.steps} 次（每次 1 体力），施工时照常工作`); refreshCard();
+}
+function upgradeStep(o){
+  const T=TYPES[o.t], U=T.up[facLevel(o)-1]; if (!U){ delete o.up; return; }
+  if (!spendEnergy(o)) return;
+  o.up++; addXP(1); puff(o);
+  if (o.up>=U.steps) finishUpgrade(o); else float(o,`升级施工 ${o.up}/${U.steps}`,COL.xp);
+  touch(); refreshCard();
+}
+function finishUpgrade(o){
+  const T=TYPES[o.t], U=T.up[facLevel(o)-1]; delete o.up; o.lv=facLevel(o)+1; S.stats.facUp=(S.stats.facUp||0)+1;
+  addXP(U.xp||0); puff(o); float(o,`${o.lv} 级${T.name}`,'#2F5FA8',-20); burst();
+  const what = T.svc==='safety' ? `能抓 ${o.lv} 级${CASES.thief[o.lv-1].name}了` : `能治 ${o.lv} 级${CASES.patient[o.lv-1].name}了，每天 ${facStat(o,'beds')} 张病床`;
+  toast(`${T.name}升到 ${o.lv} 级！覆盖 ${svcR(o)} 格，${what}`); touch(); refreshCard();
 }
 
 /* ================= neighbors & gifts ================= */
@@ -4682,6 +5151,7 @@ function tap(sx,sy,ptype){
   }
   if (mode==='road'){ paintRoad(tl); return; }
   if (mode==='expand'){ expandTap(tl); return; }
+  if (mode==='select'){ const h=caseAt(sx,sy); if (h){ if (h.edge) lookAtCase(h.p); else tapCase(h.p); return; } }
   const o=pickObj(w.x,w.y);
   if (mode==='move'){ if (o) startMove(o); return; }
   if (mode==='demolish'){ if (o) openCard(o,true); return; }
@@ -4750,7 +5220,7 @@ function drawSheet(){
     const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。<br>标着「低层」的房子房租更高：装饰加成翻倍（最多 +${LOW_DECOR_CAP}%），离海或江 ${VIEW_R} 格内再 +${VIEW_BONUS}%。高楼人口多，低层赚钱多。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
       : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
-      : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治生病的居民。</p>`
+      : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治路上生病的居民。派出所、诊所和医院还能升级：等级越高，覆盖越大，能对付的小偷和病人等级也越高。</p>`
       : `<p class="note">装饰让周围 ${DECOR_RADIUS} 格内的住宅和商店收入提高，最多叠加到 +${DECOR_CAP}%。地标让全镇收入提高，每样只能建一座。</p>`;
     body.innerHTML = note + `<div class="grid">${ks.map(k=>{ const T=TYPES[k], have=T.unique&&S.objs.some(o=>o.t===k), locked=S.level<T.lv||have, poor=S.coins<T.cost;
       return `<button class="item${locked?' locked':''}" data-buy="${k}" ${locked?'aria-disabled="true"':''}>${locked?`<span class="lock">${have?'已建':T.lv+' 级'}</span>`:''}<img alt="" src="${preview(k)}"><span class="nm">${T.name}</span><span class="st">${statLine(k)}</span><span class="cost${poor?' no':''}">${coinIc}${fmtNum(T.cost)}<span style="font-weight:700;color:var(--muted);font-size:11px;margin-left:auto">${T.w}×${T.h}</span></span></button>`; }).join('')}</div>`;
@@ -4801,7 +5271,7 @@ function statLine(k){
   const T=TYPES[k];
   if (T.cat==='house') return `${T.low?'低层 · ':''}人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
   if (T.cat==='shop') return `进货 ${T.goods} 货物 · 卖得 ${T.income}/${fmtTime(T.time)}`;
-  if (T.cat==='public') return `人口上限 +${T.cap}${T.svc?` · ${SVC[T.svc]} ${T.R} 格`:''}`;
+  if (T.cat==='public') return `人口上限 +${T.cap}${T.svc?` · ${SVC[T.svc]} ${T.R} 格`:''}${T.up?` · 可升到 ${facMax(T)} 级`:''}`;
   if (T.cat==='decor') return `附近收入 +${T.bonus}%`;
   if (T.cat==='landmark') return `全镇收入 +${T.town}% · 限建 1 座`;
  
@@ -4815,10 +5285,25 @@ function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new Text
 let cardId=null, cardDemo=false, cardExpand=null;
 function bonusLine(o){
   const dec=decorBonus(o), sv=servicesOf(o), tb=townBonus();
-  const svc=Object.keys(SVC).map(k=>`<span class="${sv[k]?'':'off'}">${SVC[k]}${sv[k]?'✓':'✗'}</span>`).join(' ');
+  const svc=Object.keys(SVC).map(k=>{ const L=sv[k]&&(k==='safety'||k==='health')?svcLevel(o,k):0; return `<span class="${sv[k]?'':'off'}">${SVC[k]}${sv[k]?'✓':'✗'}${L?`<small>${L}级</small>`:''}</span>`; }).join(' ');
   const T=TYPES[o.t], vb=viewBonus(o);
   const sb=starBonus(o);
   return `服务 ${svc} · 加成：装饰 +${dec}%${T.low?'（低层住宅翻倍）':''}${vb?` · 水景 +${vb}%`:''} · 服务 +${SVC_BONUS*Object.keys(sv).length}%${tb?` · 地标 +${tb}%`:''}${sb?` · 星级 +${sb}%`:''}`;
+}
+// police station / clinic / hospital: its level, what it can handle, and the next upgrade
+function facLevelLine(o){
+  const T=TYPES[o.t], l=facLevel(o), mx=facMax(T), h=T.svc==='health', C=CASES[h?'patient':'thief'];
+  const names=C.slice(0,l).map((c,i)=>`<span class="lvc" style="background:${LV_COL[i]}">${i+1} 级${c.name}</span>`).join(' ');
+  return `等级 <span class="pips${h?' h':''}">${'●'.repeat(l)}<span>${'●'.repeat(mx-l)}</span></span> <b>${l}</b>/${mx} · ${h?'能治':'能抓'} ${names}`;
+}
+function facUpgradeUI(o,lines,acts){
+  const T=TYPES[o.t], l=facLevel(o), U=T.up[l-1], h=T.svc==='health';
+  if (!U){ lines.push('<b>已经是最高级</b>'); return; }
+  const what=`覆盖 ${U.R??svcR(o)} 格${U.beds?` · ${U.beds} 张病床`:''} · 人口上限 +${U.cap??facStat(o,'cap')} · ${h?'能治':'能抓'} ${l+1} 级${CASES[h?'patient':'thief'][l].name}`;
+  if (o.up!=null){ lines.push(`升到 ${l+1} 级：施工 <b>${o.up}/${U.steps}</b>，每次 1 体力（施工时照常工作）`); acts.push(`<button class="btn" data-act="upStep">${boltIc}升级施工</button>`); return; }
+  const okL=S.level>=U.lv, okC=S.coins>=U.coins;
+  lines.push(`升到 <b>${l+1} 级</b>：${what}<br><span class="${okL?'':'warn'}">${U.lv} 级可升</span> · <span class="${okC?'':'warn'}">${fmtNum(U.coins)} 金币</span> · 施工 ${U.steps} 次`);
+  acts.push(`<button class="btn sun" data-act="upgrade" ${okL&&okC?'':'disabled'}>${coinIc}升级到 ${l+1} 级</button>`);
 }
 function openCard(o,demo){ cardId=o.id; cardDemo=!!demo; cardExpand=null; renderCard(); }
 function openExpandCard(bx,by){ cardId=null; cardExpand={bx,by}; renderCard(); }
@@ -4865,8 +5350,11 @@ function renderCard(){
       if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(witherAfter(C)-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
       if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
   } else if (T.cat==='public' || T.cat==='special'){
-    lines.push(`人口上限 <b>+${T.cap}</b>`);
-    if (T.svc) lines.push(`覆盖周围 <b>${T.R}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?'，不会来小偷':''}${T.beds?`；每天能救治 ${T.beds} 位病人`:''}`);
+    const l=facLevel(o);
+    if (T.up) lines.push(facLevelLine(o));
+    lines.push(`人口上限 <b>+${facStat(o,'cap')}</b>`);
+    if (T.svc) lines.push(`覆盖周围 <b>${svcR(o)}</b> 格（地图上的蓝框）：${SVC[T.svc]}，收入 +${SVC_BONUS}%${T.svc==='safety'?`；${l} 级以下的小偷不敢来`:''}${T.beds?`；每天能救治 <b>${facStat(o,'beds')}</b> 位病人（全镇今天还剩 ${Math.max(0,medLeft())} 位）`:''}`);
+    if (T.up) facUpgradeUI(o,lines,acts);
     if (T.cat==='special') lines.push('小镇的中心');
   } else if (T.cat==='fixed'){
     const F=FACILITIES[o.t]; lines.push(F.desc);
@@ -4889,10 +5377,10 @@ function renderCard(){
   if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
   if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare){
-    const back=o.t==='road'?5:Math.floor((T.cost||0)*0.5);
+    const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
     acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
   }
-  el.innerHTML=`<div class="ch"><h4>${T.name}</h4><span class="cat">${CAT[T.cat]}</span><button class="x" data-act="closeCard" aria-label="关闭">✕</button></div>${lines.map(l=>`<div class="ln">${l}</div>`).join('')}<div class="acts">${acts.join('')}</div>`;
+  el.innerHTML=`<div class="ch"><h4>${T.name}${T.up&&built?`<span class="lvtag${T.svc==='health'?' h':''}">${facLevel(o)} 级</span>`:''}</h4><span class="cat">${CAT[T.cat]}</span><button class="x" data-act="closeCard" aria-label="关闭">✕</button></div>${lines.map(l=>`<div class="ln">${l}</div>`).join('')}<div class="acts">${acts.join('')}</div>`;
   el.hidden=false;
 }
 
@@ -5242,6 +5730,8 @@ document.addEventListener('click',e=>{
     case 'cancelMode': return setMode('select');
     case 'confirmPlace': return confirmPlace();
     case 'build': return o && buildStep(o);
+    case 'upgrade': return o && startUpgrade(o);
+    case 'upStep': return o && upgradeStep(o);
     case 'collect': return o && collectRent(o);
     case 'stock': return o && stockShop(o);
     case 'collectShop': return o && collectShop(o);
@@ -5292,7 +5782,7 @@ function frame(ts){
   const dt=Math.min(0.1,(ts-last)/1000); last=ts;
   regen();
   if (!reduceMotion) for (const c of clouds){ c.x+=c.v*dt; if (c.x>W+80){ c.x=-80; c.y=40+Math.random()*Math.max(120,H*0.5); } }
-  updateCars(dt);
+  updateCars(dt); updatePeds(dt);
   render(ts/1000);
   uiT+=dt; saveT+=dt; dayT+=dt;
   if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); }
@@ -5313,7 +5803,7 @@ function renderCardLive(){ // re-render only when the countdown text would chang
 function bootWorld(){
   groundGen++;
   HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
-  cars=[]; carWorld=null; mode='select'; placing=null; ghost=null; closeCard();
+  cars=[]; carWorld=null; peds=[]; pedWorld=null; EV.thief=null; EV.patient=null; mode='select'; placing=null; ghost=null; closeCard();
   centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD();
 }
 function start(){

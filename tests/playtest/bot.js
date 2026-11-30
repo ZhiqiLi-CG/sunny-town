@@ -32,7 +32,7 @@
       if (needRoad && !adjRoad(t, x, y)) continue;
       if (D.cat === 'house' && !!D.low !== lowZone(t, x, y) && S().level >= 4) continue;
       const dist = Math.abs(x + D.w / 2 - CX) + Math.abs(y + D.h / 2 - CY);
-      const sc = (t === 'farm' ? -dist : dist) + bl.length * 4 - (D.low && view(t, x, y) ? 30 : 0);
+      const sc = (t === 'farm' || T[t].up ? -dist : dist) + bl.length * 4 - (D.low && view(t, x, y) ? 30 : 0);
       if (sc < bs) { bs = sc; best = { x, y, wild: bl }; } }
     return best; }
   function canAfford(t) { const D = T[t];
@@ -64,7 +64,26 @@
   function construct() {
     const rank = { public: 0, house: 1, shop: 2 };
     const todo = S().objs.filter(o => !built(o)).sort((a, b) => rank[T[a.t].cat] - rank[T[b.t].cat]);
-    for (const o of todo) while (!built(o) && S().energy >= 1) G.buildStep(o); }
+    for (const o of todo) while (!built(o) && S().energy >= 1) G.buildStep(o);
+    if (G.upgradeStep) for (const o of S().objs.filter(o => o.up != null)) while (o.up != null && S().energy >= 1) G.upgradeStep(o); }
+  // police and health: a police station once thieves come, a clinic early; upgrade them (and hospitals) when rich enough
+  function services() {
+    if (!G.startUpgrade) return false;
+    const has = t => S().objs.some(o => o.t === t);
+    const swap = t => {   // put it where a cheap 2x2 public building stands (a park), so it takes no land from houses
+      const old = S().objs.find(o => T[o.t].cat === 'public' && !T[o.t].up && T[o.t].w === T[t].w && T[o.t].cost < T[t].cost && built(o)); if (!old) return false;
+      const { x, y } = old; G.demolish(old); S().coins -= T[t].cost; log.spent += T[t].cost; G.addObj(t, x, y); return true; };
+    for (const t of ['police', 'clinic']) if (S().level >= T[t].lv && !has(t) && S().coins >= T[t].cost * 2 && (swap(t) || (freeTiles() > 24 && place(t)))) return true;
+    for (const o of S().objs) { const D = T[o.t]; if (!D.up || !built(o) || o.up != null) continue;
+      const U = D.up[(o.lv || 1) - 1]; if (!U || S().level < U.lv || S().coins < U.coins * 3) continue;
+      G.startUpgrade(o); log.facUp = (log.facUp || 0) + 1; return true; }
+    return false; }
+  function cases() {   // tap the thief and the patient on the street (as soon as they show up, like an attentive player)
+    if (!G.tapCase || !G.tickEvents) return;
+    G.tickEvents();
+    for (const k of ['thief', 'patient']) { const p = G.EV[k]; if (!p || !p.kind) continue;
+      const seen = log.seen || (log.seen = {}); seen[k + p.k] = (seen[k + p.k] || 0) + 1;
+      G.tapCase(p); if (p.kind) { const m = log.cantHandle || (log.cantHandle = {}); m[k + p.k] = (m[k + p.k] || 0) + 1; } } }
   function claim() { let q = -1; while (S().q !== q) { q = S().q; G.claimQuest(); } }
   // crop choice: R = minutes left in this session (incl. now), gap = minutes until the next session starts after this one ends
   function plantAll(R, gap) {
@@ -98,7 +117,7 @@
     const u = unlocked(list); if (!u.length) return false;
     for (const top of [...u].reverse()) {
       const D = T[top]; if (S().coins < D.cost * 1.5) continue;
-      const cand = S().objs.filter(o => list.includes(o.t) && built(o) && T[o.t].w === D.w && T[o.t].cost * 3 <= D.cost && (D.cat !== 'house' || !!D.low === lowZone(o.t, o.x, o.y))).sort((a, b) => T[a.t].cost - T[b.t].cost)[0];
+      const cand = S().objs.filter(o => list.includes(o.t) && !T[o.t].up && built(o) && T[o.t].w === D.w && T[o.t].cost * 3 <= D.cost && (D.cat !== 'house' || !!D.low === lowZone(o.t, o.x, o.y))).sort((a, b) => T[a.t].cost - T[b.t].cost)[0];
       if (!cand) continue;
       if (D.pop) { const ps = G.popStats(); if (ps.planned - (T[cand.t].pop || 0) + D.pop > ps.cap) continue; }
       const { x, y } = cand; G.demolish(cand); log.demolished++;
@@ -117,7 +136,7 @@
         if (needRoad && !adjRoad(top, x, y)) continue;
         let cost = 0, ok = true;
         for (const o of occ) { const O = T[o.t];
-          if (O.cat === 'special' || O.cat === 'fixed' || O.cat === 'road' || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && (O.cat !== D.cat || O.cost * 2 >= D.cost)) || (O.cat === 'house' && !!O.low !== !!D.low) || !built(o)) { ok = false; break; }
+          if (O.cat === 'special' || O.cat === 'fixed' || O.cat === 'road' || O.up || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && (O.cat !== D.cat || O.cost * 2 >= D.cost)) || (O.cat === 'house' && !!O.low !== !!D.low) || !built(o)) { ok = false; break; }
           cost += O.cost || 1; }
         if (!ok || !occ.length) continue;
         if (D.pop) { const ps = G.popStats(); const lost = occ.reduce((a, o) => a + (T[o.t].pop || 0), 0); if (ps.planned - lost + D.pop > ps.cap) continue; }
@@ -159,8 +178,8 @@
       const shops = S().objs.filter(o => T[o.t].cat === 'shop').length, houses = S().objs.filter(o => T[o.t].cat === 'house').length;
       const farms = S().objs.filter(o => o.t === 'farm').length;
       const demand = S().objs.filter(o => T[o.t].cat === 'shop').reduce((a, o) => a + T[o.t].goods, 0);
-      let did = false;
-      if (farms < 2 || (farms < 60 && S().goods < demand && farms * 1.2 < shops + 2)) did = place('farm');
+      let did = services();
+      if (!did && farms < 2 || (farms < 60 && S().goods < demand && farms * 1.2 < shops + 2)) did = place('farm');
       if (!did && ps.cap - ps.planned < T[topHouse].pop) did = chooseTop(PUBS) || upgrade(PUBS) || consolidate(PUBS);
       if (!did && shops * 2 < houses) did = chooseTop(SHOPS);
       if (!did) did = chooseHouse();
@@ -176,7 +195,7 @@
       G.regen(); tickNo++;
       const d = new Date(Date.now()).toDateString();
       if (d !== lastDay) { lastDay = d; G.resetNbDay(); takeGifts(); helpNpcs(); }
-      if (G.EV) for (const k of ['thief', 'patient']) { const e = G.EV[k]; const o = e && G.HW.byId.get(e.id); if (o) G.interact(o); }
+      cases();
       collectAll(); claim(); stockShops(); construct(); plantAll(R, gap);
       if (tickNo % 3 === 0 || R <= 1) { plan(); construct(); stockShops(); plantAll(R, gap); claim(); }
       G.closeModal();
@@ -185,7 +204,8 @@
       const ps = G.popStats(), c = G.expandCost(), cnt = {};
       for (const o of S().objs) { const D = T[o.t]; if (D.cat === 'wild' || D.cat === 'road') continue; cnt[o.t] = (cnt[o.t] || 0) + 1; }
       const value = S().objs.reduce((a, o) => a + (T[o.t].cost || 0), 0);
-      return { level: S().level, coins: Math.floor(S().coins), goods: Math.floor(S().goods), pop: ps.pop, cap: ps.cap, stars: G.starsOf(ps.pop),
+      const fac = S().objs.filter(o => T[o.t].up).map(o => o.t[0] + (o.lv || 1)).join('');
+      return { fac, thief: S().stats.thief, heal: S().stats.heal, level: S().level, coins: Math.floor(S().coins), goods: Math.floor(S().goods), pop: ps.pop, cap: ps.cap, stars: G.starsOf(ps.pop),
         blocks: S().owned.filter(Boolean).length, nextExp: c, quest: S().q, value, free: freeTiles(), cnt,
         wild: S().objs.filter(o => T[o.t].cat === 'wild').length };
     },

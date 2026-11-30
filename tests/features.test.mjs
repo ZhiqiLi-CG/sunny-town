@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -116,27 +116,88 @@ ok(r === false, 'harbour stays locked until its land is bought');
 r = await ev(() => { const s = { objs: [{ id: 1, t: 'cabin', x: 33, y: 20, b: 2 }, { id: 2, t: 'tree', x: 10, y: 9 }, { id: 3, t: 'cabin', x: 7, y: 14, b: 2 }, { id: 4, t: 'cabin', x: 20, y: 20, b: 2 }], owned: Array(36).fill(true), coins: 0, nid: 5, inv: {} };
   const m = __g.migrate(s); return { coins: m.coins, inv: m.inv, kinds: m.objs.map(o => o.t).sort().join(','), fixed: m.objs.filter(o => __g.TYPES[o.t].cat === 'fixed').length }; });
 ok(r.coins === 200 && r.inv.tree === 1 && r.fixed === 4 && r.kinds.split(',').filter(k => k === 'cabin').length === 1, 'old save fitted to terrain: ' + JSON.stringify(r));
-// ---- thief
-r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const th = __g.EV.thief; const o = th && __g.HW.byId.get(th.id); return { th: !!th, safe: o ? !!__g.servicesOf(o).safety : null, bub: o ? __g.bubbleKind(__g.HW, o, Date.now(), null) : null, id: th && th.id }; });
-ok(r.th && r.safe === false && r.bub === 'thief', 'thief appears on an unprotected building: ' + JSON.stringify(r));
-await pg.waitForTimeout(400); await ev(id => { __g.centerOn(50, 47); __g.cam.z = 0.8; }, 0); await pg.waitForTimeout(300);
-await pg.screenshot({ path: `${OUT}/f3_thief.png` });
-c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
-ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.S.stats.thief) === 1 && !(await ev(() => __g.EV.thief)), 'tapping catches the thief');
-r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; return __g.EV.thief && __g.EV.thief.id; });
-c0 = await ev(() => __g.S.coins); await ev(() => { window.__adv(31000); __g.tickEvents(); });
-ok(c0 - await ev(() => __g.S.coins) === 20 + 20 * 15, 'an uncaught thief steals 320 at level 20');
-// all covered → no thief
-r = await ev(() => { const live = __g.S.objs.filter(o => ['house', 'shop'].includes(__g.TYPES[o.t].cat)); const R = Math.random; Math.random = () => 0.1; const sv = __g.servicesOf; let spawned = false;
-  // pretend everything is covered by a police station
-  for (const o of live) if (!sv(o).safety) { __g.S.objs.splice(__g.S.objs.indexOf(o), 1); }
-  __g.bootWorld(); __g.EV.next = Date.now() - 1; __g.EV.thief = null; __g.tickEvents(); spawned = !!__g.EV.thief; Math.random = R; return spawned; });
-ok(r === false, 'no thief when every house and shop is covered by police');
-// ---- patients
-r = await ev(() => { __g.EV.patient = null; const R = Math.random; Math.random = () => 0.9; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const p = __g.EV.patient; return { p: !!p, id: p && p.id, left: __g.medLeft() }; });
-ok(r.p && r.left === 3, 'patient appears when a clinic exists: ' + JSON.stringify(r));
-c0 = await ev(() => __g.S.coins); await ev(id => __g.interact(__g.HW.byId.get(id)), r.id);
-ok(await ev(() => __g.S.coins) > c0 && await ev(() => __g.medLeft()) === 2 && await ev(() => __g.S.stats.heal) === 1, 'treating a patient pays and uses a bed');
+// ---- pedestrians: on the pavement of the roads, more of them in a bigger town, also in a friend's town
+const onPavement = `(p=>{ const [x,y]=__g.pedXY(p), fx=x-Math.floor(x), fy=y-Math.floor(y), road=__g.HW.grid[Math.floor(y)*66+Math.floor(x)];
+  const R=__g.HW.byId.get(road); return !!R && R.t==='road' && (fx<0.14||fx>0.86||fy<0.14||fy>0.86); })`;
+r = await ev(f => { const g = __g, ok = eval(f); g.updatePeds(1.1);
+  for (let i = 0; i < 300; i++) g.updatePeds(0.05);
+  const ps = g.peds; return { n: ps.length, target: g.pedTarget(g.HW), pave: ps.filter(ok).length, kinds: new Set(ps.map(p => p.L.id)).size }; }, onPavement);
+ok(r.n === r.target && r.n >= 20 && r.pave === r.n && r.kinds >= 10, 'walkers fill the streets, all on the pavement: ' + JSON.stringify(r));
+r = await ev(() => { const g = __g, w = g.HW;
+  return { full: g.pedTarget(w), fewerRoads: g.pedTarget({ objs: w.objs, roads: w.roads.filter(o => o.y !== 52) }), noPop: g.pedTarget({ objs: [], roads: w.roads }) }; });
+ok(r.full > r.fewerRoads && r.full > r.noPop, 'more roads and more people → more walkers: ' + JSON.stringify(r));
+await ev(() => { __g.closeModal(); __g.centerOn(46, 44); __g.cam.z = 2.2; }); await pg.waitForTimeout(700);
+await pg.screenshot({ path: `${OUT}/p1_pedestrians.png`, clip: { x: 340, y: 200, width: 600, height: 400 } });
+r = await ev(() => { const g = __g; g.showTown(g.nbWorld('zhen')); g.updatePeds(1.1); const n = g.peds.length, away = g.pedWorld !== g.HW; g.goHome(); g.updatePeds(1.1); return { n, away, home: g.peds.length }; });
+ok(r.n > 0 && r.away && r.home > 0, 'walkers in a friend\'s town too: ' + JSON.stringify(r));
+// ---- police levels: an upgrade costs coins and construction steps, widens the coverage
+r = await ev(id => { const g = __g, o = g.HW.byId.get(id), S = g.S, c0 = S.coins; S.energy = 99; const lv0 = g.facLevel(o), R0 = g.svcR(o);
+  g.startUpgrade(o); const paid = c0 - S.coins, up = o.up; let steps = 0; while (o.up != null && steps < 20) { g.upgradeStep(o); steps++; }
+  return { lv0, R0, paid, up, steps, lv: g.facLevel(o), R: g.svcR(o), cap: g.facStat(o, 'cap'), paidFor: g.paidFor(o) }; }, pol.id);
+ok(r.lv0 === 1 && r.R0 === 5 && r.paid === 4000 && r.up === 0 && r.steps === 4 && r.lv === 2 && r.R === 6 && r.cap === 90 && r.paidFor === 5500, 'police station upgraded to level 2: ' + JSON.stringify(r));
+r = await ev(([a, b]) => { const g = __g; return { near: g.svcLevel(g.HW.byId.get(a), 'safety'), far: g.svcLevel(g.HW.byId.get(b), 'safety') }; }, [hNear.id, hFar.id]);
+ok(r.near === 2 && r.far === 0, 'coverage carries the level: ' + JSON.stringify(r));
+await ev(id => { __g.centerOn(43, 46); __g.cam.z = 1.6; __g.openCard(__g.HW.byId.get(id)); }, pol.id); await pg.waitForTimeout(500);
+const pcard = await pg.textContent('#card');
+ok(/2 级/.test(pcard) && /升级到 3 级/.test(pcard) && /窃贼/.test(pcard), 'police card shows the level and the next upgrade: ' + pcard.slice(0, 160));
+await pg.screenshot({ path: `${OUT}/l1_police_card.png` });
+// ---- thieves walk the streets; higher levels need police of that level
+await ev(() => { __g.closeCard(); __g.EV.thief = null; __g.EV.patient = null; });
+r = await ev(f => { const g = __g, ok = eval(f), R = Math.random; Math.random = () => 0.1; g.EV.next = Date.now() - 1; g.tickEvents(); Math.random = R;
+  const p = g.EV.thief; if (!p) return null; const o = g.HW.byId.get(p.home); for (let i = 0; i < 40; i++) g.updatePeds(0.1);
+  return { k: p.k, kind: p.kind, safe: g.svcLevel(o, 'safety'), pave: ok(p) }; }, onPavement);
+ok(r && r.kind === 'thief' && r.k === 1 && r.safe < 1 && r.pave, 'a level-1 thief walks to an unprotected building: ' + JSON.stringify(r));
+await ev(() => { const [x, y] = __g.pedXY(__g.EV.thief); __g.centerOn(x, y); __g.cam.z = 1.6; }); await pg.waitForTimeout(300);
+await pg.screenshot({ path: `${OUT}/t1_thief.png` });
+const tscr = await ev(() => { const [x, y] = __g.pedXY(__g.EV.thief), q = [(x - y) * 32, (x + y) * 16], c = __g.cam; return [(q[0] - c.x) * c.z + 640, (q[1] - 7 - c.y) * c.z + 400]; });
+c0 = await ev(() => __g.S.coins); await pg.mouse.click(tscr[0], tscr[1]); await pg.waitForTimeout(100);
+ok(await ev(() => __g.S.coins) - c0 === 40 + 20 * 12 && await ev(() => __g.S.stats.thief) === 1, 'tapping the thief on the street catches him');
+await pg.waitForTimeout(1400); ok(!(await ev(() => __g.EV.thief)), 'the caught thief is taken away');
+// not caught in time: he breaks in and steals
+r = await ev(() => { const g = __g, h = g.S.objs.find(o => g.TYPES[o.t].cat === 'house' && g.svcLevel(o, 'safety') < 1); g.spawnThief(1, h); return !!g.EV.thief; });
+c0 = await ev(() => __g.S.coins); await ev(() => { window.__adv(41000); __g.tickEvents(); });
+ok(r && c0 - await ev(() => __g.S.coins) === 20 + 20 * 15, 'an uncaught thief steals 320 at level 20');
+await ev(() => { for (let i = 0; i < 40; i++) __g.updatePeds(0.1); });
+ok(!(await ev(() => __g.EV.thief)), 'and runs away');
+r = await ev(() => { const g = __g; g.spawnThief(2, g.S.objs.find(b => g.TYPES[b.t].cat === 'house' && g.svcLevel(b, 'safety') < 2)); const p = g.EV.thief, c = g.S.coins;
+  g.tapCase(p); return { k: p.k, caught: !p.kind, gain: g.S.coins - c }; });
+ok(r.k === 2 && r.caught && r.gain === 3 * (40 + 20 * 12), 'a level-2 station catches a level-2 burglar for 3x the reward: ' + JSON.stringify(r));
+await ev(() => { for (let i = 0; i < 30; i++) __g.updatePeds(0.1); });
+r = await ev(() => { const g = __g; g.spawnThief(3, g.S.objs.find(b => g.TYPES[b.t].cat === 'house' && g.svcLevel(b, 'safety') < 3)); const p = g.EV.thief, c = g.S.coins;
+  g.tapCase(p); return { caught: !p.kind, gain: g.S.coins - c, still: !!g.EV.thief, card: !document.getElementById('card').hidden }; });
+ok(!r.caught && r.gain === 0 && r.still && r.card, 'a level-3 master thief needs a level-3 station (its card opens): ' + JSON.stringify(r));
+await pg.screenshot({ path: `${OUT}/t2_thief_too_strong.png` });
+r = await ev(id => { const g = __g, o = g.HW.byId.get(id); g.S.energy = 99; g.startUpgrade(o); while (o.up != null) g.upgradeStep(o); const p = g.EV.thief, c = g.S.coins; g.tapCase(p); return { lv: g.facLevel(o), caught: !p.kind, gain: g.S.coins - c, max: g.S.stats.thiefMax }; }, pol.id);
+ok(r.lv === 3 && r.caught && r.gain === 7 * (40 + 20 * 12) && r.max === 3, 'a level-3 station catches him for 7x: ' + JSON.stringify(r));
+await ev(() => { for (let i = 0; i < 40; i++) __g.updatePeds(0.1); __g.EV.thief = null; __g.closeCard(); });
+r = await ev(() => { const g = __g, live = g.S.objs.filter(o => ['house', 'shop'].includes(g.TYPES[o.t].cat)), R = Math.random; Math.random = () => 0.1;
+  for (const o of live) if (g.svcLevel(o, 'safety') < 3) g.S.objs.splice(g.S.objs.indexOf(o), 1);
+  g.bootWorld(); g.EV.next = Date.now() - 1; g.EV.thief = null; g.tickEvents(); const spawned = !!g.EV.thief; Math.random = R; return spawned; });
+ok(r === false, 'no thief when every house and shop is covered by a level-3 police station');
+// ---- patients walk the streets; higher levels need a clinic or hospital of that level
+r = await ev(() => { const g = __g; g.EV.patient = null; const R = Math.random; Math.random = () => 0.9; g.EV.next = Date.now() - 1; g.tickEvents(); Math.random = R; const p = g.EV.patient; return { p: !!p, kind: p && p.kind, left: g.medLeft() }; });
+ok(r.p && r.kind === 'patient' && r.left === 3, 'a patient appears on the street when a clinic exists: ' + JSON.stringify(r));
+r = await ev(() => { const g = __g; g.EV.patient = null; g.spawnPatient(1, g.S.objs.find(o => g.TYPES[o.t].cat === 'house')); const p = g.EV.patient, c = g.S.coins; g.tapCase(p);
+  return { gain: g.S.coins - c, left: g.medLeft(), heal: g.S.stats.heal, healthy: !p.kind && !p.L.ill, cleared: !g.EV.patient }; });
+ok(r.gain === 25 + 20 * 8 && r.left === 2 && r.heal === 1 && r.healthy && r.cleared, 'treating a patient pays, uses a bed, and he walks on healthy: ' + JSON.stringify(r));
+r = await ev(() => { const g = __g; g.spawnPatient(2, g.S.objs.find(o => g.TYPES[o.t].cat === 'house')); const p = g.EV.patient, c = g.S.coins; g.tapCase(p);
+  const before = { gain: g.S.coins - c, still: !!g.EV.patient };
+  const cl = g.S.objs.find(o => o.t === 'clinic'); g.S.energy = 99; g.startUpgrade(cl); while (cl.up != null) g.upgradeStep(cl);
+  const c2 = g.S.coins; g.tapCase(p); return { before, lv: g.facLevel(cl), beds: g.facStat(cl, 'beds'), gain: g.S.coins - c2, healMax: g.S.stats.healMax }; });
+ok(!r.before.gain && r.before.still && r.lv === 2 && r.beds === 5 && r.gain === 3 * (25 + 20 * 8) && r.healMax === 2, 'a level-2 fever needs a level-2 clinic: ' + JSON.stringify(r));
+await ev(() => { __g.closeCard(); __g.spawnPatient(3, __g.S.objs.find(o => __g.TYPES[o.t].cat === 'house')); for (let i = 0; i < 30; i++) __g.updatePeds(0.1); const [x, y] = __g.pedXY(__g.EV.patient); __g.centerOn(x, y); __g.cam.z = 2.2; });
+await pg.waitForTimeout(400); await pg.screenshot({ path: `${OUT}/t3_patient.png`, clip: { x: 340, y: 200, width: 600, height: 400 } });
+// off screen: a marker at the edge of the screen; tapping it brings the camera there
+await ev(() => { const [x, y] = __g.pedXY(__g.EV.patient); __g.centerOn(x - 14, y + 14); __g.cam.z = 1; }); await pg.waitForTimeout(300);
+r = await ev(() => __g.edgeMarks.map(m => [m.x, m.y]));
+ok(r.length === 1, 'an off-screen patient gets a marker at the screen edge: ' + JSON.stringify(r));
+await pg.screenshot({ path: `${OUT}/t4_edge_marker.png` });
+if (r.length) { await pg.mouse.click(r[0][0], r[0][1]); await pg.waitForTimeout(200); ok((await ev(() => __g.edgeMarks.length)) === 0, 'tapping the marker brings the patient on screen'); }
+await ev(() => { __g.EV.patient = null; });
+// ---- old saves: facility levels
+r = await ev(() => { const m = __g.migrate({ objs: [{ id: 1, t: 'police', x: 44, y: 44, b: 3 }, { id: 2, t: 'hospital', x: 50, y: 44, b: 6, lv: 9, up: 2 }, { id: 3, t: 'clinic', x: 47, y: 44, b: 3, lv: 2, up: 1 }], owned: Array(121).fill(true), coins: 0, nid: 4, mapv: 3, stats: { thief: 3 } });
+  const by = t => m.objs.find(o => o.t === t); return { p: by('police').lv, h: by('hospital').lv, hu: by('hospital').up, c: by('clinic').lv, cu: by('clinic').up, st: [m.stats.thief, m.stats.thiefMax, m.stats.healMax] }; });
+ok(r.p === 1 && r.h === 3 && r.hu === undefined && r.c === 2 && r.cu === undefined && JSON.stringify(r.st) === '[3,0,0]', 'old saves get facility levels: ' + JSON.stringify(r));
 // ---- landmarks
 const ct = await place('clocktower', 42, 49); ok(ct.ok && ct.id, 'clock tower placed');
 ok(await ev(() => __g.townBonus()) === 5, 'clock tower gives +5% town-wide');

@@ -6,7 +6,7 @@ import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const OUT = path.join(OUTROOT, 'highlight'), FR = path.join(OUT, 'frames');
 fs.rmSync(FR, { recursive: true, force: true }); fs.mkdirSync(FR, { recursive: true });
 const FPS = 30, DT = 1000 / FPS, VW_ = 1280, VH_ = 720, DSF = 1.5;
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, buildable, hasView, hash2, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, visit, centerOn, cam, confetti, bootWorld, save, inMap, setMode, setGhost, confirmPlace, unlockFixed, startTrade, sendShip, buyShip, startOil, fixedTap, renderQuest, objTop, topZ, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y, RAIL_X, RAIL_Y0, MOVE_MS, P, clouds, TERR, riverX, floats, puffs,
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, set VW(v){VW=v}, regen, interact, buildStep, collectRent, stockShop, collectShop, plant, harvest, plow, clearWild, addObj, removeObj, paintRoad, demolish, buyBlock, claimQuest, dailyGifts, resetNbDay, nbHelp, nbWorld, helpNeighbor, takeGift, popStats, decorBonus, expandCost, blockAvail, canPlace, connected, isBuilt, cropState, witherAfter, EV, pedXY, spawnThief, spawnPatient, tapCase, svcLevel, buildable, hasView, hash2, starsOf, maxEnergy, xpNeed, shopSpeed, closeModal, closeSheet, goHome, visit, centerOn, cam, confetti, bootWorld, save, inMap, setMode, setGhost, confirmPlace, unlockFixed, startTrade, sendShip, buyShip, startOil, fixedTap, renderQuest, objTop, topZ, TYPES, CROPS, QUESTS, NEIGHBORS, N, NB, BLK, HOME_X, HOME_Y, RAIL_X, RAIL_Y0, MOVE_MS, P, clouds, TERR, riverX, floats, puffs,
   maybeDrop, shopStars, setQuestMin(v){ questMin=v; hudCache.quest=null; renderQuest(); },
   t2s(x,y,z){ const p=P(x,y,z||0); return {x:(p[0]-cam.x)*cam.z+W/2, y:(p[1]-cam.y)*cam.z+H/2}; }};`;
 await serveGame(8880, { hook: HOOK });
@@ -266,15 +266,19 @@ const oil = info.oilrig;
 await ev(() => { const g = __g, o = g.HW.byId.get(g.S.objs.find(o => o.t === 'oilrig').id); g.startOil(o, 'j4'); g.closeSheet(); document.querySelectorAll('#toasts .toast').forEach(e => e.remove()); });
 await shot(3.5, k => [oil.x + 1 - k * 0.6, oil.y + 0.2 - k * 0.4, 1.3 + k * 0.1]);
 
-// 7) a thief! tap it before it runs off; then a sick resident to treat
-const ev2 = await ev(([cx, cy]) => { const g = __g, T = g.TYPES, t = Date.now();
-  const near = g.S.objs.filter(o => g.isBuilt(o) && (T[o.t].cat === 'house' || T[o.t].cat === 'shop') && Math.abs(o.x - cx) < 6 && Math.abs(o.y - cy) < 6);
-  const th = near.find(o => T[o.t].cat === 'shop') || near[0], pa = near.find(o => T[o.t].cat === 'house' && o !== th);
-  g.EV.thief = { id: th.id, until: t + 3600000 }; g.EV.patient = pa ? { id: pa.id, until: t + 3600000 } : null;
-  for (const o of [th, pa]) if (o){ if (T[o.t].cat === 'house') o.r = t + 1e9; else { o.s = 1; o.e = t + 1e9; } }
-  return { th: { id: th.id, x: th.x, y: th.y }, pa: pa && { id: pa.id, x: pa.x, y: pa.y } }; }, [H[0] - 2, H[1] + 1]);
-await shot(4, k => [ev2.th.x + 1, ev2.th.y + 1, 1.35], async i => { if (i === 70) await ev(id => window.__tapObj(__g.HW.byId.get(id)), ev2.th.id); });
-if (ev2.pa) await shot(3.5, k => [ev2.pa.x + 1, ev2.pa.y + 1, 1.35], async i => { if (i === 45) await ev(id => window.__tapObj(__g.HW.byId.get(id)), ev2.pa.id); });
+// 7) a thief walking down the street: tap him before he breaks in; then a sick resident on the pavement to treat
+const ev2 = await ev(([cx, cy]) => { const g = __g, T = g.TYPES, d = o => Math.abs(o.x - cx) + Math.abs(o.y - cy);
+  const live = g.S.objs.filter(o => g.isBuilt(o) && (T[o.t].cat === 'house' || T[o.t].cat === 'shop') && g.connected(g.HW, o)).sort((a, b) => d(a) - d(b));
+  const th = live.find(o => g.svcLevel(o, 'safety') < 1), pa = live.find(o => T[o.t].cat === 'house' && o !== th);
+  if (th && g.spawnThief(1, th)) g.EV.thief.until = Date.now() + 3600000;
+  if (pa && g.spawnPatient(1, pa)) g.EV.patient.until = Date.now() + 3600000;
+  return { th: !!g.EV.thief, pa: !!g.EV.patient }; }, [H[0] - 2, H[1] + 1]);
+// the camera follows the walker; at frame `at` the player taps him
+const follow = async (kind, seconds, at) => { let last = [H[0], H[1]];
+  await shot(seconds, async () => { const q = await ev(k => { const p = __g.EV[k]; return p ? __g.pedXY(p) : null; }, kind); if (q) last = q; return [last[0], last[1], 1.6]; },
+    async i => { if (i === at) await ev(k => { const p = __g.EV[k]; if (!p) return; const [x, y] = __g.pedXY(p); window.__taps.push({ x, y, z: 8, t0: Date.now() }); __g.tapCase(p); }, kind); }); };
+if (ev2.th) await follow('thief', 4.5, 85);
+if (ev2.pa) await follow('patient', 3.5, 50);
 await ev(() => document.querySelectorAll('#toasts .toast').forEach(e => e.remove()));
 
 // 8) visit a friend and help out where the hearts are
