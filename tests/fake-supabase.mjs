@@ -15,7 +15,7 @@ window.supabase={createClient(){ const K='mock.uid', ses=id=>({user:{id,is_anony
    async updateUser(a){ window.__lastAuth=['updateUser',a.email]; return {error:null}; },
    async signInWithOtp(a){ window.__lastAuth=['otp',a.email]; return {error:null}; } },
   async rpc(fn,args){ await new Promise(r=>setTimeout(r,250)); const r=await fetch('/rpc/'+fn,{method:'POST',headers:{'content-type':'application/json','x-uid':localStorage.getItem(K)},body:JSON.stringify(args||{})}); return r.json(); } }; }};`;
-const HOOK = "window.__d={get S(){return S}, set S(v){S=v}, NET, get VW(){return VW}, helpNeighbor, nbHelp, TYPES, visit, goHome, openSheet, renderSheet, get sheetKind(){return sheetKind}, closeModal, dailyGifts, bootWorld, save, addXP, xpNeed};\nstart();\n";
+const HOOK = "window.__d={get S(){return S}, set S(v){S=v}, NET, get VW(){return VW}, helpNeighbor, nbHelp, TYPES, visit, goHome, openSheet, renderSheet, get sheetKind(){return sheetKind}, closeModal, dailyGifts, bootWorld, save, addXP, xpNeed, interact};\nstart();\n";
 const types = {'.css':'text/css','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
 const send = (res, code, body, type = 'application/json') => { res.writeHead(code, {'content-type': type, 'cache-control': 'no-store'}); res.end(body); };
 export const rpcLog = [];

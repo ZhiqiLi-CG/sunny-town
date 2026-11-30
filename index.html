@@ -265,6 +265,13 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 .gl .gl-t{font-size:15px;font-weight:900;fill:var(--ink)} .gl .gl-s{font-size:11px;font-weight:700;fill:var(--muted)}
 .gl .gl-l{font-size:12px;font-weight:800;fill:#4E6153} .gl .gl-a{stroke:#6E7F72;stroke-width:2.2}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
+/* friend help: what a friend's town needs (friends list), the heart on cards and notes */
+.needs{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.need{padding:1px 8px;border-radius:8px;background:#FFF1D2;color:#94630B;font-size:11px;font-weight:800;line-height:1.6}
+.need.w{background:#FDE3DB;color:#B23E22}
+.ava.alert{position:relative}
+.ava.alert::after{content:'!';position:absolute;right:-3px;top:-3px;width:17px;height:17px;border-radius:50%;background:var(--brick);border:2px solid #fff;color:#fff;font:900 11px/13px var(--f-body);text-align:center}
+.hlpc{color:#E8513E;font-weight:900;margin-right:3px}
 </style>
 </head>
 <body>
@@ -473,6 +480,7 @@ function migrate(d){
   out.inv = d.inv||{}; out.gifts = Array.isArray(d.gifts)?d.gifts:[]; out.nb = d.nb&&d.nb.d?d.nb:{day:'',d:{}};
   const mv=d.mapv||1; if (mv<MAPV){ const sh=MAP_SHIFT[mv]; for (const o of out.objs){ o.x+=sh; o.y+=sh; } out.owned=upgradeOwned(d.owned,sh); out.mapv=MAPV; }
   fitTerrain(out); plantLuckyTree(out);
+  if (d.hlp) out.hlp = cleanHelp(d.hlp, out.objs);   // friends' helps waiting on buildings (saves from before have none)
   return out;
 }
 // Fixed facilities belong to the map, not to the save: whatever position a save (or a friend's town) has for one, it
@@ -8039,6 +8047,7 @@ function render(t){
     const bob=reduceMotion?0:Math.sin(t*3+it.o.id)*2.2;
     drawBubble(p[0],p[1]+bob,k,k==='thief'&&!reduceMotion?bs*(1.15+Math.sin(t*10)*0.12):bs);
   }
+  if (w.home && S.hlp) drawHelpBadges(w,t,nowMs,bs,wl,wr,wt,wb);
   if (w.home) for (const p of [EV.thief,EV.patient]) if (caseLive(p)) drawCaseBubble(p,t,nowMs,bs);
   if (w.home && mode==='expand'){
     for (let by=0;by<NB;by++) for (let bx=0;bx<NB;bx++) if (blockAvail(bx,by)){ const p=P(bx*BLK+BLK/2,by*BLK+BLK/2,26); drawBubble(p[0],p[1],'sale',bs*1.2); }
@@ -8824,6 +8833,7 @@ function interact(o){
   if (T.cat==='fixed') return fixedTap(o);
   if (o.t==='luckytree') return openLucky(o);
   if (T.cat==='wild') return clearWild(o);
+  if (S.hlp && S.hlp[o.id] && useHelp(o)) return;   // a friend's help waiting here
   if (T.steps && (o.b||0)<T.steps) return buildStep(o);
   if (o.up!=null && T.up) return upgradeStep(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
@@ -9027,10 +9037,11 @@ function resetNbDay(){ const d=dayKey(); if (S.nb.day!==d){ S.nb={day:d,d:{}}; t
 function nbHelp(id){
   resetNbDay();
   if (!S.nb.d[id]){
-    const w=nbWorld(id), cand=w.objs.filter(o=>['house','shop','farm'].includes(TYPES[o.t].cat));
-    const r=mulberry32(strHash(id+S.nb.day)); const pick=[];
-    while (pick.length<Math.min(5,cand.length)){ const o=cand[Math.floor(r()*cand.length)]; if (!pick.includes(o.id)) pick.push(o.id); }
-    S.nb.d[id]={left:5,targets:pick,done:[]};
+    const w=nbWorld(id), t=Date.now(), held=w.held, cand=w.objs.filter(o=>HELP_CATS.includes(TYPES[o.t].cat) && !(held && held.has(o.id)));
+    const r=mulberry32(strHash(id+S.nb.day)); let pick=[];
+    if (w.nb.real){ const sc=new Map(cand.map(o=>[o.id,(NEED_PRI[needCode(w,o,t)]||0)+r()])); pick=cand.sort((a,b)=>sc.get(b.id)-sc.get(a.id)).slice(0,5).map(o=>o.id); }   // a real friend: what needs help most first
+    else while (pick.length<Math.min(5,cand.length)){ const o=cand[Math.floor(r()*cand.length)]; if (!pick.includes(o.id)) pick.push(o.id); }
+    S.nb.d[id]={left:5,targets:pick,done:[],k:pick.map(i=>needCode(w,w.byId.get(i),t)).join('')};
   }
   return S.nb.d[id];
 }
@@ -9047,28 +9058,154 @@ function rewardHelp(nb,o,h){
   const coins=20+5*S.level; S.coins+=coins; addXP(5); addEnergy(1); S.stats.help++;
   float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o); maybeDrop('help',o);
   const verb=T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子';
-  toast(`你帮${nb.name}${verb}`); touch(); renderVisit();
+  toast(`你帮${nb.name}${verb}${nb.real&&!NET.oldHelp?'，对方点这里时能用上':''}`); touch(); renderVisit();
 }
 function dailyGifts(){
   const d=dayKey(), t=Date.now();
   S.gifts=S.gifts.filter(g=>t-g.at<7*86400000);
   if (S.giftDay===d) return;
   S.giftDay=d;
+  const fresh=[];
   for (const nb of NEIGHBORS){
     const r=Math.random(), want=matsWanted(); let g;
     if (want.length && Math.random()<0.5) g={k:'mat',it:pickOne(want),n:Math.random()<0.3?2:1}; else
     if (r<0.28) g={k:'energy',n:5}; else if (r<0.5) g={k:'coins',n:100+S.level*30}; else if (r<0.68) g={k:'goods',n:20+S.level*3}; else if (r<0.8) g={k:'ticket',n:1};
     else { const fp=feGifts(), pool=fp.length?fp:['tree','flowers','bench','sakura']; g={k:'item',it:pool[Math.floor(Math.random()*pool.length)]}; }
     S.gifts.push({id:S.gid++,from:nb.id,at:t,...g});
-    if (Math.random()<0.4){ const k=1+Math.floor(Math.random()*3); S.gifts.push({id:S.gid++,from:nb.id,at:t,k:'coins',n:k*(10+2*S.level),note:`帮你忙了 ${k} 次`}); }
+    if (Math.random()<0.4){ const n=1+Math.floor(Math.random()*3), k=n-npcHelps(nb,n,fresh);   // helps left on buildings; the rest as coins, as before
+      if (k>0) S.gifts.push({id:S.gid++,from:nb.id,at:t,k:'coins',n:k*(10+2*S.level),note:`帮你忙了 ${k} 次`}); }
   }
-  touch();
+  touch(); if (fresh.length) helpToast(fresh);
 }
 function giftText(g){ return g.k==='energy'?`体力 +${g.n}`:g.k==='coins'?`金币 +${g.n}`:g.k==='goods'?`货物 +${g.n}`:g.k==='ticket'?`抽奖券 +${g.n}`:g.k==='mat'?`建材：${MATERIALS[g.it].name} ×${g.n}`:`装饰：${TYPES[g.it].name}`; }
 function takeGift(id){
   const i=S.gifts.findIndex(g=>g.id===id); if (i<0) return; const g=S.gifts[i];
   if (g.k==='energy') addEnergy(g.n); else if (g.k==='coins') S.coins+=g.n; else if (g.k==='goods') S.goods+=g.n; else if (g.k==='ticket') S.tickets+=g.n; else if (g.k==='mat') S.mats[g.it]=(S.mats[g.it]||0)+g.n; else S.inv[g.it]=(S.inv[g.it]||0)+1;
   S.gifts.splice(i,1); touch();
+}
+
+/* ================= friend help left on buildings ================= */
+// A friend's help (NPC or real) waits on one house, shop or farm of the home town until the owner uses it:
+// S.hlp[building id] = {f: friend id ('lin' or 'u:<uuid>'), n: name (real friends only)}, at most one per building.
+// Tapping that building uses it when it helps: collecting (rent, sales, a ripe crop) pays HELP_BONUS more (coins: at
+// least the old thank-you gift), a construction step costs no energy, a withered crop is saved and harvested in full.
+// Otherwise it keeps waiting. A help that finds no free building becomes the old coin gift in the gift box.
+const HELP_CATS = ['house','shop','farm'], HELP_BONUS = 0.2, HELP_ACTS = ['build','collect','collectShop','harvest','plow'];
+const NEED_PRI = {w:4, r:3, s:3, h:2, b:1};   // which buildings of a real friend get the hearts first
+const helpCoins = () => 10+2*S.level;          // the old thank-you per help
+function helpWho(h){ const nb=NEIGHBORS.find(n=>n.id===h.f); return nb ? {name:nb.name, col:nb.col} : {name:h.n||'一位镇长', col:avaCol(h.f)}; }
+function addHelp(o,f,n){
+  if (!o || !HELP_CATS.includes(TYPES[o.t].cat)) return false;
+  const m=S.hlp||(S.hlp={}); if (m[o.id]) return false;
+  m[o.id]=n?{f,n:String(n).slice(0,12)}:{f}; touch(); return true;
+}
+// a save's helps, kept only on buildings that can hold one
+function cleanHelp(h,objs){
+  const ok=new Set(objs.filter(o=>HELP_CATS.includes(TYPES[o.t].cat)).map(o=>o.id)), out={};
+  if (h && typeof h==='object') for (const k of Object.keys(h)){ const v=h[k];
+    if (ok.has(+k) && v && typeof v.f==='string') out[k]=typeof v.n==='string'?{f:v.f,n:v.n.slice(0,12)}:{f:v.f}; }
+  return out;
+}
+// what the help on o does if the owner taps it at t: 'step', 'take' (collect with the bonus), 'save', or '' (it waits)
+function helpUse(o,t){
+  const T=TYPES[o.t];
+  if (T.steps && (o.b||0)<T.steps) return 'step';
+  if (T.cat==='house') return t>=o.r && connected(HW,o) ? 'take' : '';
+  if (T.cat==='shop') return o.s && t>=o.e ? 'take' : '';
+  if (T.cat==='farm'){ const s=cropState(o,t); return s==='ripe' ? 'take' : s==='wither' ? 'save' : ''; }
+  return '';
+}
+function useHelp(o){
+  const h=S.hlp&&S.hlp[o.id], k=h?helpUse(o,Date.now()):''; if (!k) return false;
+  const T=TYPES[o.t], who=helpWho(h).name; let msg;
+  delete S.hlp[o.id];
+  if (k==='step'){
+    o.b=(o.b||0)+1; addXP(1); puff(o);
+    if (o.b>=T.steps) onBuilt(o); else float(o,`施工 ${o.b}/${T.steps}`,COL.xp);
+    msg=`${who}帮你施工了一次，没花体力`;
+  } else if (k==='save'){ msg=`${who}帮你救回了枯萎的${CROPS[o.c].name}`; harvest(o); }
+  else {
+    const farm=T.cat==='farm', base=farm?CROPS[o.c].goods:Math.round((T.cat==='house'?T.rent:T.income)*(1+incomeBonus(o)/100));
+    const extra=Math.max(farm?2:helpCoins(), Math.round(base*HELP_BONUS));
+    if (farm){ harvest(o); S.goods+=extra; } else { if (T.cat==='house') collectRent(o); else collectShop(o); S.coins+=extra; }
+    float(o,`好友帮忙 +${extra}`,farm?COL.goods:COL.coin,-22);
+    msg=`用上了${who}的帮忙，多收 ${extra} ${farm?'货物':'金币'}`;
+  }
+  toast(msg); touch(); refreshCard(); return true;
+}
+// the help line on a building's card; a withered crop's 犁地 becomes 救回来
+function helpCard(o,lines,acts){
+  const T=TYPES[o.t], k=helpUse(o,Date.now()), pct=Math.round(HELP_BONUS*100);
+  const what=k==='step'?'这次施工不花体力':k==='save'?'能把枯萎的庄稼救回来，照常收获':T.cat==='farm'?`收获时多收 ${pct}% 货物`:`${T.cat==='house'?'收租':'收钱'}时多收 ${pct}%`;
+  lines.push(`<span class="hlpc">♥</span><b>${esc(helpWho(S.hlp[o.id]).name)}帮过忙</b>：${what}${k?'':'，到时候点它就行'}`);
+  if (k==='save') for (let i=0;i<acts.length;i++) if (acts[i].includes('data-act="plow"')) acts[i]='<button class="btn sun" data-act="plow">救回来</button>';
+}
+// an NPC friend leaves up to n helps on random free buildings; returns how many it left
+function npcHelps(nb,n,fresh){
+  const m=S.hlp||{}, cand=S.objs.filter(o=>HELP_CATS.includes(TYPES[o.t].cat) && !m[o.id]);
+  let k=0;
+  for (; k<n && cand.length; k++){ addHelp(cand.splice(Math.floor(Math.random()*cand.length),1)[0], nb.id); fresh.push(nb.name); }
+  return k;
+}
+// a real friend's help from the inbox lands on the building it names, if that building is still there and free
+function takeHelp(m,from,name,fresh){
+  const d=m.data||{}, o=Number.isInteger(d.o) && HW.byId.get(d.o);
+  if (!o || TYPES[o.t].cat!==d.cat || !addHelp(o,from,name)) return false;
+  fresh.push(name); return true;
+}
+// each help shows as the friend's little round avatar with a heart: beside the building's bubble, or in its place.
+// One small sprite per friend (HELP_SPR), so a frame costs one drawImage per help on screen.
+const HELP_SPR = new Map(), HELP_R = 13;
+function helpSprite(h){
+  const who=helpWho(h), ch=Array.from(who.name)[0]||'友', k=who.col+ch; let c=HELP_SPR.get(k); if (c) return c;
+  const ss=clamp(Math.ceil(2*dpr),2,4);   // pixels per unit: sharp up to about 2x zoom
+  c=document.createElement('canvas'); c.width=c.height=2*HELP_R*ss;
+  const keep=ctx; ctx=c.getContext('2d'); ctx.setTransform(ss,0,0,ss,HELP_R*ss,HELP_R*ss);
+  try {
+    disc(0,0,9.5,'#FFFFFF'); disc(0,0,7.8,who.col);
+    ctx.fillStyle='#FFFFFF'; ctx.font="900 9.5px Nunito, 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ch,0,0.6);
+    ctx.translate(7,6.5); disc(0,0,4.6,'#FFFFFF'); ctx.scale(0.42,0.42); ctx.fillStyle='#E8513E';
+    ctx.beginPath(); ctx.moveTo(0,7); ctx.bezierCurveTo(-11,-1,-6,-10,0,-4); ctx.bezierCurveTo(6,-10,11,-1,0,7); ctx.fill();
+  } finally { ctx=keep; }
+  HELP_SPR.set(k,c); return c;
+}
+function drawHelpBadges(w,t,nowMs,bs,wl,wr,wt,wb){
+  const d=2*HELP_R*bs;
+  for (const id in S.hlp){
+    const o=w.byId.get(+id); if (!o) continue;
+    const T=TYPES[o.t], p=P(o.x+T.w/2,o.y+T.h/2,topZ(T,o)+16);
+    if (p[0]<wl||p[0]>wr||p[1]<wt||p[1]>wb) continue;
+    const bob=reduceMotion?0:Math.sin(t*3+o.id)*2.2, side=bubbleKind(w,o,nowMs,null)?1:0;
+    ctx.drawImage(helpSprite(S.hlp[id]), p[0]+side*13*bs-d/2, p[1]+bob-side*11*bs-d/2, d, d);
+  }
+}
+function helpToast(names){
+  const u=[...new Set(names)], who=u.slice(0,2).join('、')+(u.length>2?` 等 ${u.length} 位好友`:'');
+  toast(`${who}来帮过忙：${names.length} 座建筑上留了帮忙，点它们就能用上`);
+}
+// What a friend's town needs, for the friends list. Codes: w withered crop, r ripe crop, s shop to collect, h house to
+// collect, b under construction, - nothing. An NPC friend: today's hearts not helped yet (h.k holds their codes). A real
+// friend f: their whole town as we saw it on our last visit, while they have not been online since (same seen_at);
+// otherwise only how long they have been away. Nothing new is fetched for this.
+function needCode(w,o,t){
+  const T=TYPES[o.t];
+  if (T.steps && (o.b||0)<T.steps) return 'b';
+  if (T.cat==='farm'){ const s=cropState(o,t); return s==='wither'?'w':s==='ripe'?'r':'-'; }
+  if (T.cat==='shop') return !w.nb.real || (o.s && t>=o.e) ? 's' : '-';
+  if (T.cat==='house') return w.nb.real && t>=o.r ? 'h' : '-';
+  return '-';
+}
+function needHTML(left,h,f){
+  if (left<=0) return '';
+  const n={w:0,r:0,s:0}, t=Date.now(), w=f&&nbWorlds['u:'+f.id];
+  if (f && !(w && w.seen===f.seen_at)){
+    const hr=Math.floor((t-Date.parse(f.seen_at))/3600000);
+    return hr>=3 ? `<div class="needs"><span class="need">${hr<48?hr+' 小时':Math.floor(hr/24)+' 天'}没上线了，去看看</span></div>` : '';
+  }
+  if (f){ for (const o of w.objs) if (HELP_CATS.includes(TYPES[o.t].cat)){ const c=needCode(w,o,t); if (c in n) n[c]++; } }
+  else if (h && h.k) for (let i=0;i<h.targets.length;i++) if (!h.done.includes(h.targets[i]) && h.k[i] in n) n[h.k[i]]++;
+  const chips=[n.w?`<span class="need w">${n.w} 块地枯萎了</span>`:'', n.r?`<span class="need">${n.r} 块地熟了</span>`:'', n.s?`<span class="need">${n.s} 家店没收钱</span>`:''].join('');
+  return chips ? `<div class="needs">${chips}</div>` : '';
 }
 
 /* ================= modes ================= */
@@ -9283,8 +9420,8 @@ function drawSheet(){
     title.textContent='好友';
     const real=NET.on?NET.friends.length:0;
     const npcRows=NEIGHBORS.map(nb=>{ const h=nbHelp(nb.id);
-      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}<span class="npc">人机</span></div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div></div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('');
-    body.innerHTML = NET.friendsTopHTML() + `<h3>好友<span class="h3n">${real+NEIGHBORS.length}</span></h3><p class="note">每天可以给每位好友帮 5 次忙，每次得到金币、经验和 1 点体力。标着「人机」的是小镇里的老居民，他们每天也会送礼物、来帮忙。${NET.on&&!real?'把好友码发给朋友，真实的朋友会排在最前面。':''}</p><div class="list">${NET.on?NET.friendRowsHTML():''}${npcRows}</div>` + NET.discoverHTML();
+      return `<div class="row"><span class="ava" style="background:${nb.col}">${nb.name[0]}</span><div class="grow"><div class="t1">${nb.name} · ${nb.town}<span class="npc">人机</span></div><div class="t2">${nb.lv} 级 · 今天还能帮忙 ${h.left} 次</div>${needHTML(h.left,h)}</div><button class="btn" data-visit="${nb.id}">拜访</button></div>`; }).join('');
+    body.innerHTML = NET.friendsTopHTML() + `<h3>好友<span class="h3n">${real+NEIGHBORS.length}</span></h3><p class="note">每天可以给每位好友帮 5 次忙，每次得到金币、经验和 1 点体力；你帮的忙会留在那座建筑上，主人点它时用上。标着「人机」的是小镇里的老居民，他们每天也会送礼物、来帮忙。${NET.on&&!real?'把好友码发给朋友，真实的朋友会排在最前面。':''}</p><div class="list">${NET.on?NET.friendRowsHTML():''}${npcRows}</div>` + NET.discoverHTML();
   } else if (sheetKind==='collect'){
     title.textContent='收藏';
     body.innerHTML = `<p class="note">收房租、商店收钱、收获作物、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
@@ -9299,6 +9436,7 @@ function drawSheet(){
     body.innerHTML = S.gifts.length ? `<p class="note">邻居每天都会寄来礼物，7 天内不收会过期。</p><div style="margin-bottom:10px"><button class="btn sun" data-act="takeAll">全部收下</button></div><div class="list">${S.gifts.map(g=>{ const nb=g.name?{name:g.name,col:avaCol(g.from)}:(NEIGHBORS.find(n=>n.id===g.from)||NEIGHBORS[0]); const left=Math.max(1,Math.ceil((7*86400000-(t-g.at))/86400000));
       return `<div class="row"><span class="ava" style="background:${nb.col}">${ini(nb.name)}</span><div class="grow"><div class="t1">${giftText(g)}</div><div class="t2">来自${esc(nb.name)}${g.note?` · ${esc(g.note)}`:''} · 还剩 ${left} 天</div></div><button class="btn" data-gift="${g.id}">收下</button></div>`; }).join('')}</div>`
       : `<div class="empty">今天的礼物都收完了。明天邻居们还会再寄。</div>`;
+    { const n=S.hlp?Object.keys(S.hlp).filter(id=>HW.byId.has(+id)).length:0; if (n) body.insertAdjacentHTML('afterbegin',`<p class="note"><span class="hlpc">♥</span>还有 ${n} 份好友帮忙留在建筑上（带小头像的），点那座建筑就能用上。</p>`); }
   } else if (sheetKind==='guide'){
     title.textContent='玩法指南';
     tabs.hidden=false;
@@ -9523,6 +9661,7 @@ function renderCard(){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
   } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
+  if (S.hlp && S.hlp[o.id]) helpCard(o,lines,acts);
   if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
   if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare && !T.keep){
@@ -9603,6 +9742,8 @@ const ini = v => esc(Array.from(String(v||'镇'))[0]||'镇');
 const AVA = ['#4C9E44','#E0703E','#3F7FA8','#7A5BD6','#C98E10','#D6547A','#2F8F83'];
 const avaCol = id => AVA[strHash(String(id))%AVA.length];
 const GIFT_ITEMS = ['tree','flowers','bench','sakura'];
+// the backend has no such function yet (its owner has not run the newest SQL): PostgREST says PGRST202, Postgres 42883
+const noFn = (e,fn) => { const m=String((e&&e.message)||''); return !!e && (e.code==='PGRST202' || e.code==='42883' || (m.includes(fn) && /could not find|does not exist/i.test(m))); };
 const NET_ERR = {code_not_found:'没有找到这个好友码', own_code:'这是你自己的好友码', too_many_friends:'好友已经满 100 人了',
   not_friend:'你们还不是好友', bad_name:'名字要 1 到 12 个字', bad_save:'存档太大，上传失败'};
 function loadScript(src){ return new Promise((ok,no)=>{ const el=document.createElement('script'); el.src=src; el.onload=ok; el.onerror=no; document.head.appendChild(el); }); }
@@ -9628,7 +9769,7 @@ function cleanObjs(arr){
 
 const NET = {
   cfg: window.SUNNY_CONFIG || {},
-  sb:null, user:null, me:null, friends:[], discover:[], state:'off', pushedTs:0, busy:false, timer:null,
+  sb:null, user:null, me:null, friends:[], discover:[], state:'off', pushedTs:0, busy:false, timer:null, oldHelp:false,
   get on(){ return this.state==='on'; },
   configured(){ return !!(this.cfg.supabaseUrl && this.cfg.supabaseKey); },
   async rpc(fn,args){ const {data,error}=await this.sb.rpc(fn,args||{}); if (error) throw error; return data; },
@@ -9711,7 +9852,7 @@ const NET = {
     let msgs;
     try { msgs=await this.rpc('st_inbox'); } catch(e){ return; }
     if (!Array.isArray(msgs) || !msgs.length) return;
-    const now=Date.now(), helps={};
+    const now=Date.now(), helps={}, fresh=[];
     for (const m of msgs){
       const from='u:'+m.from, name=m.mayor||'一位镇长', g=m.data||{};
       if (m.kind==='gift'){
@@ -9721,12 +9862,13 @@ const NET = {
         else if (g.k==='goods') gift={k:'goods',n:20+S.level*3};
         else if (g.k==='item' && GIFT_ITEMS.includes(g.it)) gift={k:'item',it:g.it};
         if (gift) S.gifts.push({id:S.gid++, from, name, at:now, ...gift});
-      } else if (m.kind==='help') (helps[from] ||= {name, n:0}).n++;
+      } else if (m.kind==='help' && !takeHelp(m,from,name,fresh)) (helps[from] ||= {name, n:0}).n++;
     }
     for (const [from,h] of Object.entries(helps))
       S.gifts.push({id:S.gid++, from, name:h.name, at:now, k:'coins', n:h.n*(10+2*S.level), note:`帮你忙了 ${h.n} 次`});
     touch(); save();
-    toast(`收到 ${msgs.length} 条邻居的消息，去礼物箱看看`);
+    if (fresh.length) helpToast(fresh);
+    if (msgs.length>fresh.length) toast(`收到 ${msgs.length-fresh.length} 条邻居的消息，去礼物箱看看`);
     if (sheetKind==='gifts') renderSheet();
   },
   async loadFriends(withDiscover){
@@ -9747,7 +9889,8 @@ const NET = {
       if (!t || !t.save){ toast('这位镇长的小镇还没上传'); return; }
       const mv=t.save.mapv||1, shift=mv<MAPV?MAP_SHIFT[mv]:0, owned=(shift?upgradeOwned(t.save.owned,shift):(t.save.owned||[])).map(Boolean);
       const w=makeWorld(placeFixed(cleanObjs(t.save.objs).map(o=>({...o,x:o.x+shift,y:o.y+shift}))),(x,y)=>inMap(x,y)&&!!owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)],false);
-      w.nb=this.friendNb(t); nbWorlds[w.nb.id]=w;
+      w.nb=this.friendNb(t); nbWorlds[w.nb.id]=w; w.seen=t.seen_at;
+      const hl=t.save.hlp; w.held=new Set(hl && typeof hl==='object' ? Object.keys(hl).slice(0,4000).map(Number) : []);   // already helped by someone
       const f=this.friends.find(x=>x.id===uid), h=nbHelp(w.nb.id);
       h.left = f ? Math.min(h.left, Math.max(0,5-(f.helps||0))) : 0;
       showTown(w);
@@ -9757,7 +9900,10 @@ const NET = {
   async help(nb,o,h){
     if (this.busy) return; this.busy=true;
     try {
-      const left=await this.rpc('st_help',{p_id:nb.uid, p_cat:TYPES[o.t].cat});
+      let left;
+      if (!this.oldHelp) try { left=await this.rpc('st_help_at',{p_id:nb.uid, p_cat:TYPES[o.t].cat, p_obj:o.id}); }
+        catch(e){ if (!noFn(e,'st_help_at')) throw e; this.oldHelp=true; }   // backend not updated yet: help without the building
+      if (this.oldHelp) left=await this.rpc('st_help',{p_id:nb.uid, p_cat:TYPES[o.t].cat});
       const f=this.friends.find(x=>x.id===nb.uid);
       if (left<0){ h.left=0; if (f) f.helps=5; toast(`今天已经帮${nb.name}够多忙了，明天再来`); }
       else { rewardHelp(nb,o,h); h.left=left; if (f) f.helps=5-left; }
@@ -9836,7 +9982,7 @@ const NET = {
       <div class="frm"><input class="inp" id="fcode" maxlength="6" placeholder="输入朋友的好友码" autocomplete="off" autocapitalize="characters"><button class="btn" data-act="addFriend">加好友</button></div>`;
   },
   friendRowsHTML(){
-    return this.friends.map(f=>`<div class="row"><span class="ava" style="background:${avaCol(f.id)}">${ini(f.mayor)}</span><div class="grow"><div class="t1">${esc(f.mayor||'镇长')} · ${esc(f.town||'小镇')}</div><div class="t2">${f.level|0} 级 · ${f.stars|0} 星 · 今天还能帮忙 ${Math.max(0,5-(f.helps|0))} 次<button class="lnk" data-unfriend="${esc(f.id)}">删除好友</button></div></div><div class="acts2"><button class="btn" data-visit="u:${esc(f.id)}">拜访</button><button class="btn sun" data-sendgift="${esc(f.id)}" ${f.gifted?'disabled':''}>${f.gifted?'已送':'送礼'}</button></div></div>`).join('');
+    return this.friends.map(f=>{ const nd=needHTML(5-(f.helps|0),null,f); return `<div class="row"><span class="ava${nd.includes('need w')?' alert':''}" style="background:${avaCol(f.id)}">${ini(f.mayor)}</span><div class="grow"><div class="t1">${esc(f.mayor||'镇长')} · ${esc(f.town||'小镇')}</div><div class="t2">${f.level|0} 级 · ${f.stars|0} 星 · 今天还能帮忙 ${Math.max(0,5-(f.helps|0))} 次<button class="lnk" data-unfriend="${esc(f.id)}">删除好友</button></div>${nd}</div><div class="acts2"><button class="btn" data-visit="u:${esc(f.id)}">拜访</button><button class="btn sun" data-sendgift="${esc(f.id)}" ${f.gifted?'disabled':''}>${f.gifted?'已送':'送礼'}</button></div></div>`; }).join('');
   },
   discoverHTML(){
     if (!this.on || !this.discover.length) return '';
@@ -9893,6 +10039,7 @@ document.addEventListener('click',e=>{
   if (d.gk) return NET.sendGift(d.to, d.gk);
   if (d.unfriend){ if (!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent='再点一次确认删除'; setTimeout(()=>{ if (b.isConnected){ b.classList.remove('armed'); b.textContent='删除好友'; } },3500); return; } return NET.removeFriend(d.unfriend); }
   const o = cardId!=null ? HW.byId.get(cardId) : null;
+  if (o && S.hlp && S.hlp[o.id] && HELP_ACTS.includes(d.act) && useHelp(o)) return;   // a friend's help waiting here
   switch (d.act){
     case 'closeCard': return closeCard();
     case 'closeModal': return closeModal();
