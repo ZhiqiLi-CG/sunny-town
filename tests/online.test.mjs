@@ -4,7 +4,7 @@
 import fs from 'fs'; import path from 'path';
 import { launch, port, OUT as OUTROOT } from './lib.mjs';
 const PORT = port(8791), base = `http://localhost:${PORT}`;
-await import('./fake-supabase.mjs');
+const fake = await import('./fake-supabase.mjs');
 const browser = await launch();
 const SHOT = path.join(OUTROOT, 'online'); fs.mkdirSync(SHOT, { recursive: true });
 let pass = 0, fail = 0; const errs = [];
@@ -130,6 +130,31 @@ await B.pg.click(`[data-unfriend="${aId}"]`); await B.pg.click(`[data-unfriend="
 await B.pg.waitForFunction(() => __d.NET.friends.length === 0);
 ok(true, 'unfriend via two taps');
 await B.pg.screenshot({ path: SHOT + '/e2e_discover.png' });
+
+// feedback: the 建议 button, a short note refused, a real one stored with the player's id
+await A.pg.click('#zfb'); await A.pg.waitForTimeout(200);
+ok(await ev(A.pg, () => __d.sheetKind) === 'feedback' && await A.pg.isVisible('#fbBody'), 'feedback sheet opens from the 建议 button');
+await A.pg.click('[data-act=fbKind][data-v=bug]'); await A.pg.fill('#fbBody', '码'); await A.pg.click('[data-act=sendFb]');
+ok((await lastToast(A.pg)).includes('再多写几个字'), 'too-short feedback asks for more');
+await A.pg.fill('#fbBody', '码头卸货以后货物好像没有增加'); await A.pg.fill('#fbContact', 'mayor@example.com');
+await A.pg.click('[data-act=fbKind][data-v=idea]');
+ok(await A.pg.inputValue('#fbBody') === '码头卸货以后货物好像没有增加', 'switching the kind keeps the text');
+await A.pg.click('[data-act=sendFb]');
+await A.pg.waitForFunction(() => [...document.querySelectorAll('#toasts .toast')].some(t => t.textContent.includes('谢谢你的建议')), null, { timeout: 8000 });
+{ const rows = (await fake.db.query('select player, kind, body, contact, info from public.st_feedback')).rows;
+  ok(rows.length === 1 && rows[0].player === aId && rows[0].kind === 'idea' && rows[0].contact === 'mayor@example.com' && rows[0].info.lv >= 1, 'feedback reached the server: ' + JSON.stringify(rows));
+  ok(await ev(A.pg, () => !localStorage.getItem('sunnytown.feedback') || JSON.parse(localStorage.getItem('sunnytown.feedback')).length === 0), 'nothing left waiting on the device'); }
+await A.pg.screenshot({ path: SHOT + '/e2e_feedback.png' });
+// offline: kept on the device, sent after reconnecting
+await A.ctx.setOffline(true);
+await ev(A.pg, () => { __d.NET.state = 'error'; });
+await A.pg.fill('#fbBody', '离线时写的建议'); await A.pg.click('[data-act=sendFb]'); await A.pg.waitForTimeout(300);
+ok((await lastToast(A.pg)).includes('联网后会自动发出去') && await ev(A.pg, () => JSON.parse(localStorage.getItem('sunnytown.feedback')).length === 1), 'offline feedback waits on the device');
+await A.ctx.setOffline(false);
+await ev(A.pg, () => __d.NET.boot());
+await A.pg.waitForFunction(() => __d.NET.on && JSON.parse(localStorage.getItem('sunnytown.feedback') || '[]').length === 0, null, { timeout: 15000 });
+ok((await fake.db.query("select count(*)::int n from public.st_feedback where body = '离线时写的建议'")).rows[0].n === 1, 'queued feedback sent after reconnecting');
+await A.pg.click('#sheetClose');
 
 // mobile layout of the friends sheet
 const M = await player('M', { viewport: { width: 390, height: 844 } });

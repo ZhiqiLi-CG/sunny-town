@@ -68,6 +68,18 @@ ok((await one(A,'select public.st_inbox()')).length===0,'A inbox empty');
 // remove friend
 await as(B,'select public.st_remove_friend($1)',[A]);
 ok((await one(A,'select public.st_friends()')).length===0 && (await one(B,'select public.st_friends()')).length===0,'unfriend both ways');
+// feedback: kept server-side, never readable from the browser, 10 a day per player
+ok(await one(A,"select public.st_send_feedback('idea',$1,'a@b.c',$2)",['  多加一些海边的建筑  ',JSON.stringify({lv:5})])===true,'feedback sent');
+ok((await err(A,"select public.st_send_feedback('nope','hello')"))?.includes('bad_kind'),'feedback kind checked');
+ok((await err(A,"select public.st_send_feedback('bug',' x ')"))?.includes('too_short'),'empty feedback rejected');
+ok((await err(A,'select * from public.st_feedback'))?.includes('permission denied'),'feedback table not readable');
+ok((await err('anon',"select public.st_send_feedback('idea','hello')"))?.includes('permission denied'),'anon cannot send feedback');
+await one(B,"select public.st_send_feedback('art',$1,'',$2)",['x'.repeat(3000),JSON.stringify({big:'y'.repeat(3000)})]);
+{ const r=(await db.query(`select body, contact, info from public.st_feedback where player='${A}'`)).rows[0], rb=(await db.query(`select body, info from public.st_feedback where player='${B}'`)).rows[0];
+  ok(r.body==='多加一些海边的建筑' && r.contact==='a@b.c' && r.info.lv===5, 'feedback stored trimmed: '+JSON.stringify(r));
+  ok(rb.body.length===1000 && JSON.stringify(rb.info)==='{}', 'long feedback cut, oversized info dropped'); }
+for (let i=0;i<9;i++) await one(A,"select public.st_send_feedback('other',$1)",['第'+i+'条']);
+ok(await one(A,"select public.st_send_feedback('other','再来一条')")===false,'11th feedback in a day refused');
 // cascade on user delete
 await db.exec(`delete from auth.users where id='${C}'`);
 ok((await db.query(`select count(*)::int n from public.st_players where id='${C}'`)).rows[0].n===0,'cascade delete');

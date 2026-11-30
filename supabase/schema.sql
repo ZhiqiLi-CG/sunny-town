@@ -253,6 +253,38 @@ language sql security definer set search_path = '' as $$
     from taken t left join public.st_players p on p.id = t.from_id
 $$;
 
+-- ============ 玩家建议 ============
+
+-- 游戏里「建议」按钮发来的意见。浏览器读不到这张表，只有你在 Supabase 控制台的 Table Editor 里能看。
+create table if not exists public.st_feedback (
+  id         bigint generated always as identity primary key,
+  player     uuid references auth.users(id) on delete set null,
+  kind       text not null check (kind in ('idea', 'bug', 'art', 'other')),   -- 玩法建议 / 遇到问题 / 画面 / 其他
+  body       text not null,
+  contact    text not null default '',                                        -- 玩家自愿留的联系方式
+  info       jsonb not null default '{}'::jsonb,                              -- 等级、人口、屏幕、浏览器，方便定位问题
+  created_at timestamptz not null default now()
+);
+create index if not exists st_feedback_time_idx on public.st_feedback (created_at desc);
+alter table public.st_feedback enable row level security;
+revoke all on public.st_feedback from anon, authenticated;
+
+-- 发一条建议；每人 24 小时内最多 10 条，超出返回 false（客户端会留到明天再发）
+create or replace function public.st_send_feedback(p_kind text, p_body text, p_contact text default '', p_info jsonb default '{}'::jsonb)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare u uuid := public.st_uid(); b text := btrim(coalesce(p_body, '')); n int;
+begin
+  if p_kind not in ('idea', 'bug', 'art', 'other') then raise exception 'bad_kind'; end if;
+  if char_length(b) < 2 then raise exception 'too_short'; end if;
+  select count(*) into n from public.st_feedback where player = u and created_at > now() - interval '24 hours';
+  if n >= 10 then return false; end if;
+  insert into public.st_feedback (player, kind, body, contact, info)
+  values (u, p_kind, left(b, 1000), left(btrim(coalesce(p_contact, '')), 100),
+          case when jsonb_typeof(p_info) = 'object' and length(p_info::text) <= 2000 then p_info else '{}'::jsonb end);
+  return true;
+end $$;
+
 -- ============ 权限 ============
 
 -- Supabase 默认会把 public 里的新函数开放给 anon / authenticated，这里收紧：
@@ -270,3 +302,5 @@ grant execute on function
   public.st_town(uuid), public.st_friends(), public.st_add_friend(text), public.st_remove_friend(uuid),
   public.st_discover(), public.st_help(uuid, text), public.st_gift(uuid, text, text), public.st_inbox()
 to authenticated;
+revoke execute on function public.st_send_feedback(text, text, text, jsonb) from public, anon;
+grant execute on function public.st_send_feedback(text, text, text, jsonb) to authenticated;

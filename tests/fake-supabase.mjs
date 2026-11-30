@@ -3,7 +3,7 @@ import http from 'http'; import fs from 'fs'; import path from 'path'; import cr
 import { PGlite } from '@electric-sql/pglite';
 import { ROOT, port } from './lib.mjs';
 const PORT = port(8791);
-const db = new PGlite();
+export const db = new PGlite();
 await db.exec(fs.readFileSync(new URL('./supa_stub.sql', import.meta.url), 'utf8'));
 await db.exec(fs.readFileSync(path.join(ROOT, 'supabase', 'schema.sql'), 'utf8'));
 const MOCK = `window.SUNNY_CONFIG={supabaseUrl:location.origin,supabaseKey:'test'};

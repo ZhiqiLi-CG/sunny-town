@@ -243,6 +243,12 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .lvtag.h{background:#D9534A}
 .pips{color:#2F5FA8;letter-spacing:1px}.pips.h{color:#D9534A}.pips span{color:var(--line)}
 .ln .lvc{display:inline-block;padding:0 6px;border-radius:7px;color:#fff;font-size:12px;font-weight:900}
+.zoom .fbb{width:44px;height:44px;margin-left:-3px;border-radius:14px;background:var(--panel);color:var(--ink);box-shadow:0 3px 0 var(--shadow);font-family:var(--f-display);font-weight:400;font-size:15px}
+.fbk{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.fbk button{border:0;border-radius:14px;padding:6px 12px;background:var(--panel2);color:var(--muted);font-weight:800;font-size:13px}
+.fbk button.on{background:var(--leaf);color:#fff}
+.fbt{width:100%;min-height:120px;resize:vertical;border:2px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
+.fbc{width:100%;margin:8px 0}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -303,7 +309,7 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
   </nav>
   <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div></div>
 
-  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
   <div class="card" id="card" hidden></div>
   <section class="sheet" id="sheet" hidden>
@@ -7147,6 +7153,7 @@ $('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
 $('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
 $('zhome').onclick=()=>centerOn(HOME_X,HOME_Y);
 $('zwheel').onclick=()=>openWheel();
+$('zfb').onclick=()=>sheetKind==='feedback'?closeSheet():openSheet('feedback');
 $('zguide').onclick=()=>sheetKind==='guide'?closeSheet():openSheet('guide');
 
 /* ================= UI: sheets ================= */
@@ -7174,7 +7181,7 @@ function openSeeds(o){ seedTarget=o.id; openSheet('seeds'); }
 // Re-rendering a sheet (e.g. when friends arrive from the server) must not wipe what the player is typing.
 function renderSheet(){
   const body=$('sheetBody'), typed={}, act=document.activeElement;
-  for (const el of body.querySelectorAll('input[id]')) typed[el.id]=el.value;
+  for (const el of body.querySelectorAll('input[id],textarea[id]:not([readonly])')) typed[el.id]=el.value;
   const focus=act && act.id && body.contains(act) ? {id:act.id, a:act.selectionStart, b:act.selectionEnd} : null;
   drawSheet();
   for (const id in typed){ const el=$(id); if (el && body.contains(el)) el.value=typed[id]; }
@@ -7208,6 +7215,7 @@ function drawSheet(){
     const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
     const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
   } else if (sheetKind==='lucky'){ drawLucky(title,body);
+  } else if (sheetKind==='feedback'){ drawFeedback(title,body);
   } else if (sheetKind==='mats'){ drawMats(title,body);
   } else if (sheetKind==='seeds'){
     title.textContent='选种子';
@@ -7241,7 +7249,8 @@ function drawSheet(){
     body.innerHTML=`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`;
   } else if (sheetKind==='settings'){
     title.textContent='设置';
-    body.innerHTML = `<h3>怎么玩</h3><p class="note">第一次玩，或者忘了某个功能怎么用，就打开玩法指南看看。右下角的「玩法」按钮随时都能打开。</p><button class="btn" data-act="openGuide">打开玩法指南</button>
+    body.innerHTML = `<h3>提建议</h3><p class="note">觉得哪里不好玩、遇到了问题，或者想要什么新东西，都可以告诉我们。右下角的「建议」按钮随时能打开。</p><button class="btn" data-act="openFb">写建议</button>
+      <h3>怎么玩</h3><p class="note">第一次玩，或者忘了某个功能怎么用，就打开玩法指南看看。右下角的「玩法」按钮随时都能打开。</p><button class="btn" data-act="openGuide">打开玩法指南</button>
       ${installHTML()}${NET.settingsHTML()}
       <h3>存档码</h3><p class="note">进度自动存在这个浏览器里。换设备时复制存档码，在另一边粘贴读取。</p>
       <textarea id="saveCode" readonly></textarea><div style="display:flex;gap:8px;margin:8px 0 4px;flex-wrap:wrap"><button class="btn soft" data-act="copySave">复制存档码</button></div>
@@ -7262,6 +7271,36 @@ function statLine(k){
 }
 function encodeSave(){ const b=new TextEncoder().encode(JSON.stringify(S)); let s=''; for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
 function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }
+
+/* ================= feedback ================= */
+const FB_KEY='sunnytown.feedback', FB_KINDS=[['idea','玩法建议'],['bug','遇到问题'],['art','画面'],['other','其他']];
+const FB_HINT={idea:'比如：想要一种……的建筑；某个玩法太慢或太难了', bug:'在哪里、做了什么、结果怎样？比如：点码头卸货以后货物没有增加', art:'哪座建筑或哪个界面看着别扭？哪里可以更好看？', other:'想说什么都可以'};
+let fbKind='idea', fbBusy=false;
+function fbQueue(){ try { const q=JSON.parse(localStorage.getItem(FB_KEY)||'[]'); return Array.isArray(q)?q:[]; } catch(e){ return []; } }
+function fbStore(q){ try { localStorage.setItem(FB_KEY, JSON.stringify(q.slice(-30))); } catch(e){} }
+function drawFeedback(title,body){
+  title.textContent='提建议';
+  const n=fbQueue().length;
+  body.innerHTML=`<p class="note">觉得哪里不好玩、哪里看着别扭、遇到了问题，或者想要什么新建筑、新玩法，都可以写下来。每一条我们都会看。</p>
+    <div class="fbk">${FB_KINDS.map(([k,nm])=>`<button class="${k===fbKind?'on':''}" data-act="fbKind" data-v="${k}">${nm}</button>`).join('')}</div>
+    <textarea id="fbBody" class="fbt" maxlength="1000" placeholder="${FB_HINT[fbKind]}"></textarea>
+    <input class="inp fbc" id="fbContact" maxlength="100" placeholder="联系方式（选填，想让我们回复你时再填，比如邮箱）" autocomplete="email">
+    <div class="row2"><button class="btn sun" data-act="sendFb" ${fbBusy?'disabled':''}>${fbBusy?'正在发送…':'发送'}</button></div>
+    ${n?`<p class="note">有 ${n} 条建议还在这台设备上，联网后会自动发出去。</p>`:''}${NET.configured()?'':'<p class="note">这个版本没有联网，建议只会存在这台设备上。</p>'}`;
+}
+async function sendFeedback(btn){
+  const ta=$('fbBody'), ct=$('fbContact'); if (!ta || fbBusy) return;
+  const text=ta.value.trim(); if (text.length<2){ toast('再多写几个字吧'); ta.focus(); return; }
+  const ps=popStats(), q=fbQueue();
+  q.push({kind:fbKind, body:text.slice(0,1000), contact:(ct&&ct.value.trim()||'').slice(0,100), at:Date.now(),
+    info:{lv:S.level, pop:ps.pop, scr:innerWidth+'x'+innerHeight, ua:navigator.userAgent.slice(0,160)}});
+  fbStore(q);
+  ta.value=''; if (ct) ct.value='';
+  fbBusy=true; if (btn){ btn.disabled=true; btn.textContent='正在发送…'; }
+  const r=await NET.flushFeedback(); fbBusy=false;
+  toast(r==='sent'?'收到了，谢谢你的建议！':r==='limit'?'今天发得有点多，这条明天会自动发出去':'建议已经存在这台设备上，联网后会自动发出去');
+  if (sheetKind==='feedback') renderSheet();
+}
 
 /* ================= UI: info card ================= */
 let cardId=null, cardDemo=false, cardExpand=null;
@@ -7499,7 +7538,7 @@ const NET = {
     } catch(e){ this.fail(e); }
   },
   fail(e){ console.warn('online:', e); this.state='error'; this.refresh(); },
-  tick(){ if (this.state==='error') return this.boot(); if (!this.on) return; this.push(); this.pull(); },
+  tick(){ if (this.state==='error') return this.boot(); if (!this.on) return; this.push(); this.pull(); if (fbQueue().length) this.flushFeedback(); },
 
   async login(u){
     this.user=u; this.state='connecting';
@@ -7513,6 +7552,7 @@ const NET = {
     this.state='on';
     await Promise.all([this.loadFriends(), this.pull()]);
     await this.push(true);
+    if (fbQueue().length) this.flushFeedback();
     this.refresh();
   },
   async adopt(msg){
@@ -7530,6 +7570,21 @@ const NET = {
       const ok=await this.rpc('st_push',{p_save:S, p_ts:ts, p_level:S.level, p_pop:ps.pop, p_stars:starsOf(ps.pop)});
       if (ok) this.pushedTs=ts; else await this.adopt('另一台设备上的进度更新，已同步过来');
     } catch(e){ console.warn('push:', e); }
+  },
+  // player feedback waits in this browser (FB_KEY) until the server has it: offline, signed out, or an old backend
+  async flushFeedback(){
+    if (!this.on || this.fbBusy) return 'queued';
+    this.fbBusy=true; let res='sent';
+    try {
+      for (let q=fbQueue(); q.length; q=fbQueue()){ const it=q[0];
+        let r;
+        try { r=await this.rpc('st_send_feedback',{p_kind:it.kind, p_body:it.body, p_contact:it.contact||'', p_info:it.info||{}}); }
+        catch(e){ if (/bad_kind|too_short/.test(String(e&&e.message))){ fbStore(q.slice(1)); continue; } throw e; }
+        if (r===false){ res='limit'; break; }
+        fbStore(fbQueue().filter(x=>x.at!==it.at));
+      }
+    } catch(e){ console.warn('feedback:', e); res='queued'; }
+    this.fbBusy=false; return res;
   },
   async pull(){
     if (!this.on) return;
@@ -7717,6 +7772,9 @@ document.addEventListener('click',e=>{
     case 'closeModal': return closeModal();
     case 'redeem': return redeemSet(d.v);
     case 'luckyDraw': return luckyDraw(d.v);
+    case 'fbKind': fbKind=d.v; return renderSheet();
+    case 'sendFb': return sendFeedback(b);
+    case 'openFb': closeModal(); return openSheet('feedback');
     case 'matFree': return matFree();
     case 'matBuy': return matBuy(d.v);
     case 'matsSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet('mats'); } return;
