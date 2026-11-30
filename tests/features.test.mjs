@@ -4,7 +4,7 @@ import fs from 'fs'; import path from 'path';
 import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
 const PORT = 8820, OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
-const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats};\nstart();\n`;
+const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
 await serveGame(PORT, { hook: HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -116,6 +116,15 @@ ok(r === false, 'harbour stays locked until its land is bought');
 r = await ev(() => { const s = { objs: [{ id: 1, t: 'cabin', x: 33, y: 20, b: 2 }, { id: 2, t: 'tree', x: 10, y: 9 }, { id: 3, t: 'cabin', x: 7, y: 14, b: 2 }, { id: 4, t: 'cabin', x: 20, y: 20, b: 2 }], owned: Array(36).fill(true), coins: 0, nid: 5, inv: {} };
   const m = __g.migrate(s); return { coins: m.coins, inv: m.inv, kinds: m.objs.map(o => o.t).sort().join(','), fixed: m.objs.filter(o => __g.TYPES[o.t].cat === 'fixed').length }; });
 ok(r.coins === 200 && r.inv.tree === 1 && r.fixed === 4 && r.kinds.split(',').filter(k => k === 'cabin').length === 1, 'old save fitted to terrain: ' + JSON.stringify(r));
+// the oil rig stands out at sea (past the map edge); saves that still have it by the shore get the new spot
+r = await ev(() => { const s = __g.newState(); s.objs.find(o => o.t === 'oilrig').y = 64; const m = __g.migrate(JSON.parse(JSON.stringify(s))), o = m.objs.find(o => o.t === 'oilrig'); return { at: [o.x, o.y], fx: __g.TYPES.oilrig.fx }; });
+ok(r.at[0] === r.fx[0] && r.at[1] === r.fx[1] && r.fx[1] >= 70, 'oil rig moved out to sea in old saves: ' + JSON.stringify(r));
+// the camera stops at the edge of the scenery, at every zoom
+r = await ev(() => { const c = __g.cam, V = __g.VIEW, out = [];
+  for (const z of [0.05, 0.5, 1, 2.4]) for (const [x, y] of [[-200, -200], [200, 200], [-200, 200], [200, -200]]) { c.z = z; __g.centerOn(x, y); __g.zoomAt(__g.W / 2, __g.H / 2, z);
+    const hw = __g.W / 2 / c.z, hh = __g.H / 2 / c.z; out.push(c.x - hw >= V.l - 0.5 && c.x + hw <= V.r + 0.5 && c.y - hh >= V.t - 0.5 && c.y + hh <= V.b + 0.5); }
+  return out.every(Boolean); });
+ok(r, 'camera stays inside the scenery at every zoom');
 // ---- thief
 r = await ev(() => { const R = Math.random; Math.random = () => 0.1; __g.EV.next = Date.now() - 1; __g.tickEvents(); Math.random = R; const th = __g.EV.thief; const o = th && __g.HW.byId.get(th.id); return { th: !!th, safe: o ? !!__g.servicesOf(o).safety : null, bub: o ? __g.bubbleKind(__g.HW, o, Date.now(), null) : null, id: th && th.id }; });
 ok(r.th && r.safe === false && r.bub === 'thief', 'thief appears on an unprotected building: ' + JSON.stringify(r));
