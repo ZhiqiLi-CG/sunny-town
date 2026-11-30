@@ -310,6 +310,31 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .streak i .ic{position:absolute;right:-5px;top:-6px;width:15px;height:15px}
 .streak i.done{background:#4C9E44;color:#fff} .streak i.now{box-shadow:0 0 0 3px #F06EA9}
 .wres{min-height:20px;font-size:14px}
+/* the daily window: 转盘 | 签到 tabs; the sign-in calendar (签到日历) */
+.dtabs{display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--panel2);width:100%}
+.dtabs button{flex:1;position:relative;border:0;border-radius:10px;background:none;padding:6px 0;font-family:var(--f-display);font-size:18px;color:var(--muted)}
+.dtabs button.on{background:var(--panel);color:var(--ink);box-shadow:0 2px 0 var(--line)}
+.dtabs .dot{position:absolute;top:6px;margin-left:3px;width:8px;height:8px;border-radius:50%;background:var(--brick)}
+.dpane{display:grid;gap:10px;justify-items:center;width:100%}
+.dpane[hidden]{display:none}
+.slink{display:inline-flex;align-items:center;border:0;background:none;padding:2px 4px;font-size:13px;font-weight:800;color:var(--muted)}
+.slink b{color:var(--ink);margin:0 3px} .slink .ic{width:17px;height:17px;margin-right:4px}
+.shead{display:flex;align-items:center;gap:4px 10px;width:100%;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--muted)}
+.shead .sm0{font-family:var(--f-display);font-weight:400;font-size:21px;color:var(--leaf-d);margin-right:auto}
+.shead b{color:var(--ink)} .scard{display:inline-flex;align-items:center;gap:2px} .scard .ic{width:20px;height:20px}
+.smarks{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;width:100%}
+.sm{position:relative;display:grid;justify-items:center;align-content:end;gap:1px;height:50px;padding:3px 0 4px;border-radius:12px;background:var(--panel2);font-size:12px;font-weight:900;color:var(--muted)}
+.sm .pi{width:24px;height:24px} .sm img.pi{width:60px;height:42px;margin:-16px 0 -2px}
+.sm.got{background:#E3F2DA;color:var(--leaf-d)} .sm.next{box-shadow:inset 0 0 0 2px #F06EA9;color:var(--ink)}
+.sm.got::after{content:'✓';position:absolute;top:-5px;right:-4px;width:17px;height:17px;border-radius:50%;background:var(--leaf);color:#fff;font-size:11px;line-height:17px}
+.scal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;width:100%}
+.scal i{font-style:normal}
+.scal .wk{font-size:11px;font-weight:800;color:var(--muted);line-height:13px}
+.sd{position:relative;height:30px;border:0;border-radius:9px;background:var(--panel2);display:grid;place-items:center;font-size:13px;font-weight:900;color:var(--muted);padding:0}
+.sd.ok{background:var(--leaf);color:#fff} .sd.now{background:#FFE0EE;color:var(--ink);box-shadow:inset 0 0 0 2px #F06EA9}
+.sd.miss{background:#ECE5D6} .sd.later{background:none;color:#B5AE9F}
+.sd small{position:absolute;top:-5px;right:-4px;padding:0 3px;border-radius:6px;background:#F06EA9;color:#fff;font-size:9px;line-height:13px}
+.ps .note{font-size:12px}
 .mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:8px;margin:4px 0 10px}
 .mtile{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 8px;padding:8px 10px;border-radius:14px;background:var(--panel2)}
 .mtile .ic.mat{grid-row:span 2;width:38px;height:38px} .mtile b{font-size:14px;white-space:nowrap} .mtile span{grid-column:2;font-size:12px;font-weight:800;color:var(--muted)}
@@ -366,6 +391,8 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-col" viewBox="0 0 24 24"><path d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.5l-5.2 2.7 1-5.8L3.6 9.3l5.8-.8z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
     <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6z" fill="#F06EA9"/><path d="M15.5 7.4v9.2" stroke="#FFE3F0" stroke-width="1.3" stroke-dasharray="1.5 1.3"/><path d="M9 8.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="#FFF3C4"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2.6" fill="#FFF8EC" stroke="#E8513E" stroke-width="1.6"/><path d="M3.5 7.1a2.6 2.6 0 0 1 2.6-2.6h11.8a2.6 2.6 0 0 1 2.6 2.6v2.4h-17z" fill="#E8513E"/><path d="M8 3v3.4M16 3v3.4" stroke="#8B5A2F" stroke-width="1.8" stroke-linecap="round"/><path d="M12 11.8v6.2M8.9 14.9h6.2" stroke="#4C9E44" stroke-width="2.3" stroke-linecap="round"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2.6" fill="#fff" stroke="#4C9E44" stroke-width="1.6"/><path d="M3.5 7.1a2.6 2.6 0 0 1 2.6-2.6h11.8a2.6 2.6 0 0 1 2.6 2.6v2.4h-17z" fill="#4C9E44"/><path d="M8 3v3.4M16 3v3.4" stroke="#2F5F2A" stroke-width="1.8" stroke-linecap="round"/><path d="M8.6 14.6l2.4 2.4 4.6-4.8" stroke="#F06EA9" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-xp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#3F7FA8"/><path d="M12 5.4l1.95 4 4.4.6-3.2 3.05.78 4.35L12 15.3l-3.93 2.1.78-4.35-3.2-3.05 4.4-.6z" fill="#FFF6C8"/></symbol>
     <symbol id="m-steel" viewBox="0 0 24 24"><path d="M3 15l9-4 9 4-9 4z" fill="#9AA7B1"/><path d="M3 15v2l9 4v-2z" fill="#6F7E89"/><path d="M21 15v2l-9 4v-2z" fill="#56636D"/><path d="M3 10l9-4 9 4-9 4z" fill="#C3CED5"/><path d="M3 10v2l9 4v-2z" fill="#7E8C96"/><path d="M21 10v2l-9 4v-2z" fill="#65727C"/></symbol>
     <symbol id="m-rope" viewBox="0 0 24 24"><ellipse cx="11" cy="13" rx="8.5" ry="6" fill="none" stroke="#C9A46A" stroke-width="2.6"/><ellipse cx="11" cy="13" rx="5" ry="3.3" fill="none" stroke="#B08850" stroke-width="2.4"/><ellipse cx="11" cy="13" rx="1.9" ry="1.2" fill="#8C6A3C"/><path d="M18.5 15.5c2 1.5 2.8 3.5 2.2 5.5" stroke="#C9A46A" stroke-width="2.4" fill="none" stroke-linecap="round"/></symbol>
@@ -406,7 +433,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
   </nav>
   <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div><div class="pave" id="modePave" hidden></div></div>
 
-  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘和签到" title="每日转盘和签到">每日<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
   <div class="card" id="card" hidden></div>
   <section class="sheet" id="sheet" hidden>
@@ -537,6 +564,7 @@ function newState(){
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:0,n:{}}, gifts:[], giftDay:0, nb:{day:0,d:{}}, gid:1, med:{day:0,n:0}, welcomed:false,
     tickets:0, lucky:{d:0,n:0,pity:0}, wheel:{d:0,s:0,shown:0}, mats:{}, matDay:0, unk:[], ch:0, syncCh:0, inboxDone:[]};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
+  s.sign = newSign();   // 签到日历
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
   add('hall', 47, 46);
@@ -617,6 +645,7 @@ function readSave(d,info){
   const CD=isObj(d.colDay)?d.colDay:{}; out.colDay={d:dayVal(CD.d), n:counts(CD.n)};
   const L=isObj(d.lucky)?d.lucky:{}; out.lucky={d:dayVal(L.d), n:Math.max(0,num(L.n,0)), pity:Math.max(0,Math.floor(num(L.pity,0)))};
   const W=isObj(d.wheel)?d.wheel:{}; out.wheel={d:dayVal(W.d), s:clamp(Math.floor(num(W.s,0)),0,7), shown:dayVal(W.shown)};
+  out.sign=readSign(d.sign); out.stats.sign=Math.max(0,Math.floor(num(out.stats.sign,0)));   // 签到日历 (saves from before have none)
   out.giftDay=dayVal(d.giftDay); out.matDay=dayVal(d.matDay);
   const NBd=isObj(d.nb)&&isObj(d.nb.d)?d.nb.d:{}, nbd={};
   for (const k in NBd){ const h=NBd[k]; if (isObj(h) && typeof h.left==='number' && Array.isArray(h.targets) && Array.isArray(h.done)) nbd[k]=h; }
@@ -10292,8 +10321,8 @@ const BG = {get S(){ return S; },
   open:()=>{ let n=0; for (const o of S.objs) if (o.open && TYPES[o.t].cat==='fixed') n++; return n; },
   helpsToday:()=>{ const nb=S.nb; if (!nb || dayVal(nb.day)!==today() || !nb.d) return 0; let n=0; for (const id in nb.d){ const h=nb.d[id]; if (h && Array.isArray(h.done)) n+=h.done.length; } return n; },
   recent:(a,ms)=>{ if (!Array.isArray(a)) return 0; const t=Date.now()-ms; let n=0; for (const x of a) if (x>t) n++; return n; },
-  rares:()=>{ const s=new Set(); for (const o of S.objs){ const T=TYPES[o.t]; if (T.rare && !T.badge) s.add(o.t); }
-    for (const k in S.inv){ const T=TYPES[k]; if (T && T.rare && !T.badge && S.inv[k]>0) s.add(k); } return s.size; },
+  rares:()=>{ const s=new Set(); for (const o of S.objs){ const T=TYPES[o.t]; if (T.rare && !T.badge && !T.sign) s.add(o.t); }
+    for (const k in S.inv){ const T=TYPES[k]; if (T && T.rare && !T.badge && !T.sign && S.inv[k]>0) s.add(k); } return s.size; },
 };
 // one pass over BADGES: raise tiers (never lower them) and announce the new ones. inSheet: called while drawing the book.
 function checkBadges(inSheet){
@@ -10538,7 +10567,7 @@ const BD = {};
 function bdDraw(o,t){
   const T=TYPES[o.t], f=BD[T.draw];
   if (!o.id || o.pv){ f.st(o.x,o.y); if (f.lv) f.lv(o.x,o.y,t); return; }   // ghost and previews: draw directly
-  const S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key='bd|'+T.draw+'|'+S;
+  const S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), key='bd|'+T.draw+'|'+S+(f.key?'|'+f.key():'');
   let sp=SPRITES.get(key);
   if (!sp){
     if (SPRITES.size>900) SPRITES.clear();
@@ -10707,7 +10736,7 @@ function grantPrize(p,o){
   else if (p.k==='xp'){ addXP(n); text=`经验 +${n}`; col=COL.xp; }
   else if (p.k==='ticket'){ S.tickets+=n; text=`抽奖券 +${n}`; col='#D6488A'; }
   else if (p.k==='col'){ const ks=Object.keys(COLLECTIONS), open=ks.filter(k=>!colReady(k)), k=pickOne(open.length?open:ks); it=dropItem(k,null,'抽到'); text=`收藏品「${COLLECTIONS[k].items[it]}」`; col='#7A4FC2'; }
-  else { it=pickOne(p.k==='rare'?rarePool():decorPool()); S.inv[it]=(S.inv[it]||0)+1; text=`${PRIZE_NAME[p.k]}「${TYPES[it].name}」`; col=p.k==='rare'?'#D6488A':COL.xp; }
+  else { it=p.it && TYPES[p.it] ? p.it : pickOne(p.k==='rare'?rarePool():decorPool()); S.inv[it]=(S.inv[it]||0)+1; text=`${PRIZE_NAME[p.k]}「${TYPES[it].name}」`; col=p.k==='rare'?'#D6488A':COL.xp; }   // it: a named piece (the calendar's)
   return {text, col, it, k:p.k};
 }
 let luckyPos=0, luckyBusy=false;
@@ -10721,8 +10750,9 @@ function luckyDraw(how){
   else { const c=luckyCost(); if (S.coins<c){ toast(`金币不够：抽一次要 ${fmtNum(c)} 金币`); return; } S.coins-=c; float(o,`-${fmtNum(c)}`,COL.bad); }
   const ri=LUCKY.prizes.findIndex(p=>p.k==='rare'), i = S.lucky.pity>=LUCKY.pity-1 ? ri : pickW(LUCKY.prizes);
   S.lucky.pity = i===ri ? 0 : S.lucky.pity+1; S.stats.lucky++;
-  const res=grantPrize(LUCKY.prizes[i],o); touch();   // given at once, so closing the panel mid-spin loses nothing
-  const done=()=>{ luckyBusy=false; float(o,res.text,res.col); toast(`幸运花树：抽中${res.text}`);
+  const res=grantPrize(LUCKY.prizes[i],o), card=S.sign.cards<SIGN.max && Math.random()<SIGN.lucky; if (card) S.sign.cards++;   // now and then a 补签卡 too
+  touch();   // given at once, so closing the panel mid-spin loses nothing
+  const done=()=>{ luckyBusy=false; float(o,res.text,res.col); toast(`幸运花树：抽中${res.text}${card?'，还掉下一张补签卡':''}`);
     if (res.k==='rare'){ burst(); rareModal(res.it,'花树开出了大奖',`抽中稀有建筑 <b>${TYPES[res.it].name}</b>（周围 ${DECOR_RADIUS} 格收入 +${TYPES[res.it].bonus}%）`); }
     if (sheetKind==='lucky') renderSheet(); };
   if (reduceMotion || sheetKind!=='lucky'){ luckyPos=i; litRing(); return done(); }
@@ -10736,36 +10766,42 @@ function drawLucky(title,body){
   const auto = free>0 ? '免费' : S.tickets>0 ? '用 1 张券' : `${fmtNum(cost)} 金币`;
   const cell = i => i===null ? `<button class="lmid" data-act="luckyDraw" data-v="auto" ${luckyBusy?'disabled':''}><b>抽</b><small>${auto}</small></button>`
     : `<div class="lc${ps[i].k==='rare'?' rare':''}${i===luckyPos?' on':''}" data-i="${i}">${prizeIcon(ps[i])}<span>${prizeLabel(ps[i])}</span></div>`;
-  body.innerHTML=`<p class="note">花树每天送 ${LUCKY.free} 次免费抽奖，之后每次用 1 张抽奖券，或者花 ${fmtNum(cost)} 金币。抽奖券从每日转盘、升级和好友礼物里来。</p>
+  body.innerHTML=`<p class="note">花树每天送 ${LUCKY.free} 次免费抽奖，之后每次用 1 张抽奖券，或者花 ${fmtNum(cost)} 金币。抽奖券从每日转盘、签到日历、升级和好友礼物里来。每抽一次还有机会多掉一张补签卡。</p>
     <div class="lstat"><span><svg class="ic"><use href="#i-ticket"/></svg>抽奖券 <b>${S.tickets}</b></span><span>今天免费 <b>${free}</b>/${LUCKY.free}</span><span>再抽 <b>${LUCKY.pity-S.lucky.pity}</b> 次必出稀有建筑</span></div>
     <div class="lgrid">${[0,1,2,7,null,3,6,5,4].map(cell).join('')}</div>
     <div class="row2"><button class="btn" data-act="luckyDraw" data-v="ticket" ${S.tickets>0?'':'disabled'}>用券抽（${S.tickets} 张）</button><button class="btn soft" data-act="luckyDraw" data-v="coins" ${S.coins>=cost?'':'disabled'}>${coinIc}${fmtNum(cost)} 抽一次</button></div>
     <p class="note lodds">概率：${ps.map(p=>`${PRIZE_NAME[p.k]} ${Math.round(p.w/sum*100)}%`).join(' · ')}</p>`;
 }
-// daily wheel: S.wheel = {d: day of the last spin, s: which day of the 7-day streak that was, shown: day it last popped up}
+// daily wheel: S.wheel = {d: day of the last spin, s: which day of the 7-day streak that was, shown: day the daily window last popped up}
 const wheelReady = () => dayVal(S.wheel.d)<today();
 const streakNext = () => dayVal(S.wheel.d)===today()-1 ? S.wheel.s%7+1 : 1;
 let wheelRot=0, wheelBusy=false;
-function wheelBadge(){ const b=$('wheelBadge'); if (b) b.hidden=!wheelReady(); }
+function wheelBadge(){ const b=$('wheelBadge'); if (b) b.hidden=!dailyReady(); }
 function streakHTML(){
   const today = wheelReady() ? streakNext() : S.wheel.s, done = wheelReady() ? today-1 : today;
   return WHEEL.streak.map((b,i)=>`<i class="${i<done?'done':''}${i===today-1?' now':''}">${i+1}${b?`<svg class="ic"><use href="#i-ticket"/></svg>`:''}</i>`).join('');
 }
-function openWheel(){ showModal(wheelHTML(),'',{kind:'wheel'}); }
-// the day's first visit: the wheel pops up once the other windows are closed (skipped if it was spun meanwhile)
-let wheelSeen=false;   // the player closed the wheel that popped up: once per page is enough
+// The daily window (每日): tabs 转盘 and 签到. Both panes are in the page and a tab only hides the other, so switching never
+// stops a spin. It opens on 转盘 while there is a spin left, else on 签到.
+let dailyTab='wheel';
+function openWheel(tab){ dailyTab=tab||(wheelReady()?'wheel':'sign'); showModal(wheelHTML(),'',{kind:'wheel'}); }
+// the day's first visit: the window pops up once the other windows are closed (skipped if everything was done meanwhile)
+let wheelSeen=false;   // the player closed the window that popped up: once per page is enough
 function maybeWheel(){
-  setTimeout(()=>{ if (wheelSeen || !S.welcomed || !wheelReady() || dayVal(S.wheel.shown)>=today() || modalOpen('wheel') || TAB.paused) return;
-    queueModal(wheelHTML,'',{kind:'wheel', skip:()=>!wheelReady()}); }, 900);
+  setTimeout(()=>{ if (wheelSeen || !S.welcomed || !dailyReady() || dayVal(S.wheel.shown)>=today() || modalOpen('wheel') || TAB.paused) return;
+    queueModal(()=>{ dailyTab=wheelReady()?'wheel':'sign'; return wheelHTML(); },'',{kind:'wheel', skip:()=>!dailyReady()}); }, 900);
 }
 function wheelHTML(){
   S.wheel.shown=Math.max(dayVal(S.wheel.shown),today()); touchSoft();
-  const ps=WHEEL.prizes, seg=360/ps.length, ready=wheelReady();
+  const ps=WHEEL.prizes, seg=360/ps.length, ready=wheelReady(), w=dailyTab!=='sign';
   const grad=ps.map((p,i)=>`${p.col} ${i*seg}deg ${(i+1)*seg}deg`).join(',');
   const labels=ps.map((p,i)=>`<span style="transform:translate(-50%,-50%) rotate(${i*seg+seg/2}deg) translateY(-78px)">${prizeIcon(p)}<b>${prizeLabel(p)}</b></span>`).join('');
-  return `<div class="big">每日转盘</div><p>每天免费转一次。连着每天来转，第 3 天和第 7 天还有抽奖券。</p>
+  return `<div class="dtabs">${dtabHTML()}</div>
+    <div class="dpane" data-pane="wheel"${w?'':' hidden'}><p>每天免费转一次，转完就算今天签到。连着每天来转，第 3 天和第 7 天还有抽奖券。</p>
     <div class="wheel"><div class="wd" id="wheelDisc" style="background:conic-gradient(${grad});transform:rotate(${wheelRot}deg)">${labels}</div><div class="wp"></div><button class="wgo" data-act="spinWheel" ${ready?'':'disabled'}>${ready?'转':'明天'}</button></div>
     <div class="streak" id="wheelStreak">${streakHTML()}</div><div class="wres" id="wheelRes">${ready?'':'今天已经转过了，明天再来'}</div>
+    <button class="slink" id="signLink" data-act="dailyTab" data-v="sign">${signLinkHTML()}</button></div>
+    <div class="dpane ps" data-pane="sign" id="signPane"${w?' hidden':''}>${signHTML()}</div>
     <button class="btn soft" data-act="closeModal">关闭</button>`;
 }
 function spinWheel(){
@@ -10775,17 +10811,169 @@ function spinWheel(){
   S.wheel.d=today(); S.wheel.s=day; S.stats.wheel++;
   const res=grantPrize(ps[i],null); let extra='';
   if (B){ extra=grantPrize(B,null).text; if (B.coins){ const c=B.coins(S.level); S.coins+=c; extra+=`、金币 +${fmtNum(c)}`; } }
+  const sg=signToday();   // a spin is today's sign-in too
   touch(); wheelBadge();
   wheelRot += 360*5 + (((-(i*seg+seg/2) - wheelRot) % 360) + 360) % 360 + (Math.random()-0.5)*seg*0.6;
   const disc=$('wheelDisc'), go=document.querySelector('.wgo');
   const finish=()=>{ wheelBusy=false; if (go){ go.textContent='明天'; }
-    const r=$('wheelRes'); if (r) r.innerHTML=`转到了 <b>${res.text}</b>${extra?`<br>连续第 ${day} 天，另送 ${extra}`:''}`;
+    const r=$('wheelRes'); if (r) r.innerHTML=`转到了 <b>${res.text}</b>${extra?`<br>连续第 ${day} 天，另送 ${extra}`:''}${sg?`<br>${signText(sg)}`:''}`;
     const st=$('wheelStreak'); if (st) st.innerHTML=streakHTML();
-    toast(`每日转盘：${res.text}${extra?'，'+extra:''}`); };
+    refreshDaily(); toast(`每日转盘：${res.text}${extra?'，'+extra:''}`); if (sg && sg.got.length) toast(signText(sg)); };
   if (go) go.disabled=true;
   if (!disc || reduceMotion){ if (disc) disc.style.transform=`rotate(${wheelRot}deg)`; return finish(); }
   wheelBusy=true; disc.style.transition='transform 3.4s cubic-bezier(.15,.7,.2,1)'; disc.style.transform=`rotate(${wheelRot}deg)`; setTimeout(finish,3500);
 }
+/* ---- 签到日历: the monthly sign-in calendar, the daily window's 签到 tab (WHEEL.sign in content.js).
+   S.sign = {m: the month of the record (year*12+month), days: bit d-1 set = day d signed, got: bit j set = marks[j] given,
+   last: day number of the last sign-in for "today" (a spin or 签到), cards: 补签卡, hp: helps toward the next card}.
+   Today can be signed only when last is an earlier day, so turning the device clock back and forth signs nothing twice.
+   A record of an earlier month counts as empty (rolled over when something is signed); one of a later month (the clock was
+   set back) is left alone and nothing is signed until the clock has caught up. ---- */
+const SIGN = WHEEL.sign || {helps:20, lucky:0, max:5, marks:[]};   // (no marks with an older cached content.js)
+function newSign(){ return {m:0, days:0, got:0, last:0, cards:0, hp:0}; }
+function readSign(v){ const R=isObj(v)?v:{}, n=(k,mx)=>clamp(Math.floor(num(R[k],0)),0,mx);
+  return {m:n('m',1e6), days:n('days',0x7fffffff), got:n('got',0x7fffffff), last:dayVal(R.last), cards:n('cards',99), hp:n('hp',SIGN.helps)}; }
+const dDate = d => new Date(d*86400000);   // a day number as a date (read it with getUTC…)
+const monthOf = d => { const t=dDate(d); return t.getUTCFullYear()*12+t.getUTCMonth(); };
+const monthDay0 = m => Date.UTC(Math.floor(m/12), m%12, 1)/86400000;   // day number of the 1st
+const monthLen = m => new Date(Date.UTC(Math.floor(m/12), m%12+1, 0)).getUTCDate();
+const bitCount = v => { let n=0; for (; v; v&=v-1) n++; return n; };
+const signReady = () => dayVal(S.sign.last)<today() && S.sign.m<=monthOf(today());
+const dailyReady = () => wheelReady() || signReady();
+function signView(){ const t=today(), m=monthOf(t), R=S.sign; return R.m===m ? {m, t, days:R.days, got:R.got} : {m, t, days:0, got:0}; }
+function signRoll(m){ if (S.sign.m<m){ S.sign.m=m; S.sign.days=0; S.sign.got=0; } return S.sign.m===m; }   // a new month starts empty
+// gives the marks the days signed this month have reached and not got yet; returns what was given
+function signMarks(){ const R=S.sign, n=bitCount(R.days), out=[];
+  SIGN.marks.forEach((p,j)=>{ if (n>=p.at && !(R.got>>j&1)){ R.got|=1<<j; out.push(grantPrize(p,null).text); } }); return out; }
+// today, by a spin or the 签到 button: {n: days signed this month, got: prizes}, or null when today is already signed
+function signToday(){
+  const t=today(); if (!signReady() || !signRoll(monthOf(t))) return null;
+  S.sign.last=t; S.sign.days|=1<<(dDate(t).getUTCDate()-1); S.stats.sign=(S.stats.sign||0)+1;
+  return {n:bitCount(S.sign.days), got:signMarks()};
+}
+// a 补签卡 on day d: only a day of this month before today that was not signed
+function signFill(d){
+  const t=today(), m=monthOf(t), k=dDate(d).getUTCDate()-1;
+  if (!(Number.isInteger(d) && d<t && monthOf(d)===m) || S.sign.m>m) return {err:'补签卡只能补这个月今天以前的日子'};
+  if (S.sign.m===m && S.sign.days>>k&1) return {err:'这天已经签过了'};
+  if (S.sign.cards<1) return {err:`没有补签卡了：去好友家帮忙每 ${SIGN.helps} 次得 1 张，幸运花树抽奖也会掉`};
+  signRoll(m); S.sign.cards--; S.sign.days|=1<<k; S.stats.sign=(S.stats.sign||0)+1;
+  return {n:bitCount(S.sign.days), got:signMarks()};
+}
+// a help at a friend's: every SIGN.helps of them make a 补签卡 (kept waiting while the player already holds SIGN.max)
+function signHelp(){ const R=S.sign; R.hp=Math.min(SIGN.helps,R.hp+1); if (R.hp<SIGN.helps || R.cards>=SIGN.max) return false; R.hp=0; R.cards++; refreshDaily(); return true; }
+const signText = r => `已签到 · 本月第 ${r.n} 天${r.got.length?`，送 ${r.got.join('、')}`:''}`;
+const markName = p => p.it && TYPES[p.it] ? TYPES[p.it].name : p.k==='col' ? '收藏品' : PRIZE_NAME[p.k]+' '+prizeLabel(p);
+const markIcon = p => p.it && TYPES[p.it] ? `<img class="pi" alt="" src="${preview(p.it)}">` : prizeIcon(p);
+function signTap(){ const r=signToday(); if (!r){ toast('今天已经签过了'); return refreshDaily(); }
+  touch(); wheelBadge(); refreshDaily(); toast(signText(r)); }
+function signDayTap(v){
+  const d=Math.floor(+v); if (d===today()) return signTap();
+  const r=signFill(d); if (r.err){ toast(r.err); return; }
+  touch(); wheelBadge(); refreshDaily(); const dt=dDate(d);
+  toast(`用一张补签卡补上了 ${dt.getUTCMonth()+1} 月 ${dt.getUTCDate()} 日 · 本月第 ${r.n} 天${r.got.length?`，送 ${r.got.join('、')}`:''}`);
+}
+const dtabHTML = () => [['wheel','转盘',wheelReady()],['sign','签到',signReady()]].map(([k,n,dot])=>`<button data-act="dailyTab" data-v="${k}" class="${k===dailyTab?'on':''}">${n}${dot?'<i class="dot"></i>':''}</button>`).join('');
+function showDailyTab(k){ dailyTab=k==='sign'?'sign':'wheel'; for (const p of document.querySelectorAll('#modal .dpane')) p.hidden=p.dataset.pane!==dailyTab; refreshDaily(); }
+function refreshDaily(){   // the 每日 button's dot, and the daily window if open, after a sign-in, a card or a spin
+  wheelBadge(); if ($('modal').hidden || !modalCur || modalCur.kind!=='wheel') return;
+  const t=document.querySelector('#modal .dtabs'), p=$('signPane'), l=$('signLink');
+  if (t) t.innerHTML=dtabHTML(); if (p) p.innerHTML=signHTML(); if (l) l.innerHTML=signLinkHTML();
+}
+function signLinkHTML(){ const v=signView(), nx=SIGN.marks.find((p,j)=>!(v.got>>j&1));
+  return `<svg class="ic"><use href="#i-cal"/></svg>本月已签 <b>${bitCount(v.days)}</b> 天 · ${nx?`签满 ${nx.at} 天送${markName(nx)}`:'本月的奖励都领到了'} ›`; }
+function signHTML(){
+  const v=signView(), R=S.sign, ready=signReady(), n=bitCount(v.days), len=monthLen(v.m), d0=monthDay0(v.m), nx=SIGN.marks.findIndex((p,j)=>!(v.got>>j&1));
+  const marks=SIGN.marks.map((p,j)=>`<div class="sm${v.got>>j&1?' got':j===nx?' next':''}" title="签满 ${p.at} 天：${markName(p)}">${markIcon(p)}${p.at} 天</div>`).join('');
+  let cal='一二三四五六日'.split('').map(c=>`<i class="wk">${c}</i>`).join('')+'<i></i>'.repeat((dDate(d0).getUTCDay()+6)%7);
+  for (let k=0;k<len;k++){ const d=d0+k, c=v.days>>k&1 ? 'ok' : d===v.t ? 'now' : d<v.t ? 'miss' : 'later';
+    cal += c==='ok'||c==='later' ? `<i class="sd ${c}">${k+1}</i>` : `<button class="sd ${c}" data-act="signDay" data-v="${d}" aria-label="${c==='now'?'今天签到':'用补签卡补签'}">${k+1}${c==='miss'&&R.cards>0?'<small>补</small>':''}</button>`; }
+  const dec=SIGN.marks.map(p=>p.it).find(k=>k && S.inv[k]>0);
+  return `<div class="shead"><span class="sm0">${v.m%12+1} 月签到</span><span>已签 <b>${n}</b> 天</span><span class="scard"><svg class="ic"><use href="#i-card"/></svg>补签卡 <b>${R.cards}</b></span></div>
+    <div class="smarks">${marks}</div><div class="scal">${cal}</div>
+    <div class="row2"><button class="btn${ready?' sun':''}" data-act="signToday" ${ready?'':'disabled'}>${ready?'签到':'今天已签到'}</button>${dec?`<button class="btn soft" data-act="placeRare" data-v="${dec}">摆放${TYPES[dec].name}</button>`:''}</div>
+    <p class="note">漏签的日子点一下，用一张补签卡补上。去好友家帮忙每 ${SIGN.helps} 次得 1 张（还差 ${SIGN.helps-R.hp} 次），幸运花树抽奖也会掉，最多攒 ${SIGN.max} 张。</p>`;
+}
+/* ---- 满月门 moongate (2x2), the calendar's prize for 28 days in a month: a whitewashed garden wall with a round moon gate, a
+   dark tiled coping and a 满月 plaque; stepping stones run through it to bamboo, a garden rock and a flowering tree whose
+   trunk the gate frames. The tree and the two pots in front bloom with this month's flower (MOON_FLOWERS[month]: name,
+   petal, light petal, centre, share of green leaves), so its cached sprite is keyed by the month as well (BD key). ---- */
+const MOON_FLOWERS = [
+  {n:'梅花', p:'#E0445F', l:'#F58CA2', c:'#F7D36A', g:0.1}, {n:'杏花', p:'#F0A6B8', l:'#FFE0E8', c:'#E6A23C', g:0.15},
+  {n:'桃花', p:'#EE7AA6', l:'#FBC3D8', c:'#F7D36A', g:0.3}, {n:'牡丹', p:'#D6488A', l:'#F49CC6', c:'#F7D36A', g:0.55},
+  {n:'石榴花', p:'#EC5226', l:'#FF9A6A', c:'#F7D36A', g:0.7}, {n:'荷花', p:'#EE88B6', l:'#FFD3E6', c:'#F2C94A', g:0.6},
+  {n:'凤仙花', p:'#C04AAC', l:'#E79ADB', c:'#F7D36A', g:0.65}, {n:'桂花', p:'#EFA224', l:'#FFD86A', c:'#D98A1A', g:0.85},
+  {n:'菊花', p:'#F1B51C', l:'#FFE07A', c:'#C9781A', g:0.6}, {n:'芙蓉', p:'#F299AE', l:'#FFE1E8', c:'#E8C45A', g:0.6},
+  {n:'山茶', p:'#D02E3A', l:'#F27880', c:'#F7D36A', g:0.75}, {n:'腊梅', p:'#F2C230', l:'#FFE68A', c:'#B8791E', g:0.1},
+];
+let moonAt=-1e15, moonMo=0;
+function moonMonth(){ const t=gameNow(); if (Math.abs(t-moonAt)>60000){ moonAt=t; moonMo=new Date(t).getMonth(); } return moonMo; }
+function mgBloom(sx,sy,r,F){   // one five-petal flower of the month
+  ctx.beginPath(); for (let k=0;k<5;k++){ const a=k*1.2566-1.5708; rrE(sx+Math.cos(a)*r*0.52,sy+Math.sin(a)*r*0.42,r*0.5,r*0.4,a); } rrFill(F.p);
+  ctx.beginPath(); for (let k=0;k<5;k++){ const a=k*1.2566-1.2; rrC(sx+Math.cos(a)*r*0.3-0.3,sy+Math.sin(a)*r*0.24-0.4,r*0.2); } rrFill(F.l);
+  disc(sx,sy,r*0.26,F.c);
+}
+BD.moongate={
+  key:moonMonth,
+  st(x,y){ const F=MOON_FLOWERS[moonMonth()], X0=x+0.12, X1=x+1.88, YF=y+1.1, YB=y+0.9, YW=y+1, H=54, U=x+1, ZC=24, RU=0.56, RZ=19;
+    const ring=(yv,ru,rz)=>{ const p=[]; for (let i=0;i<40;i++){ const a=i/40*Math.PI*2; p.push(P(U+ru*Math.cos(a),yv,ZC+rz*Math.sin(a))); } return p; };
+    const sub=p=>{ ctx.moveTo(p[0][0],p[0][1]); for (let i=1;i<p.length;i++) ctx.lineTo(p[i][0],p[i][1]); ctx.closePath(); };
+    poly(topQ(X0,YB,X1+0.34,YF+0.2,0),'rgba(40,70,30,.16)');
+    // behind the wall: stepping stones, a garden rock, bamboo and the month's flowering tree
+    for (const [u,v] of [[x+0.86,y+0.62],[x+0.72,y+0.34]]){ const c=P(u,v,0); ell(c[0],c[1]+0.8,5.4,2.7,'#A9A294'); ell(c[0],c[1],5.4,2.6,'#D4CEC1'); }
+    { const c=P(x+1.62,y+0.3,0); ell(c[0]+2,c[1]+1,9,3.6,'rgba(40,70,30,.18)');
+      ctx.beginPath(); ctx.moveTo(c[0]-7,c[1]); ctx.bezierCurveTo(c[0]-9,c[1]-9,c[0]-3,c[1]-10,c[0]-4,c[1]-17); ctx.bezierCurveTo(c[0]-1,c[1]-23,c[0]+6,c[1]-20,c[0]+4,c[1]-13); ctx.bezierCurveTo(c[0]+9,c[1]-9,c[0]+8,c[1]-3,c[0]+7,c[1]); ctx.closePath(); rrFill('#A7ADB0');
+      ctx.beginPath(); rrE(c[0]-2,c[1]-12,1.8,2.6,0.3); rrE(c[0]+3.4,c[1]-6,1.4,1.9,-0.2); rrE(c[0]-4.4,c[1]-4,1.2,1.5,0); rrFill('#6F777C');
+      ctx.beginPath(); ctx.moveTo(c[0]-3.8,c[1]-16); ctx.quadraticCurveTo(c[0]-1,c[1]-21,c[0]+3,c[1]-18); rrStroke('rgba(255,255,255,.45)',1.2); }
+    hpBamboo(x+0.12,y+0.72,1.9,4);
+    const tb=P(x+0.56,y+0.3,0), tc=[tb[0]+2,tb[1]-62];
+    ctx.beginPath(); ctx.moveTo(tb[0]-3,tb[1]); ctx.quadraticCurveTo(tb[0]-1,tb[1]-26,tb[0]+3,tb[1]-48); ctx.lineTo(tb[0]+6.5,tb[1]-47); ctx.quadraticCurveTo(tb[0]+3,tb[1]-24,tb[0]+3,tb[1]); ctx.closePath(); rrFill('#6B4632');
+    ctx.beginPath(); ctx.moveTo(tb[0]+1,tb[1]-34); ctx.quadraticCurveTo(tb[0]-9,tb[1]-44,tb[0]-15,tb[1]-56); ctx.moveTo(tb[0]+4,tb[1]-44); ctx.quadraticCurveTo(tb[0]+14,tb[1]-52,tb[0]+19,tb[1]-62);
+    ctx.moveTo(tb[0]+4,tb[1]-47); ctx.quadraticCurveTo(tb[0]+3,tb[1]-62,tb[0]+1,tb[1]-74); rrStroke('#6B4632',2.4);
+    const cl=[[-17,4,9],[17,1,9],[-8,-8,10],[9,-10,10],[0,3,11],[-2,-17,8],[13,10,7],[-14,13,7],[3,12,8]];
+    cl.forEach(([dx,dy,r],i)=>{ const leaf=hash2(i,31)<F.g; rrLeaf(tc[0]+dx,tc[1]+dy,r*(leaf?1:0.86),leaf?'#5C9A42':F.p); });
+    cl.forEach(([dx,dy,r],i)=>{ if (hash2(i,31)<F.g) return; ctx.beginPath(); for (let k=0;k<4;k++){ const a=Math.PI*(1.1+hash2(i,k+40)*0.8), d=r*0.5*hash2(k,i+50); rrC(tc[0]+dx+Math.cos(a)*d,tc[1]+dy+Math.sin(a)*d,1.4); } rrFill(F.l); });
+    for (let i=0,nb=Math.round(5+10*(1-F.g));i<nb;i++){ const a=hash2(i,61)*Math.PI*2, d=Math.sqrt(hash2(i,67)); mgBloom(tc[0]+Math.cos(a)*24*d,tc[1]+2+Math.sin(a)*15*d,3.6-1.2*F.g,F); }   // leafy trees show fewer, smaller flowers
+    // the wall: end face, front face with the round opening, plinth, the opening's stone frame and its depth
+    poly(faceX(YB,YF,X1,0,H),'#D8D2C5'); poly(faceX(YB,YF,X1,0,5),'#9E978B');
+    ctx.beginPath(); sub(faceY(X0,X1,YF,0,H)); sub(ring(YF,RU,RZ)); ctx.fillStyle='#F6F2E8'; ctx.fill('evenodd');
+    poly(faceY(X0,X1,YF,0,5),'#B9B2A5'); poly(faceY(X0,X1,YF,H-5,H),'rgba(130,120,100,.13)');
+    for (const u of [X0+0.2,X1-0.24]) poly(faceY(u,u+0.04,YF,5,H-5),'rgba(130,120,100,.06)');
+    ctx.save(); ctx.beginPath(); sub(ring(YF,RU,RZ)); ctx.clip();
+    ctx.beginPath(); sub(ring(YF,RU,RZ)); sub(ring(YB,RU,RZ)); ctx.fillStyle='#CEC6B6'; ctx.fill('evenodd'); ctx.restore();
+    ctx.beginPath(); sub(ring(YF+0.004,RU+0.075,RZ+2.8)); sub(ring(YF+0.004,RU,RZ)); ctx.fillStyle='#BDB6A8'; ctx.fill('evenodd');
+    ctx.beginPath(); sub(ring(YF+0.004,RU+0.075,RZ+2.8)); rrStroke('#A39B8D',0.7);
+    { const h=P(U,YW,ZC+RZ); line(h,[h[0],h[1]+5],'#4A3A30',0.8); feLantern(h[0],h[1]+5,3.1,'#E0392B'); }
+    // plaque 满月 over the opening
+    poly(faceY(U-0.22,U+0.22,YF+0.006,45,52.5),'#6E4A2E'); poly(faceY(U-0.195,U+0.195,YF+0.008,45.8,51.7),'#8A5E3A');
+    { const c=P(U,YF+0.01,48.8); feText('满月',c[0],c[1],5.4,'#F6D88A','L'); }
+    // coping: dark tiles, round tile ends along the eave, a ridge with upturned ends
+    const xa=X0-0.07, xb=X1+0.07, yf=YF+0.08, yb=YB-0.08, zr=H+8;
+    poly([P(xb,yf,H),P(xb,yb,H),P(xb,YW,zr)],'#474E57');
+    poly([P(xa,yf,H),P(xb,yf,H),P(xb,YW,zr),P(xa,YW,zr)],'#5F6872');
+    ctx.beginPath(); for (let u=xa+0.06;u<xb-0.02;u+=0.075){ const a=P(u,yf,H), b=P(u,YW,zr); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('#4B535C',0.9);
+    line(P(xa,yf,H),P(xb,yf,H),'#3E454D',1.5);
+    ctx.beginPath(); for (let u=xa+0.04;u<xb;u+=0.075){ const a=P(u,yf,H-0.6); rrC(a[0],a[1],1.15); } rrFill('#7D8792');
+    const r0=P(xa,YW,zr), r1=P(xb,YW,zr); line(r0,r1,'#3B4249',2.8); line([r0[0],r0[1]-1],[r1[0],r1[1]-1],'#87919B',0.8);
+    for (const [p,s] of [[r0,-1],[r1,1]]){ ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+s*2.2,p[1]-0.6,p[0]+s*3.6,p[1]-4.4); rrStroke('#3B4249',2.2); }
+    // in front: stepping stones up to the gate and two blue-and-white pots of the month's flowers
+    for (const [u,v] of [[x+1.02,y+1.34],[x+0.9,y+1.6],[x+1.06,y+1.86]]){ const c=P(u,v,0); ell(c[0],c[1]+0.9,6,3,'#A9A294'); ell(c[0],c[1],6,2.9,'#D8D2C5'); }
+    for (const [u,v,sd] of [[x+0.3,y+1.36,1],[x+1.76,y+1.3,2]]){ const c=P(u,v,0);
+      ell(c[0]+1.5,c[1]+0.8,7,2.6,'rgba(40,70,30,.2)');
+      ctx.beginPath(); ctx.moveTo(c[0]-4.2,c[1]); ctx.quadraticCurveTo(c[0]-6.4,c[1]-6,c[0]-5,c[1]-9.5); ctx.lineTo(c[0]+5,c[1]-9.5); ctx.quadraticCurveTo(c[0]+6.4,c[1]-6,c[0]+4.2,c[1]); ctx.closePath(); rrFill('#EEF2F5');
+      ctx.beginPath(); ctx.moveTo(c[0]+1.5,c[1]); ctx.quadraticCurveTo(c[0]+6.4,c[1]-6,c[0]+5,c[1]-9.5); ctx.lineTo(c[0]+2.6,c[1]-9.5); ctx.quadraticCurveTo(c[0]+3.6,c[1]-5,c[0]+1.5,c[1]); rrFill('rgba(70,90,120,.16)');
+      line([c[0]-5.6,c[1]-5.4],[c[0]+5.6,c[1]-5.4],'#3F6FB5',1.4); line([c[0]-5,c[1]-8.4],[c[0]+5,c[1]-8.4],'#3F6FB5',0.7);
+      ell(c[0],c[1]-9.5,5,1.8,'#5A4030');
+      rrLeaf(c[0]-2,c[1]-13,4.6,'#4E9A3E'); rrLeaf(c[0]+2.6,c[1]-12.5,4,'#5DA846');
+      for (let k=0;k<4;k++) mgBloom(c[0]-4+hash2(k,sd)*8,c[1]-18+hash2(sd,k+3)*6,3,F); }
+  },
+  lv(x,y,t){ const F=MOON_FLOWERS[moonMo], c=P(x+0.56,y+0.3,62);   // a few petals drifting down from the tree
+    for (let i=0;i<5;i++){ const per=7+hash2(i,71)*4, k=reduceMotion?0.2+hash2(i,72)*0.6:(t/per+hash2(i,73))%1, al=Math.min(1,k*8,(1-k)*5);
+      if (al<0.05) continue; const px=c[0]-20+hash2(i,74)*40+k*18+(reduceMotion?0:Math.sin(t*1.3+i*2)*4), py=c[1]+6+k*64;
+      ctx.globalAlpha=al; ctx.beginPath(); rrE(px,py,1.8,1.05,(reduceMotion?0:t*2)+i); rrFill(i%2?F.l:F.p); }
+    ctx.globalAlpha=1; }
+};
+DRAW.moongate=bdDraw;
 const iconURLs = {};
 function iconURL(k, set){   // a collection icon as an image for the panels
   const key=(set?'s:':'i:')+k; if (iconURLs[key]) return iconURLs[key];
@@ -11464,11 +11652,11 @@ function helpNeighbor(o){
 function rewardHelp(nb,o,h){
   const T=TYPES[o.t];
   h.left--; h.done.push(o.id);
-  const coins=20+5*S.level; S.coins+=coins; addXP(5); addEnergy(1); S.stats.help++;
+  const coins=20+5*S.level; S.coins+=coins; addXP(5); addEnergy(1); S.stats.help++; const card=signHelp();   // every SIGN.helps helps: a 补签卡
   float(o,`+${coins}`,COL.coin); float(o,'+1 体力',COL.energy,-18); puff(o); maybeDrop('help',o);
   const verb=T.chore||(T.cat==='farm'?'浇了水':T.cat==='shop'?'整理了货架':'打扫了院子'), gift=T.make?4+S.level:0;   // a farm building sends you home with some of its produce
   if (gift){ S.goods+=gift; float(o,`+${gift} 货物`,COL.goods,-36); }
-  toast(`你帮${nb.name}${verb}${gift?`，带回一篮${T.product}（货物 +${gift}）`:''}${nb.real&&!NET.oldHelp?'，对方点这里时能用上':''}`); touch(); renderVisit();
+  toast(`你帮${nb.name}${verb}${gift?`，带回一篮${T.product}（货物 +${gift}）`:''}${nb.real&&!NET.oldHelp?'，对方点这里时能用上':''}${card?'。得到一张补签卡':''}`); touch(); renderVisit();
 }
 function dailyGifts(){
   const d=today(), t=Date.now();
@@ -12114,6 +12302,7 @@ function renderCard(){
     lines.push(`周围 ${DECOR_RADIUS} 格内的住宅和商店收入 <b>+${T.bonus}%</b>`);
     if (T.fest) lines.push(`${FESTIVALS[T.fest].name}节日装饰${feOn(T.fest)?' · 正当季':''}`);
     if (T.badge) lines.push('徽章册限定装饰：只能用徽章点兑换');
+    if (T.sign) lines.push(`签到日历限定：一个月签满 ${SIGN.marks[SIGN.marks.length-1].at} 天得一座 · 门后的花跟着月份换，这个月开${MOON_FLOWERS[moonMonth()].n}`);
   } else if (T.cat==='wild'){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
@@ -12805,6 +12994,9 @@ document.addEventListener('click',e=>{
     case 'matsSheet': if (o){ closeCard(); sheetTarget=o.id; openSheet('mats'); } return;
     case 'openLucky': { const t=S.objs.find(o=>o.t==='luckytree'); if (t) openLucky(t); else toast('幸运花树在仓库里，先把它摆出来'); return; }
     case 'spinWheel': return spinWheel();
+    case 'dailyTab': return showDailyTab(d.v);
+    case 'signToday': return signTap();
+    case 'signDay': return signDayTap(d.v);
     case 'placeRare': closeModal(); closeSheet(); if (S.inv[d.v]>0) setMode('place',{t:d.v,inv:true}); return;
     case 'cancelMode': return setMode('select');
     case 'confirmPlace': return confirmPlace();

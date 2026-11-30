@@ -218,6 +218,8 @@ const TYPES = {
   medalclock:{name:'金徽花钟',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'medalclock',hz:40},
   podium:{name:'领奖台',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:10,lv:1,xp:0,draw:'podium',hz:70},
   trophyfount:{name:'奖杯喷泉',cat:'decor',rare:true,badge:true,w:2,h:2,bonus:12,lv:1,xp:0,draw:'trophyfount',hz:92},
+  // 签到日历限定装饰：一个月签满 28 天得一座（见下面的 WHEEL.sign）；sign:true 让它不算进「稀世珍藏」徽章。门后的花跟着月份换
+  moongate:{name:'满月门',cat:'decor',rare:true,sign:true,w:2,h:2,bonus:8,lv:1,xp:0,draw:'moongate',hz:84},
   // 节日装饰：fest 是所属的套装（见下面的 FESTIVALS）。全年都能买，在建造面板的「节日」页；节日前后当季时打折
   springgate:{name:'新春牌楼',cat:'decor',fest:'spring',w:3,h:3,cost:6800,lv:10,bonus:10,xp:40,draw:'springgate',hz:96},
   dragonlantern:{name:'龙灯',cat:'decor',fest:'spring',w:2,h:2,cost:2600,lv:7,bonus:7,xp:20,draw:'dragonlantern',hz:64},
@@ -401,8 +403,10 @@ const GUIDE = [
   ]},
   {k:'lucky', name:'抽奖', items:[
     '<b>幸运花树</b>：镇上那棵粉色的大花树一年四季都在。每天能免费抽 1 次，奖品有金币、体力、货物、经验、抽奖券、收藏品、节日装饰（过了节也能抽到），还有只有花树才有的稀有建筑。花树头上冒出粉色花朵，就是今天的免费次数还在。',
-    '<b>抽奖券</b>：每日转盘、升级、好友礼物都会送抽奖券。没有券也可以花金币抽，等级越高越贵。连续 30 次没抽到稀有建筑，下一次一定出。',
-    '<b>每日转盘</b>：每天第一次进游戏会弹出转盘，免费转一次，右下角的「转盘」按钮也能打开。连续每天都来转，第 3 天多送 1 张抽奖券，第 7 天多送 3 张和一袋金币。断一天就从第 1 天重新算。',
+    '<b>抽奖券</b>：每日转盘、签到日历、升级、好友礼物都会送抽奖券。没有券也可以花金币抽，等级越高越贵。连续 30 次没抽到稀有建筑，下一次一定出。',
+    '<b>每日转盘</b>：每天第一次进游戏会弹出「每日」窗口，免费转一次转盘，右下角的「每日」按钮也能打开。连续每天都来转，第 3 天多送 1 张抽奖券，第 7 天多送 3 张和一袋金币。断一天就从第 1 天重新算。',
+    '<b>签到日历</b>：「每日」窗口的「签到」页是这个月的日历。转一次转盘就算今天签到，不想转也可以点「签到」。这个月累计签满 3、7、14、21、28 天各有一份奖励：抽奖券、金币、抽奖券、收藏品，签满 28 天送一座<b>满月门</b>，只有签到才拿得到，门后的花每个月都不一样。下个月从 0 天重新算。',
+    '<b>补签卡</b>：漏签了也不要紧。去好友家帮忙每 20 次得 1 张补签卡，幸运花树抽奖时偶尔也会掉一张，最多攒 5 张。在日历上点漏签的那天（灰色的格子），用一张补上。只能补这个月今天以前的日子。',
     '<b>花树可以搬</b>：花树不能拆，但可以用「移动」挪到喜欢的地方。',
   ]},
   {k:'tips', name:'小技巧', items:[
@@ -553,6 +557,18 @@ const WHEEL = {
     {k:'ticket', n:3, w:6, col:'#F9A9CB'},
   ],
   streak:[null, null, {k:'ticket', n:1}, null, null, null, {k:'ticket', n:3, coins:lv=>300+lv*60}],
+  // 签到日历（和转盘在同一个「每日」窗口里）：转一次转盘，或者在「签到」页点一下，就算今天签到。
+  // marks 是本月累计签到满 at 天的奖励，每月各领一次，下个月从 0 重新算；奖品写法和上面一样，k:'decor' 写了 it 就是那件装饰。
+  // 补签卡：去好友家帮忙每 helps 次得 1 张，幸运花树每抽一次有 lucky 的机会多掉 1 张，最多攒 max 张。
+  // 一张补签卡补上本月今天以前漏签的一天，不能补今天和以后的，也不能补别的月份。
+  sign:{helps:20, lucky:0.06, max:5,
+    marks:[
+      {at:3, k:'ticket', n:1},
+      {at:7, k:'coins', n:lv=>200+lv*40},
+      {at:14, k:'ticket', n:2},
+      {at:21, k:'col', n:1},
+      {at:28, k:'decor', n:1, it:'moongate'},
+    ]},
 };
 
 return {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, BADGE_GROUPS, BADGES, BADGE_SHOP, BADGE_TITLES, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, FESTIVALS, FEST_OFF, CASES};

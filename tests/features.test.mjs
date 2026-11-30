@@ -10,7 +10,8 @@ const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dai
 const FARM_HOOK = 'window.__m={makeReady, collectMake, QG, MAKE_ICONS, RANCH, helpNeighbor, renderCard, get mode(){return mode}};\n';   // farm buildings
 const CROP_HOOK = 'window.__crop={CROPS, cropState, cropStage, witherAfter};\n';   // crops
 const PATH_HOOK = 'window.__p={reach, connected, paintRoad, get paveSel(){return paveSel}, get mode(){return mode}, cleanObjs, updateCars, get cars(){return cars}, pedEdges, isPath, isRoad, QG};\n';   // footpaths
-await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + PATH_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
+const SIGN_HOOK = 'window.__c={SIGN, signToday, signFill, signReady, signView, monthOf, monthDay0, monthLen, bitCount, readSign, showDailyTab, MOON_FLOWERS, moonMonth, BG, get dailyTab(){return dailyTab}};\n';   // 签到日历
+await serveGame(PORT, { hook: FEST_HOOK + FARM_HOOK + CROP_HOOK + PATH_HOOK + SIGN_HOOK + SAFE_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -328,6 +329,92 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   const w2 = await ev(() => { const S = __g.S; __g.closeModal(); const y = new Date(Date.now() - 86400000); S.wheel.d = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); S.wheel.s = 6; const t0 = S.tickets; __g.spinWheel(); return { s: S.wheel.s, bonus: S.tickets - t0 }; });
   ok(w2.s === 7 && w2.bonus >= 3, 'day 7 of the streak adds 3 tickets: ' + JSON.stringify(w2));
   await ev(() => __g.closeModal());
+}
+// ---- 签到日历: the daily window's 签到 tab — signing, the monthly marks, 补签卡, month rollover and the 满月门
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); });
+  const dom = t => new Date(t * 86400000).getUTCDate();   // day number → day of the month
+  // signing marks today: the spin above did it (once: the second spin of the day changed nothing)
+  let r = await ev(() => { const v = __c.signView(), t = __s.today(), k = new Date(t * 86400000).getUTCDate() - 1;
+    return { today: !!(v.days >> k & 1), last: __g.S.sign.last === t, ready: __c.signReady(), n: __c.bitCount(v.days), stat: __g.S.stats.sign, badge: document.getElementById('wheelBadge').hidden }; });
+  ok(r.today && r.last && !r.ready && r.n === 1 && r.stat === 1 && r.badge, 'a spin signs today, once: ' + JSON.stringify(r));
+  // with the spin used, the 每日 button opens on 签到: today ticked, the 签到 button done, future days not tappable
+  await pg.click('#zwheel'); await pg.waitForTimeout(250);
+  r = await ev(() => { const P = document.getElementById('signPane'), t = __s.today(), k = new Date(t * 86400000).getUTCDate();
+    const cells = [...P.querySelectorAll('.sd')], cell = cells[k - 1];
+    return { tab: __c.dailyTab, shown: !P.hidden && document.querySelector('#modal [data-pane=wheel]').hidden, todayOk: cell.classList.contains('ok'), done: P.querySelector('[data-act=signToday]').disabled,
+      later: cells.slice(k).every(c => c.classList.contains('later') && !c.dataset.act), n: cells.length, len: __c.monthLen(__c.monthOf(t)), title: P.querySelector('.sm0').textContent }; });
+  ok(r.tab === 'sign' && r.shown && r.todayOk && r.done && r.later && r.n === r.len, 'the 签到 tab: today ticked, future days not tappable: ' + JSON.stringify(r));
+  await pg.click('#modal .dtabs [data-v=wheel]');
+  ok(await pg.isVisible('#modal .wheel') && !(await pg.isVisible('#signPane')), 'the 转盘 tab is one tap away');
+  await pg.screenshot({ path: `${OUT}/d1_daily_wheel_tab.png` });
+  await pg.click('#signLink'); ok(await pg.isVisible('#signPane'), 'the line under the wheel opens 签到');
+  // the 签到 button alone marks today too (no spin needed)
+  await ev(() => { __g.S.sign = __c.readSign(null); __c.showDailyTab('sign'); });
+  ok(!(await ev(() => document.getElementById('wheelBadge').hidden)), 'an unsigned day lights the 每日 button');
+  await pg.click('#signPane [data-act=signToday]'); await pg.waitForTimeout(150);
+  r = await ev(() => ({ n: __c.bitCount(__c.signView().days), ready: __c.signReady(), badge: document.getElementById('wheelBadge').hidden, toast: document.getElementById('toasts').textContent, btn: document.querySelector('#signPane [data-act=signToday]').disabled }));
+  ok(r.n === 1 && !r.ready && r.badge && r.btn && r.toast.includes('已签到 · 本月第 1 天'), 'the 签到 button marks today: ' + JSON.stringify(r));
+  // the marks: 3, 7, 14, 21, 28 days this month, each once (other days set straight in the record for the test)
+  r = await ev(() => { const S = __g.S, c = __c, t = __s.today(), m = c.monthOf(t), k = t - c.monthDay0(m), others = [...Array(c.monthLen(m)).keys()].filter(i => i !== k);
+    const bits = n => others.slice(0, n).reduce((a, i) => a | (1 << i), 0), take = () => ({ t: S.tickets, c: S.coins, inv: S.inv.moongate || 0, col: Object.values(S.col).reduce((a, b) => a + b, 0) });
+    S.sign = { m, days: bits(2), got: 0, last: t - 1, cards: 0, hp: 0 }; let b = take(); const a = c.signToday(), d1 = { n: a.n, got: a.got, tickets: S.tickets - b.t };
+    S.sign.last = t - 1; S.sign.days = bits(27); b = take(); const e = c.signToday(), after = take();
+    const d2 = { n: e.n, got: e.got, tickets: after.t - b.t, coins: after.c - b.c, gate: after.inv - b.inv, col: after.col - b.col, all: S.sign.got };
+    S.sign.last = t - 1; const again = c.signToday(); return { d1, d2, again: again && again.got.length, want: 200 + 40 * S.level, last: c.SIGN.marks[4].it }; });
+  ok(r.d1.n === 3 && r.d1.got.length === 1 && r.d1.tickets === 1, 'day 3 of the month: a ticket: ' + JSON.stringify(r.d1));
+  ok(r.d2.n === 28 && r.d2.got.length === 4 && r.d2.tickets === 2 && r.d2.coins === r.want && r.d2.gate === 1 && r.d2.col === 1 && r.d2.all === 31 && r.last === 'moongate',
+    'days 7/14/21/28: coins, two tickets, a collection piece and the 满月门, into the store: ' + JSON.stringify(r.d2));
+  ok(r.again === 0, 'marks are given once a month');
+  await ev(() => __c.showDailyTab('sign')); await pg.waitForTimeout(100);
+  r = await ev(() => ({ got: document.querySelectorAll('#signPane .sm.got').length, place: !!document.querySelector('#signPane [data-act=placeRare][data-v=moongate]') }));
+  ok(r.got === 5 && r.place, 'all five marks ticked, the gate can be placed from the calendar: ' + JSON.stringify(r));
+  // 补签卡: only a day of this month before today that was not signed
+  r = await ev(() => { const S = __g.S, c = __c, t = __s.today(), m = c.monthOf(t), d0 = c.monthDay0(m);
+    S.sign = { m, days: 1 << (t - d0), got: 0, last: t, cards: 0, hp: 0 };
+    const out = { none: c.signFill(d0).err }; S.sign.cards = 2;
+    out.future = c.signFill(t + 1).err; out.today = c.signFill(t).err; out.lastMonth = c.signFill(d0 - 1).err; out.odd = c.signFill(d0 + 0.5).err;
+    out.cardsLeft = S.sign.cards; const a = c.signFill(d0); out.ok = a.n; out.cards1 = S.sign.cards; out.twice = c.signFill(d0).err; out.cards2 = S.sign.cards; return out; });
+  ok(/没有补签卡/.test(r.none) && r.future && r.today && r.lastMonth && r.odd && r.cardsLeft === 2, 'a card cannot sign the future, today or another month: ' + JSON.stringify(r));
+  ok(r.ok === 2 && r.cards1 === 1 && /已经签过/.test(r.twice) && r.cards2 === 1, 'a card fills a missed day once: ' + JSON.stringify(r));
+  // through the calendar: tap a missed day
+  await ev(() => __c.showDailyTab('sign'));
+  r = await ev(() => { const b = document.querySelector('#signPane .sd.miss'); return b ? { n: document.querySelectorAll('#signPane .sd.miss').length, tag: !!b.querySelector('small') } : null; });
+  if (r) { await pg.click('#signPane .sd.miss'); await pg.waitForTimeout(100);
+    const r2 = await ev(() => ({ n: document.querySelectorAll('#signPane .sd.miss').length, cards: __g.S.sign.cards, toast: document.getElementById('toasts').textContent }));
+    ok(r.tag && r2.n === r.n - 1 && r2.cards === 0 && r2.toast.includes('用一张补签卡补上了'), 'tapping a missed day uses a card: ' + JSON.stringify([r, r2])); }
+  else ok(await ev(() => new Date(__s.today() * 86400000).getUTCDate() <= 2), 'no missed day left to tap');
+  await pg.screenshot({ path: `${OUT}/d2_daily_sign_tab.png` });
+  await ev(() => __g.closeModal());
+  // cards come from helping friends (every SIGN.helps helps, kept waiting while full) and now and then from the lucky tree
+  r = await ev(() => { const g = __g, S = g.S, w = g.nbWorld('zhou'), os = w.objs.filter(o => ['house', 'shop', 'farm'].includes(g.TYPES[o.t].cat)).slice(0, 2);
+    g.showTown(w); const h = g.nbHelp('zhou'); h.left = 5; h.done = []; h.targets = os.map(o => o.id);
+    S.sign.cards = 0; S.sign.hp = __c.SIGN.helps - 1; __m.helpNeighbor(os[0]); const a = { cards: S.sign.cards, hp: S.sign.hp, toast: document.getElementById('toasts').textContent.includes('得到一张补签卡') };
+    S.sign.cards = __c.SIGN.max; S.sign.hp = __c.SIGN.helps - 1; __m.helpNeighbor(os[1]); a.full = S.sign.cards; a.wait = S.sign.hp; g.goHome();
+    const rnd = Math.random; S.sign.cards = 0; Math.random = () => 0.01; g.luckyDraw('coins'); a.lucky = S.sign.cards; Math.random = () => 0.5; g.luckyDraw('coins'); a.lucky2 = S.sign.cards;
+    S.sign.cards = __c.SIGN.max; Math.random = () => 0.01; g.luckyDraw('coins'); a.luckyFull = S.sign.cards; Math.random = rnd;
+    while (__s.modalCur && !document.getElementById('modal').hidden) __s.closeModal(); return a; });
+  ok(r.cards === 1 && r.hp === 0 && r.toast, 'every 20th help gives a 补签卡: ' + JSON.stringify(r));
+  ok(r.full === await ev(() => __c.SIGN.max) && r.wait === await ev(() => __c.SIGN.helps), 'no card beyond the limit; the next one waits: ' + JSON.stringify(r));
+  ok(r.lucky === 1 && r.lucky2 === 1 && r.luckyFull === await ev(() => __c.SIGN.max), 'the lucky tree drops a card now and then: ' + JSON.stringify(r));
+  // month rollover: last month's record counts as empty, signing starts the new month, cards and help progress carry over
+  r = await ev(() => { const S = __g.S, c = __c, t = __s.today(), m = c.monthOf(t);
+    S.sign = { m: m - 1, days: 0x3fffffff, got: 31, last: t - 1, cards: 3, hp: 4 };
+    const v = c.signView(), before = { n: c.bitCount(v.days), got: v.got, ready: c.signReady() }, fill = c.signFill(c.monthDay0(m) - 2).err, a = c.signToday();
+    return { before, fill, n: a && a.n, got: a && a.got.length, m: S.sign.m === m, rec: S.sign.got, cards: S.sign.cards, hp: S.sign.hp,
+      cal: [c.monthOf(c.monthDay0(m)) === m, c.monthOf(c.monthDay0(m) - 1) === m - 1, c.monthLen(2028 * 12 + 1), c.monthLen(2026 * 12 + 1), c.monthLen(2026 * 12 + 11), new Date(c.monthDay0(2026 * 12 + 11) * 86400000).getUTCDay()] }; });
+  ok(r.before.n === 0 && r.before.got === 0 && r.before.ready && r.fill && r.n === 1 && r.got === 0 && r.m && r.rec === 0 && r.cards === 3 && r.hp === 4,
+    'a new month starts empty; cards carry over; last month cannot be filled: ' + JSON.stringify(r));
+  ok(JSON.stringify(r.cal) === '[true,true,29,28,31,2]', 'calendar maths (month of a day, lengths, 1 Dec 2026 is a Tuesday): ' + JSON.stringify(r.cal));
+  // the 满月门 in town: placed from the store, its card, it is not a 稀世珍藏 rare, its flowers follow the month
+  r = await ev(() => { const g = __g, S = g.S; S.inv.moongate = (S.inv.moongate || 0) + 1; g.setMode('place', { t: 'moongate', inv: true }); let spot = null;
+    for (let y = 40; y < 60 && !spot; y++) for (let x = 40; x < 60 && !spot; x++) if (g.canPlace(g.HW, 'moongate', x, y) && g.canPlace(g.HW, 'moongate', x + 2, y)) spot = [x, y];
+    g.setGhost({ x: spot[0], y: spot[1] }); g.confirmPlace(); g.setMode('select'); const o = S.objs[S.objs.length - 1];
+    g.centerOn(o.x + 1, o.y + 1); g.cam.z = 2.2; g.openCard(o); const card = document.getElementById('card').textContent; g.closeCard();
+    const n = __c.BG.rares(), T = g.TYPES.moongate; delete T.sign; const n2 = __c.BG.rares(); T.sign = true;
+    return { t: o.t, spot, card: card.includes('签到日历限定') && card.includes(__c.MOON_FLOWERS[__c.moonMonth()].n), rare: n2 === n + 1, flowers: __c.MOON_FLOWERS.length, sign: T.sign && !T.cost }; });
+  ok(r.t === 'moongate' && r.card && r.rare && r.flowers === 12 && r.sign, 'the 满月门 stands in town, not for sale, not a 稀世珍藏 rare, its card names this month\'s flower: ' + JSON.stringify(r));
+  await pg.waitForTimeout(1800); await pg.screenshot({ path: `${OUT}/d3_moongate.png` });
 }
 // ---- festival decor: lunar dates, seasons, the in-season discount, the 节日 tab and neighbours' seasonal gifts
 {
@@ -879,6 +966,65 @@ await scenario(async () => { const ctx = await browser.newContext(); await ctx.a
       const g = S.gifts.length; __s.dailyGifts(); out.gifts.push(S.gifts.length - g); }
     window.__off = 0; return out; });
   ok(r.spins === 2 && r.free === 2 && r.mats === 2 && r.gifts.filter(Boolean).length === 2, '#10 nine clock flips: today\'s rewards once, tomorrow\'s once (taken early, not again): ' + JSON.stringify(r));
+  await ctx.close();
+});
+// ---- 签到日历 and the clock: turning it back and forth signs no day twice; a month back neither resets nor fills anything
+await scenario(async () => { const ctx = await browser.newContext(); await ctx.addInitScript(() => { const real = Date.now.bind(Date); window.__off = 0; Date.now = () => real() + window.__off; });
+  const p = await openPage(ctx); await shut(p);
+  const r = await p.evaluate(() => { const S = __g.S, D = 86400000; S.sign = __c.readSign(null); S.wheel = { d: 0, s: 0, shown: 0 }; const out = { signs: 0, taps: 0 };
+    for (const off of [0, -D, 0, -D, 0, D, 0, D, 0]) { window.__off = off;
+      if (__c.signReady()) { __c.signToday(); out.signs++; }
+      if (__s.wheelReady()) __s.spinWheel();   // a spin on top signs nothing more
+      if (__c.signToday()) out.taps++; }
+    window.__off = -40 * D; const m = S.sign.m, days = S.sign.days, got = S.sign.got; S.sign.cards = 2;
+    out.back = { ready: __c.signReady(), today: !!__c.signToday(), fill: !!__c.signFill(__s.today() - 1).err, same: S.sign.m === m && S.sign.days === days && S.sign.got === got, cards: S.sign.cards };
+    window.__off = 0; out.stat = S.stats.sign; return out; });
+  ok(r.signs === 2 && r.taps === 0 && r.stat === 2 && !r.back.ready && !r.back.today && r.back.fill && r.back.same && r.back.cards === 2,
+    '签到 and nine clock flips: today once, tomorrow once (early, not again); a month back changes nothing: ' + JSON.stringify(r));
+  await ctx.close();
+});
+// ---- 签到日历 on old saves: every released version's save starts with an empty record and can sign today; odd values are cleaned
+await scenario(async () => { const OLD = JSON.parse(fs.readFileSync(new URL('./fixtures/old_saves.json', import.meta.url), 'utf8'));
+  const r = await ev(olds => { const keep = __g.S, out = [];
+    for (const s of olds) { const m = __g.migrate(JSON.parse(JSON.stringify(s))); __g.S = m; const ready = __c.signReady(), a = __c.signToday();
+      out.push({ sign: m.sign.m === __c.monthOf(__s.today()) && a.n === 1 && m.sign.cards === 0 && m.sign.hp === 0, stat: m.stats.sign, ready, old: !('sign' in s) }); }
+    __g.S = keep;
+    const odd = __g.migrate({ objs: [], sign: { m: 'x', days: -5, got: 1e20, last: '2026-11-29', cards: -1, hp: 999 }, stats: { sign: 'x' } }).sign, none = __g.migrate({ objs: [], sign: [1, 2] });
+    return { out, odd, none: JSON.stringify(none.sign), noneStat: none.stats.sign, d: __s.dayVal('2026-11-29') }; }, Object.values(OLD));
+  ok(r.out.length >= 3 && r.out.every(o => o.sign && o.ready && o.old && o.stat === 1), 'old saves get an empty 签到 record and sign today: ' + JSON.stringify(r.out));
+  ok(r.odd.m === 0 && r.odd.days === 0 && r.odd.got === 0x7fffffff && r.odd.last === r.d && r.odd.cards === 0 && r.odd.hp === 20 && r.none === '{"m":0,"days":0,"got":0,"last":0,"cards":0,"hp":0}' && r.noneStat === 0,
+    'odd 签到 values in a save are cleaned: ' + JSON.stringify(r));
+  // an older content.js still cached next to this page (no WHEEL.sign, no 满月门): the game and the daily window still work
+  const ctx = await browser.newContext(); await ctx.addInitScript(() => { Object.defineProperty(window, 'SUNNY_CONTENT', { configurable: true, set(v) { delete v.WHEEL.sign; delete v.TYPES.moongate;
+    Object.defineProperty(window, 'SUNNY_CONTENT', { value: v, writable: true, configurable: true }); } }); });
+  const p = await openPage(ctx); await shut(p);
+  const o = await p.evaluate(() => { __s.openWheel('sign'); const a = __c.signToday(); return { pane: !!document.getElementById('signPane'), n: a && a.n, marks: __c.SIGN.marks.length }; });
+  ok(o.pane && o.n === 1 && o.marks === 0 && !p.errs.length, 'with an older cached content.js the calendar still opens and signs: ' + JSON.stringify({ o, errs: p.errs.slice(0, 2) }));
+  await ctx.close();
+});
+// ---- the daily window pops up once a day at most, waits behind another window, and opens on 签到 when only that is left
+await scenario(async () => { const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { const real = Date.now.bind(Date), off = +(localStorage.getItem('test.off') || 0); Date.now = () => real() + off;
+    document.addEventListener('DOMContentLoaded', () => { if (localStorage.getItem('test.other')) __s.showModal('<p>别的窗口</p>', '', { kind: 'other' }); }); });   // a window already open when the game starts
+  const raw = await ev(() => { const s = JSON.parse(JSON.stringify(__g.S)); s.welcomed = true; s.wheel = { d: 0, s: 0, shown: 0 }; s.sign = __c.readSign(null); s.giftDay = 0; s.nb = { day: 0, d: {} }; return JSON.stringify(s); });
+  await seed(ctx, raw); const p = await openPage(ctx);
+  const seen = () => p.evaluate(() => new Promise(ok => setTimeout(() => ok({ kind: !document.getElementById('modal').hidden && __s.modalCur ? __s.modalCur.kind || 'other' : '',
+    queued: __s.modalQ.filter(e => e.kind === 'wheel').length, sign: !!document.getElementById('signPane') && !document.getElementById('signPane').hidden }), 1400)));
+  const reload = async f => { await p.evaluate(f || (() => {})); await p.evaluate(() => __s.save()); await p.reload(); await p.waitForFunction(() => window.__g && __g.S && window.__s && window.__stBoot); };
+  const a = await seen();
+  await p.screenshot({ path: `${OUT}/d4_daily_popup_phone.png` });
+  await p.click('#modal .dtabs [data-v=sign]'); await p.waitForTimeout(150); await p.screenshot({ path: `${OUT}/d5_daily_sign_phone.png` });
+  const fit = await p.evaluate(() => { const b = document.querySelector('#modal .box').getBoundingClientRect(); return { w: Math.round(b.width), x: Math.round(b.left), right: Math.round(innerWidth - b.right), bottom: Math.round(innerHeight - b.bottom), sx: document.documentElement.scrollWidth <= innerWidth }; });
+  await reload(() => __s.closeModal()); const b = await seen();
+  await reload(() => { localStorage.setItem('test.off', String(86400000)); localStorage.setItem('test.other', '1'); }); const c = await seen();
+  await p.evaluate(() => { localStorage.removeItem('test.other'); __s.closeModal(); }); const c2 = await seen();
+  // everything done today: no window; the wheel spun but today not signed (an old save on the day this came out): it opens on 签到
+  await reload(() => { __s.spinWheel(); __s.closeModal(); __g.S.wheel.shown = __s.today() - 1; }); const d = await seen();
+  await reload(() => { __g.S.sign = __c.readSign(null); __g.S.wheel.shown = __s.today() - 1; }); const e = await seen();
+  await reload(() => __s.closeModal()); const f = await seen();
+  ok(a.kind === 'wheel' && !a.sign && b.kind === '' && c.kind === 'other' && c.queued === 1 && c2.kind === 'wheel' && d.kind === '' && e.kind === 'wheel' && e.sign && f.kind === '' && !p.errs.length,
+    'the daily window: once a day, never on top of another window, on 签到 when only that is left: ' + JSON.stringify({ a, b, c, c2, d, e, f, errs: p.errs.slice(0, 2) }));
+  ok(fit.w <= 358 && fit.x >= 16 && fit.right >= 16 && fit.bottom >= 0 && fit.sx, 'the daily window fits a 390 px phone: ' + JSON.stringify(fit));
   await ctx.close();
 });
 // ---- #9 storage that cannot be written: a banner, a toast when saving fails
