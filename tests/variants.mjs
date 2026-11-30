@@ -1,7 +1,7 @@
 // Variant sheets: every building type drawn in all its shape/colour variants side by side (for checking the art).
 // usage: [S=2] [STARS=2|3] node variants.mjs [type ...]   → tests/out/variants/<cat>.png (one row per type, one column per variant)
 import fs from 'fs'; import path from 'path';
-import { serveGame, launch, OUT as OUTROOT } from './lib.mjs';
+import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const OUT = path.join(OUTROOT, 'variants'); fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__v={TYPES, VARIANTS, sheet(keys, S, STARS){
   const cw=230, ch=250, c=document.createElement('canvas'); c.width=cw*VARIANTS*S; c.height=ch*keys.length*S;
@@ -15,11 +15,11 @@ const HOOK = `window.__v={TYPES, VARIANTS, sheet(keys, S, STARS){
   });
   ctx=keep; return c.toDataURL('image/png');
 }};`;
-await serveGame(8862, { hook: HOOK });
+await serveGame(port(8862), { hook: HOOK });
 const browser = await launch();
 const pg = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:8862/'); await pg.waitForFunction(() => window.__v);
+await pg.goto(`http://localhost:${port(8862)}/`); await pg.waitForFunction(() => window.__v);
 const only = process.argv.slice(2);
 const groups = await pg.evaluate((only) => {
   const T = __v.TYPES, out = {};
