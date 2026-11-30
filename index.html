@@ -4116,6 +4116,7 @@ function artVariant(T, seed, stars){
   const done=()=>{ if (st>1 && T.up){ v.lvl=st; Object.assign(v,(T.lvArt||[])[st-2]||{}); } artCache.set(key,v); return v; };   // a facility's level (drawFacLevel)
   if (!seed || A.vary===false) return done();
   const h=strHash(T.name), pick=(arr,k)=>arr[(seed*k+h)%arr.length], r=(k)=>vr(seed+h%97,k,h%13);
+  if (A.paint){ if (A.roofs) v.roof=pick(A.roofs,3); if (A.walls) v.wall=pick(A.walls,5); return done(); }   // own painter (HOUSE_ART) varies its own shape by seed
   const house=T.cat==='house', shop=T.cat==='shop', pitched=A.roofType!=='flat';
   // colours: houses take a palette, shops keep their brand colours (awning, sign) but vary the walls
   const roofs=A.roofs || (house ? (T.low ? ROOF_PAL : A.glass ? null : ROOF_HIGH) : null);
@@ -4143,6 +4144,8 @@ function artVariant(T, seed, stars){
     if (A.stack) v.crown = null;
     v.stripe = r(12)<0.45 ? pick(ACCENT,17) : null;
     v.boxes = !A.glass && A.tex!=='fins' && r(5)<0.4 ? 1+Math.floor(r(6)*5) : 0;
+    if (A.curtain || A.forest) v.stripe = null;   // no stair-core stripe on curtain glass or planted balconies
+    v.slantX = r(14)<0.5;   // which way a slanted glass top (crown 'slant') rises
   } else if (shop){
     v.front = T.w>=3 ? 'flat' : A.roofType==='flat' ? ['flat','false','two','flat','false'][(seed+h)%5] : ['flat','two','flat'][(seed+h)%3];
     v.awnStyle = ['stripe','stripe','solid','split'][(seed*3+h)%4];
@@ -4170,6 +4173,12 @@ function massing(T,A,x0,y0,x1,y1){
     vols.push(main, {kind:'upper',x0:ux0,y0:y0+0.12,x1:ux1,y1,z0:h1,H:h1+fh+1,floors:1,roof:'flat',roofTop:A.rooftop||'garden',wall:A.upperWall,tex:A.upperWall?'wood':null,col:L?ux1-0.06:ux0+0.06});
     return vols;
   }
+  if (A.stack==='terrace'){   // floors step down towards the street; every step is a planted terrace, the front step has the door
+    const k=A.tiers||4, d=D/k, drop=Math.max(1,Math.round((floors-2)/(k-1)));
+    for (let i=0;i<k;i++){ const f=Math.max(2,floors-drop*i), front=i===k-1, V=front?main:{kind:'tier',door:false};
+      vols.push(Object.assign(V,{x0,y0:y0+d*i,x1,y1:front?y1:y0+d*(i+1),z0:0,H:3+fh*f,floors:f,roof:'flat',roofTop:'garden',vines:true})); }
+    return vols;
+  }
   if (A.wing){   // L-shaped house: a one-storey front-gable wing on one side of the front
     const wd=Math.min(0.42,D*0.28), ww=W*0.44;
     main.y1=y1-wd;
@@ -4195,6 +4204,9 @@ function massing(T,A,x0,y0,x1,y1){
     Object.assign(main,{H:z1,floors:f1,roofTop:'terrace',band:true});
     vols.push({kind:'top',x0:x0+s1,y0:y0+s1,x1:x1-s1,y1:y1-s1,z0:z1+2,H:z2,floors:f2,roof:'flat',roofTop:'terrace',band:true},
       {kind:'top',x0:x0+s2,y0:y0+s2,x1:x1-s2,y1:y1-s2,z0:z2+2,H:z2+2+fh*(floors-f1-f2),floors:floors-f1-f2,roof:'flat',roofTop:'none',band:true,spire:true});
+  }
+  if (A.crown==='slant' && floors>=6){   // the top cut on a slope, all glass (drawSlantTop)
+    main.roof='none'; vols.push({kind:'slant',x0:main.x0,y0:main.y0,x1:main.x1,y1:main.y1,z0:main.H,H:main.H+Math.round(fh*3.2),fh,dir:A.slantX?'x':'y'});
   }
   if (A.turret){   // round corner tower with a witch-hat roof at the front corner of the main block
     const r=Math.min(0.33,W*0.21), cx=main.x1-r*0.3, cy=main.y1-r*0.3;
@@ -4261,6 +4273,7 @@ function drawRoof(V,A,seed){
     const e=0.1; eaveShadow(V);
     poly([P(x0-e,y0-e,H),P(x1+e,y0-e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh)], shade(Rf,0.22));
     poly([P(x1,y0,H),P(x1,y1,H),P(x1,ym,H+rh)], shade(wall,-0.24));
+    if (A.timber) timberGable('R',y0,y1,x1,H,rh,A.timber);
     line(P(x1+0.004,y0,H),P(x1+0.004,ym,H+rh),trim,1.4); line(P(x1+0.004,y1,H),P(x1+0.004,ym,H+rh),trim,1.4);
     const aw=P(x1+0.006,ym,H+rh*0.42); disc(aw[0],aw[1],2.4,trim); disc(aw[0],aw[1],1.6,'#A9DCEF');
     roofFace(P(x0-e,y1+e,H),P(x1+e,y1+e,H),P(x1+e,ym,H+rh),P(x0-e,ym,H+rh),shade(Rf,0.06),shade(Rf,-0.1),shade(Rf,-0.2),5);
@@ -4273,6 +4286,7 @@ function drawRoof(V,A,seed){
     eaveShadow(V);
     poly([P(x0,y1+0.004,H),P(x1,y1+0.004,H),P(xm,y1+0.004,H+rh)], shade(wall,0.02));
     for (let z=H+3; z<H+rh-2; z+=3){ const k=(z-H)/rh, a=xm-(w/2)*(1-k), b=xm+(w/2)*(1-k); line(P(a,y1+0.005,z),P(b,y1+0.005,z),'rgba(60,50,40,.12)',0.7); }
+    if (A.timber) timberGable('L',x0,x1,y1,H,rh,A.timber);
     const aw=P(xm,y1+0.008,H+rh*0.4); if (V.kind!=='porch'){ disc(aw[0],aw[1],2.6,trim); disc(aw[0],aw[1],1.8,'#A9DCEF'); line([aw[0]-1.8,aw[1]],[aw[0]+1.8,aw[1]],trim,0.6); }
     roofFace(P(x0-e,y1+e,H),P(x0-e,y0-e,H),P(xm,y0-e,H+rh),P(xm,y1+e,H+rh),shade(Rf,0.18),null,shade(Rf,0.02),4);
     roofFace(P(x1+e,y1+e,H),P(x1+e,y0-e,H),P(xm,y0-e,H+rh),P(xm,y1+e,H+rh),shade(Rf,-0.06),shade(Rf,-0.24),shade(Rf,-0.32),5);
@@ -4350,6 +4364,8 @@ function drawFlatRoof(V,A,seed,T){
   }
   const topmost = V.kind==='top' || (V.kind==='main' && A.crown!=='setback');
   if (topmost && (A.crown==='spire' || A.crown==='setback')){ const c=P(xm,ym,z); line(c,[c[0],c[1]-(A.crown==='spire'?34:18)],'#7D8790',2); line([c[0]-3,c[1]-10],[c[0]+3,c[1]-10],'#7D8790',1); }
+  if (topmost && A.crown==='frame') drawRoofFrame(V,A);
+  if (V.vines) drawVines(V,seed);
   if (V.band){ const bc=A.trimCol||'#E2B24E'; poly(faceY(x0-0.03,x1+0.03,y1+0.035,H+0.4,H+3.6),bc); poly(faceX(y0-0.03,y1+0.03,x1+0.035,H+0.4,H+3.6),shade(bc,-0.22));
     for (let u=x0+0.12;u<x1-0.05;u+=0.18) poly(faceY(u-0.03,u+0.03,y1+0.04,H+3.6,H+6.5),shade(bc,0.1)); }
   if (V.spire) decoSpire(xm,ym,z,A);
@@ -4368,6 +4384,7 @@ function drawVolume(V,A,seed,T){
   const {x0,y0,x1,y1,z0,H}=V, wall=V.wall||A.wall, floors=V.floors||1, base=z0?z0:3, fh=(H-base)/floors, shop=T.cat==='shop';
   if (V.kind==='porch'){ drawPorch(V,A); return; }
   if (V.kind==='turret'){ drawTurret(V,A); return; }
+  if (V.kind==='slant'){ drawSlantTop(V,A); return; }
   if (V.kind==='upper'){   // cantilever: its shadow on the terrace and the base wall, the slim column under the free corner
     poly(topQ(x0,y0,x1,y1+0.08,3.05),'rgba(40,40,50,.14)'); poly(faceY(x0,x1,y0+0.0,z0-4,z0),'rgba(40,40,50,.12)');
     box(V.col-0.035,y1-0.1,V.col+0.035,y1-0.03,0,z0,'#E8E6E0'); }
@@ -4380,11 +4397,14 @@ function drawVolume(V,A,seed,T){
     for (let z=base+step; z<H-0.5; z+=step){ line(P(x0,y1+0.002,z),P(x1,y1+0.002,z),col,0.7); line(P(x1+0.002,y1,z),P(x1+0.002,y0,z),col,0.7); }
     if (tex==='brick'){ let r=0; for (let z=base; z<H-2; z+=2.6, r++){ for (let u=x0+(r%2?0.1:0.2); u<x1; u+=0.2) line(P(u,y1+0.002,z),P(u,y1+0.002,Math.min(H,z+2.6)),col,0.5); } } }
   if (tex==='panel'){ for (let u=x0+0.25; u<x1; u+=0.25) line(P(u,y1+0.002,base),P(u,y1+0.002,H),'rgba(255,255,255,.25)',0.8); for (let u=y0+0.25; u<y1; u+=0.25) line(P(x1+0.002,u,base),P(x1+0.002,u,H),'rgba(255,255,255,.18)',0.8); }
+  const curtain=A.curtain && !V.shopfront;
+  if (curtain) drawCurtain(V,A,seed,base,fh,floors);
+  if (A.timber) drawTimber(V,A,base,fh,floors);
   // vertical accent band (stair core) on tall buildings
   if (A.stripe && V.kind==='main' && floors>=3){ const u=x0+(x1-x0)*0.5; poly(faceY(u-0.14,u+0.14,y1+0.003,base,H+2),A.stripe); line(P(u-0.14,y1+0.004,base),P(u-0.14,y1+0.004,H+2),shade(A.stripe,0.3),1); }
   const nx=Math.max(1,Math.round((x1-x0)*(A.dense?2.4:1.7))), ny=Math.max(1,Math.round((y1-y0)*(A.dense?2.4:1.7)));
   const doorU=V.doorU ?? (x0+x1)/2, hasDoor=V.door && !shop && !A.garage && !A.columns && !V.shopfront;
-  for (let f=0; f<floors; f++){
+  for (let f=0; f<floors && !curtain; f++){
     const zb=base+f*fh, wz0=zb+fh*0.26, wz1=zb+fh*0.74, ground=f===0 && !z0, boxes=A.boxes && !A.glass && (f<3 || T.low);
     if (f>0){ line(P(x0,y1+0.004,zb),P(x1,y1+0.004,zb),shade(wall,0.25),1.4); line(P(x1+0.004,y1,zb),P(x1+0.004,y0,zb),shade(wall,0.05),1.4); }
     if (V.kind==='btower' && f===floors-1 && floors>2){ drawBelfry(V,A,zb,fh); continue; }
@@ -4396,9 +4416,12 @@ function drawVolume(V,A,seed,T){
         if (A.bigwin) drawWindow('L', y1, x0+(x1-x0)*(i+0.08)/nx, x0+(x1-x0)*(i+0.92)/nx, zb+fh*0.12, zb+fh*0.86, A, vr(seed,f,i)<0.18, 0, 0);
         else drawWindow('L', y1, a, b, wz0, wz1, A, vr(seed,f,i)<0.18, 0, boxes && (f>0 || !shop) ? A.boxes+i : 0);
       }
-      if (A.balcony && f>0 && V.kind!=='bay'){ box(x0+0.08,y1,x1-0.08,y1+0.14,zb,zb+1.2,'#E9E4DA'); for (let u=x0+0.1;u<=x1-0.1;u+=0.12) line(P(u,y1+0.14,zb+1.2),P(u,y1+0.14,zb+5),'rgba(255,255,255,.9)',0.9); line(P(x0+0.08,y1+0.14,zb+5),P(x1-0.08,y1+0.14,zb+5),'#FFFFFF',1.2); }
+      if (A.bays && f>0 && V.kind!=='bay') drawBays('L',V,A,seed,f,zb,fh);
+      if (A.balcony==='wave' && f>0 && V.kind!=='bay') waveBalcony('L',V,A,zb,f);
+      else if (A.balcony && f>0 && V.kind!=='bay'){ box(x0+0.08,y1,x1-0.08,y1+0.14,zb,zb+1.2,'#E9E4DA'); for (let u=x0+0.1;u<=x1-0.1;u+=0.12) line(P(u,y1+0.14,zb+1.2),P(u,y1+0.14,zb+5),'rgba(255,255,255,.9)',0.9); line(P(x0+0.08,y1+0.14,zb+5),P(x1-0.08,y1+0.14,zb+5),'#FFFFFF',1.2); }
     }
     if (!V.shopfront) for (let i=0;i<ny;i++){ const a=y0+(y1-y0)*(i+0.22)/ny, b=y0+(y1-y0)*(i+0.78)/ny; if (ground && shop && i===0 && V.kind==='main') continue; drawWindow('R', x1, a, b, wz0, wz1, A, vr(seed,f+9,i)<0.15, -0.2, boxes && f>0 ? A.boxes+i+2 : 0); }
+    if (!V.shopfront && f>0 && V.kind!=='bay'){ if (A.bays) drawBays('R',V,A,seed,f,zb,fh); if (A.balcony==='wave') waveBalcony('R',V,A,zb,f); if (A.forest) drawForest(V,A,seed,f,zb,fh); }
   }
   if (tex==='fins'){   // slim piers between the window columns, catching the light
     for (let i=1;i<nx;i++){ const u=x0+(x1-x0)*i/nx; poly(faceY(u-0.03,u+0.03,y1+0.007,base,H+1),shade(wall,0.22)); line(P(u+0.03,y1+0.008,base),P(u+0.03,y1+0.008,H+1),shade(wall,-0.22),0.9); }
@@ -4457,6 +4480,129 @@ function drawDome(V,A){
   ctx.beginPath(); for (const psi of [10,40,70,90,110,140,170]){ for (let e=0;e<=84;e+=12){ const p=snDomePt(xm,ym,r*1.02,z1+2,hz,psi,e); if (e) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); } } rrStroke(shade(col,-0.22),0.8);
   const zt=z1+2+hz; snCyl(xm,ym,r*0.2,r*0.2,zt-2,zt+5,drum,shade(col,0.1)); snDome(xm,ym,r*0.22,zt+5,r*RR_K*0.2,col);
   const tp=P(xm,ym,zt+5+r*RR_K*0.2); line(tp,[tp[0],tp[1]-7],'#B8862A',1.2); disc(tp[0],tp[1]-7.5,1.9,'#F4C443');
+}
+// ---- more facade and crown pieces for the art params curtain, crown 'slant', bays, crown 'frame', balcony 'wave', timber, forest, vines ----
+function clipPts(pts,f){ ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0],pts[0][1]); for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i][0],pts[i][1]); ctx.closePath(); ctx.clip(); f(); ctx.restore(); }
+function strokeSegs(segs,col,lw){ ctx.beginPath(); for (const [a,b] of segs){ ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.stroke(); }
+function drawCurtain(V,A,seed,base,fh,floors){   // glass curtain wall: the sky reflected in it, slim mullions, a dark spandrel at each floor, a few lit panes
+  const {x0,y0,x1,y1,H}=V, g=V.wall||A.wall, W=x1-x0, D=y1-y0, nx=Math.max(3,Math.round(W*5)), ny=Math.max(3,Math.round(D*5));
+  const L=faceY(x0,x1,y1+0.002,base,H), R=faceX(y0,y1,x1+0.002,base,H);
+  gradPoly(L, shade(g,0.42), shade(g,-0.1)); gradPoly(R, coolShade(g,-0.08), coolShade(g,-0.36));
+  clipPts(L,()=>{ for (const [k,w,a] of [[0.05,0.3,0.24],[0.5,0.12,0.16]]){ const u=x0+W*k, s=W*0.55; gradPoly([P(u,y1,base),P(u+w,y1,base),P(u+w+s,y1,H),P(u+s,y1,H)],`rgba(255,255,255,${a})`,'rgba(255,255,255,0)'); } });
+  clipPts(R,()=>{ const v=y0+D*0.62; gradPoly([P(x1,v,base),P(x1,v+0.2,base),P(x1,v+0.2-D*0.5,H),P(x1,v-D*0.5,H)],'rgba(255,255,255,.13)','rgba(255,255,255,0)'); });
+  for (let f=0; f<floors; f++){ const zb=base+f*fh;
+    for (let i=0;i<nx;i++) if (vr(seed,f*7+1,i)<0.07) poly(faceY(x0+W*i/nx+0.01,x0+W*(i+1)/nx-0.01,y1+0.003,zb+1.4,zb+fh-0.8),'rgba(255,228,156,.7)');
+    for (let i=0;i<ny;i++) if (vr(seed,f*7+3,i)<0.06) poly(faceX(y0+D*i/ny+0.01,y0+D*(i+1)/ny-0.01,x1+0.003,zb+1.4,zb+fh-0.8),'rgba(226,196,128,.55)'); }
+  const sL=[], sR=[]; for (let i=1;i<nx;i++){ const u=x0+W*i/nx; sL.push([P(u,y1+0.004,base),P(u,y1+0.004,H)]); } for (let i=1;i<ny;i++){ const v=y0+D*i/ny; sR.push([P(x1+0.004,v,base),P(x1+0.004,v,H)]); }
+  strokeSegs(sL,'rgba(255,255,255,.34)',0.7); strokeSegs(sR,'rgba(255,255,255,.15)',0.7);
+  for (let f=1; f<floors; f++){ const z=base+f*fh; poly(faceY(x0,x1,y1+0.004,z-0.7,z+0.8),'rgba(34,62,84,.3)'); poly(faceX(y0,y1,x1+0.004,z-0.7,z+0.8),'rgba(18,38,58,.3)'); line(P(x0,y1+0.005,z+0.8),P(x1,y1+0.005,z+0.8),'rgba(255,255,255,.3)',0.6); }
+}
+// glass top cut on a slope: it rises towards the back (dir 'y') or towards the left side (dir 'x'); floor lines run on into the end wall
+function drawSlantTop(V,A){
+  const {x0,y0,x1,y1,z0,H}=V, g=A.wall, tr=A.trimCol||'#EEF4F7', W=x1-x0, D=y1-y0, hs=H-z0, fh=V.fh||10, n=Math.max(3,Math.round(W*5)), m=Math.max(3,Math.round(D*5)), seg=[], segS=[];
+  if (V.dir==='x'){
+    const zu=u=>z0+hs*(x1-u)/W, side=[P(x0,y1+0.002,z0),P(x1,y1+0.002,z0),P(x0,y1+0.002,H)];
+    gradPoly(side, shade(g,0.42), shade(g,0.02));
+    for (let i=1;i<n;i++){ const u=x0+W*i/n; seg.push([P(u,y1+0.004,z0),P(u,y1+0.004,zu(u))]); }
+    for (let z=z0+fh; z<H-2; z+=fh){ const u=x1-W*(z-z0)/hs; poly(faceY(x0,u,y1+0.004,z-0.7,z+0.8),'rgba(34,62,84,.28)'); }
+    strokeSegs(seg,'rgba(255,255,255,.32)',0.7);
+    const top=[P(x1,y1,z0),P(x1,y0,z0),P(x0,y0,H),P(x0,y1,H)];
+    gradPoly(top, shade(g,0.6), shade(g,0.06));
+    clipPts(top,()=>{ gradPoly([P(x1,y1-D*0.7,z0),P(x1,y1-D*0.45,z0),P(x0,y1-D*0.15,H),P(x0,y1-D*0.4,H)],'rgba(255,255,255,.35)','rgba(255,255,255,.05)'); });
+    for (let i=1;i<m;i++){ const v=y0+D*i/m; segS.push([P(x1,v,z0),P(x0,v,H)]); } for (let k=1;k<4;k++){ const u=x1-W*k/4; segS.push([P(u,y0,zu(u)),P(u,y1,zu(u))]); }
+    strokeSegs(segS,'rgba(255,255,255,.4)',0.7);
+    line(P(x0,y1,H),P(x1,y1,z0),tr,1.5); line(P(x0,y1,H),P(x0,y0,H),tr,1.2); line(P(x1,y1,z0),P(x1,y0,z0),shade(tr,-0.2),1); line(P(x0,y1,z0),P(x0,y1,H),'rgba(40,35,30,.26)',1);
+  } else {
+    const zv=v=>z0+hs*(y1-v)/D, side=[P(x1+0.002,y1,z0),P(x1+0.002,y0,z0),P(x1+0.002,y0,H)];
+    gradPoly(side, coolShade(g,-0.02), coolShade(g,-0.3));
+    for (let i=1;i<m;i++){ const v=y0+D*i/m; seg.push([P(x1+0.004,v,z0),P(x1+0.004,v,zv(v))]); }
+    for (let z=z0+fh; z<H-2; z+=fh){ const v=y1-D*(z-z0)/hs; poly(faceX(y0,v,x1+0.004,z-0.7,z+0.8),'rgba(18,38,58,.28)'); }
+    strokeSegs(seg,'rgba(255,255,255,.16)',0.7);
+    const top=[P(x0,y1,z0),P(x1,y1,z0),P(x1,y0,H),P(x0,y0,H)];
+    gradPoly(top, shade(g,0.62), shade(g,0.1));
+    clipPts(top,()=>{ gradPoly([P(x0+W*0.1,y1,z0),P(x0+W*0.32,y1,z0),P(x0+W*0.62,y0,H),P(x0+W*0.4,y0,H)],'rgba(255,255,255,.35)','rgba(255,255,255,.05)'); });
+    for (let i=1;i<n;i++){ const u=x0+W*i/n; segS.push([P(u,y1,z0),P(u,y0,H)]); } for (let k=1;k<4;k++){ const v=y1-D*k/4; segS.push([P(x0,v,zv(v)),P(x1,v,zv(v))]); }
+    strokeSegs(segS,'rgba(255,255,255,.4)',0.7);
+    line(P(x1,y1,z0),P(x1,y0,H),tr,1.5); line(P(x0,y0,H),P(x1,y0,H),tr,1.2); line(P(x0,y1,z0),P(x1,y1,z0),tr,1.1); line(P(x1,y0,z0),P(x1,y0,H),'rgba(40,35,30,.26)',1);
+  }
+}
+// bay windows standing out of the wall on two window columns of each face (from the first floor up)
+function drawBays(face,V,A,seed,f,zb,fh){
+  const {x0,y0,x1,y1}=V, Lf=face==='L', a0=Lf?x0:y0, a1=Lf?x1:y1, n=Math.max(1,Math.round((a1-a0)*(A.dense?2.4:1.7))), d=0.12, wall=A.bayCol||'#FBF8F2', pan=shade(A.roof||'#6B7A86',0.3);
+  const cols=n>=4?[0,n-1]:n>=2?[n-1]:[0];
+  for (const i of cols){ const a=a0+(a1-a0)*(i+0.12)/n, b=a0+(a1-a0)*(i+0.88)/n, za=zb+fh*0.08, zt=zb+fh*0.92, lit=vr(seed,f+31,i+(Lf?0:9))<0.15;
+    if (Lf){ box(a,y1,b,y1+d,za,zt,wall); poly(faceY(a+0.03,b-0.03,y1+d+0.003,za+0.8,zb+fh*0.2),pan); drawWindow('L',y1+d,a+0.05,b-0.05,zb+fh*0.28,zb+fh*0.8,A,lit,0,0); poly(faceX(y1+0.025,y1+d-0.02,b+0.003,zb+fh*0.28,zb+fh*0.78),'#7FB2CB'); }
+    else { box(x1,a,x1+d,b,za,zt,wall); poly(faceX(a+0.03,b-0.03,x1+d+0.003,za+0.8,zb+fh*0.2),shade(pan,-0.18)); drawWindow('R',x1+d,a+0.05,b-0.05,zb+fh*0.28,zb+fh*0.8,A,lit,-0.2,0); poly(faceY(x1+0.025,x1+d-0.02,b+0.003,zb+fh*0.28,zb+fh*0.78),'#A9D6EA'); }
+    line(Lf?P(a,y1+d+0.004,zt):P(x1+d+0.004,a,zt), Lf?P(b,y1+d+0.004,zt):P(x1+d+0.004,b,zt), 'rgba(255,255,255,.7)',1);
+  }
+}
+// open frame on a tower roof: corner posts, beams round the top and slats across
+function drawRoofFrame(V,A){
+  const {x0,y0,x1,y1,H}=V, z=H+4, zt=z+(A.frameH||20), c=A.trimCol||'#F4F1EA', s=0.09, a0=x0+0.04, a1=x1-0.04, b0=y0+0.04, b1=y1-0.04, am=(a0+a1)/2, bm=(b0+b1)/2;
+  box(a0,b0,a0+s,b0+s,z,zt,c); box(a1-s,b0,a1,b0+s,z,zt,c); box(a0,b1-s,a0+s,b1,z,zt,c);
+  box(a0,b0,a1,b0+s,zt-3,zt,c); box(a0,b0+s,a0+s,b1,zt-3,zt,c);
+  const n=Math.max(3,Math.round((a1-a0)*4)); for (let k=1;k<n;k++){ const u=a0+(a1-a0)*k/n; box(u-0.025,b0+s,u+0.025,b1-s,zt-1.8,zt-0.4,shade(c,-0.05)); }
+  box(am-s/2,b1-s,am+s/2,b1,z,zt-3,c); box(a1-s,bm-s/2,a1,bm+s/2,z,zt-3,c);
+  box(a0+s,b1-s,a1,b1,zt-3,zt,c); box(a1-s,b0+s,a1,b1-s,zt-3,zt,c); box(a1-s,b1-s,a1,b1,z,zt,c);
+  poly(faceY(a0,a1,b1+0.003,zt-2.2,zt-1.2),shade(A.stripe||A.roof||'#3F7FA8',0.05)); poly(faceX(b0,b1,a1+0.003,zt-2.2,zt-1.2),shade(A.stripe||A.roof||'#3F7FA8',-0.18));
+}
+// curved balcony slab with a glass railing; alternate floors bulge towards alternate ends, so the face reads as waves
+function waveBalcony(face,V,A,zb,f){
+  const {x0,y0,x1,y1}=V, Lf=face==='L', u0=(Lf?x0:y0)+0.05, u1=(Lf?x1:y1)-0.05, fx=Lf?y1:x1, n=22, ph=f%2?0.34:0.66, z=zb+1.3, k=Lf?0:-0.16;
+  const pt=(u,d,zz)=>Lf?P(u,fx+d,zz):P(fx+d,u,zz), dk=q=>0.015+0.2*Math.sin(Math.PI*q)*Math.exp(-Math.pow((q-ph)*2.3,2));
+  const cv=zz=>{ const o=[]; for (let i=0;i<=n;i++){ const q=i/n; o.push(pt(u0+(u1-u0)*q,dk(q),zz)); } return o; };
+  const top=cv(z), low=cv(z-1.8), rail=cv(z+4.8);
+  poly([pt(u0,0,z),...top,pt(u1,0,z)], shade('#F1EEE6',k+0.04));
+  poly([...top,...low.reverse()], shade('#FFFFFF',k-0.03));
+  poly([...top,...rail.slice().reverse()], Lf?'rgba(198,234,248,.5)':'rgba(170,212,232,.5)');
+  ctx.beginPath(); ctx.moveTo(rail[0][0],rail[0][1]); for (const p of rail) ctx.lineTo(p[0],p[1]); ctx.strokeStyle='#FFFFFF'; ctx.lineWidth=1.1; ctx.stroke();
+}
+// half-timbering: dark oak rails, studs and braces on the upper floors over a stone ground floor, with the jetty beam between
+function drawTimber(V,A,base,fh,floors){
+  const {x0,y0,x1,y1,H}=V, tc=A.timber, f0=floors>1?1:0, pl=A.plinth||'#C7AE8E';
+  if (floors>1){ const zt=base+fh;
+    gradPoly(faceY(x0,x1,y1+0.002,base,zt),shade(pl,0.08),shade(pl,-0.08)); gradPoly(faceX(y0,y1,x1+0.002,base,zt),coolShade(pl,-0.18),coolShade(pl,-0.3));
+    const sg=[]; let r=0; for (let z=base+2.8; z<zt-0.5; z+=2.8, r++){ sg.push([P(x0,y1+0.003,z),P(x1,y1+0.003,z)],[P(x1+0.003,y1,z),P(x1+0.003,y0,z)]);
+      for (let u=x0+(r%2?0.09:0.18); u<x1; u+=0.18) sg.push([P(u,y1+0.003,z-2.8),P(u,y1+0.003,z)]); }
+    strokeSegs(sg,'rgba(80,60,40,.18)',0.6);
+    poly(faceY(x0,x1,y1+0.004,zt-2.6,zt-1.2),'rgba(40,25,15,.18)'); poly(faceX(y0,y1,x1+0.004,zt-2.6,zt-1.2),'rgba(30,20,20,.2)');
+    poly(faceY(x0-0.01,x1+0.01,y1+0.03,zt-1.2,zt+1.4),shade(tc,0.04)); poly(faceX(y0,y1+0.03,x1+0.03,zt-1.2,zt+1.4),coolShade(tc,-0.2));
+  }
+  const L=[], R=[], lw=1.5;
+  for (let f=f0; f<floors; f++){ const zb=base+f*fh+(f?1.4:0), zt=Math.min(H,base+(f+1)*fh)-0.6;
+    for (const [Lf,a0,a1] of [[true,x0,x1],[false,y0,y1]]){ const n=Math.max(3,Math.round((a1-a0)*5)), out=Lf?L:R, q=(u,z)=>Lf?P(u,y1+0.004,z):P(x1+0.004,u,z);
+      out.push([q(a0,zb+0.6),q(a1,zb+0.6)],[q(a0,zt),q(a1,zt)],[q(a0,zb+(zt-zb)*0.36),q(a1,zb+(zt-zb)*0.36)]);
+      for (let i=0;i<=n;i++){ const u=a0+(a1-a0)*i/n; out.push([q(u,zb),q(u,zt)]); }
+      for (let i=0;i<n;i++){ if (i%2) continue; const a=a0+(a1-a0)*i/n, b=a0+(a1-a0)*(i+1)/n; out.push(i%4?[q(a,zb+0.6),q(b,zt)]:[q(a,zt),q(b,zb+0.6)]); } } }
+  strokeSegs(L,shade(tc,0.02),lw); strokeSegs(R,coolShade(tc,-0.18),lw);
+}
+// the timber pattern in a gable triangle (face 'L' = gable end facing the street at y, 'R' = gable end at x), base z0, apex z0+rh
+function timberGable(face,a0,a1,fixed,z0,rh,tc){
+  const am=(a0+a1)/2, q=(u,z)=>face==='L'?P(u,fixed+0.006,z):P(fixed+0.006,u,z), w=a1-a0;
+  strokeSegs([[q(a0+w*0.04,z0+0.8),q(a1-w*0.04,z0+0.8)],[q(am,z0+0.8),q(am,z0+rh-1.5)],[q(a0+w*0.2,z0+0.8),q(am,z0+rh*0.62)],[q(a1-w*0.2,z0+0.8),q(am,z0+rh*0.62)],
+    [q(a0+w*0.27,z0+0.8),q(a0+w*0.27,z0+rh*0.5)],[q(a1-w*0.27,z0+0.8),q(a1-w*0.27,z0+rh*0.5)]], face==='L'?tc:coolShade(tc,-0.18), 1.4);
+}
+// planted balconies: a slab along each face, trees and shrubs on it whose crowns spill over the edge, ivy hanging below
+function drawForest(V,A,seed,f,zb,fh){
+  const {x0,y0,x1,y1}=V, d=0.17, sl=A.slab||'#ECE8E0', G=['#3E8A3A','#4E9A3E','#5FAE4A','#367A3A','#6DB858','#7FBF5A'];
+  box(x0-0.03,y1,x1,y1+d,zb-0.8,zb+1.2,sl); box(x1,y0-0.03,x1+d,y1+d,zb-0.8,zb+1.2,sl);
+  const spots=[], nL=Math.max(2,Math.round((x1-x0)*1.7)), nR=Math.max(2,Math.round((y1-y0)*1.7));
+  for (let i=0;i<nL;i++){ const r=vr(seed,f*13+i,41); if (r<0.12) continue; spots.push([x0+(x1-x0)*(i+0.3+r*0.4)/nL, y1+d*0.5, r, i]); }
+  for (let i=0;i<nR;i++){ const r=vr(seed,f*17+i,43); if (r<0.12) continue; spots.push([x1+d*0.5, y0+(y1-y0)*(i+0.3+r*0.4)/nR, r, i+20]); }
+  spots.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
+  for (const [px,py,r,i] of spots){ const b=P(px,py,zb+1.2), big=r>0.45, h=big?fh*0.42:fh*0.2, R=big?5.6+r*2.6:3.8+r*1.8;
+    for (let k=0;k<3;k++){ const v=P(px+(k-1)*0.04,py+0.06,zb-0.6); ell(v[0],v[1]+1+k%2*1.5,1.1,2.4+k*1.2,'#4E9A3E'); }
+    ctx.fillStyle='#9A8F80'; ctx.fillRect(b[0]-2.4,b[1]-2.2,4.8,2.4);
+    if (big) line([b[0],b[1]-2],[b[0],b[1]-h],'#7A5236',1.3);
+    const c=[b[0],b[1]-h-R*0.4], g0=G[(i+f)%G.length], g1=G[(i+f+3)%G.length];
+    disc(c[0]+R*0.35,c[1]+R*0.2,R*0.8,shade(g0,-0.12)); disc(c[0]-R*0.3,c[1]+R*0.15,R*0.75,g1); disc(c[0],c[1]-R*0.25,R*0.8,g0); disc(c[0]-R*0.3,c[1]-R*0.5,R*0.38,shade(g0,0.25));
+  }
+}
+// greenery spilling over a terrace's front parapets
+function drawVines(V,seed){
+  const {x0,y0,x1,y1,H}=V;
+  for (let u=x0+0.06; u<x1-0.04; u+=0.1){ const r=vr(seed,Math.round(u*90),3), len=2+r*8, c=P(u,y1+0.045,H+3.6); ell(c[0],c[1]+len/2,1.9,len/2+1.2,r<0.5?'#4E9A3E':'#5FAE4A'); disc(c[0]-0.4,c[1]-0.6,2,'#6DB858'); if (r>0.78) disc(c[0]+0.6,c[1]+len*0.6,1.1,'#F06C9B'); }
+  for (let v=y0+0.06; v<y1-0.04; v+=0.1){ const r=vr(seed,Math.round(v*90),5), len=2+r*8, c=P(x1+0.045,v,H+3.6); ell(c[0],c[1]+len/2,1.9,len/2+1.2,r<0.5?'#3E8A3A':'#4E9A3E'); disc(c[0]-0.4,c[1]-0.6,2,'#5FAE4A'); }
 }
 function coolShade(hex,a){ const c=shade(hex,a).match(/\d+/g).map(Number); return `rgb(${Math.max(0,c[0]-6)},${Math.max(0,c[1]-3)},${Math.min(255,c[2]+10)})`; }
 function drawEntrance(V,A,u,fh,floors){
@@ -4940,13 +5086,470 @@ function drawFalseFront(V,A,seed){   // decorative false front rising above a sh
     else { const a=P(x0,y,H+5), b=P(x1,y,H+5), c=P(xm,y,top+2); ctx.beginPath(); ctx.moveTo(...P(x0,y,H)); ctx.lineTo(...P(x1,y,H)); ctx.lineTo(b[0],b[1]); ctx.quadraticCurveTo(c[0],c[1]-8,a[0],a[1]); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); ctx.strokeStyle=tr; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.quadraticCurveTo(c[0],c[1]-8,a[0],a[1]); ctx.stroke(); }
     const sc=P(xm,y+0.004,H+7); disc(sc[0],sc[1],4.2,A.sign||A.awning||'#E0703E'); if (A.logo && LOGOS[A.logo]) LOGOS[A.logo](sc,0.55);
   }
+/* ---- house painters: TYPES[k].art.paint names one of these. st(T,A,x,y,x0,y0,x1,y1,seed) draws the static building on its
+   lot (it is cached as a sprite like any art building) and returns {x0,y0,x1,y1,doorU} for the yard in front, or null when it
+   draws its own; lv(T,A,x,y,x0,y0,x1,y1,t,seed) draws the moving bits every frame. A is the lot's art (colours already picked
+   from roofs/walls); the painter varies its own shape by seed (0..VARIANTS-1, 0 = the build-sheet picture). ---- */
+const HOUSE_ART = {};
+// shared bits for the painters
+function hpPick(arr,seed,k){ return arr[(seed*k+k*7)%arr.length]; }
+function hpLogs(px,py,n,s){   // small stack of firewood against a wall: log ends facing the viewer
+  const c=P(px,py,0); ctx.fillStyle='#7A5236'; ctx.fillRect(c[0]-7*s,c[1]-n*3.4*s,14*s,n*3.4*s);
+  for (let r=0;r<n;r++) for (let i=0;i<3-(r%2);i++){ const ex=c[0]-4.6*s+i*4.6*s+(r%2)*2.3*s, ey=c[1]-1.8*s-r*3.3*s; ell(ex,ey,2.1*s,1.7*s,'#C99A62'); ell(ex,ey,1.1*s,0.9*s,'#A87A48'); }
+}
+function hpChair(px,py,z,col){   // little deck chair facing the street
+  const b=P(px,py,z); ctx.fillStyle=shade(col,-0.25); ctx.fillRect(b[0]-3,b[1]-3,6,3); ctx.fillStyle=col; ctx.fillRect(b[0]-3,b[1]-9,6,6); ctx.fillStyle=shade(col,0.2); ctx.fillRect(b[0]-3.6,b[1]-4,7.2,1.4);
+}
+function hpSmoke(c,t,k){   // chimney smoke puffs rising from screen point c
+  if (reduceMotion) return; k=k||1;
+  for (let i=0;i<3;i++){ const q=((t*0.35+i/3)%1); ctx.globalAlpha=0.55*(1-q); disc(c[0]+q*8*k+Math.sin(t+i)*1.5, c[1]-q*22*k, (2.2+q*4)*k, '#F2F2F2'); }
+  ctx.globalAlpha=1;
+}
+/* 三角木屋 A-frame cabin: the roof comes down nearly to the ground, the gable is a wall of glass over a loft balcony, a deck in front */
+HOUSE_ART.aframe = {
+  geo(A,x0,y0,x1,y1){ const W=x1-x0, xm=(x0+x1)/2, yf=y1-0.34, yb=y0+0.04, Hr=A.H, e=0.16, ze=1.5;
+    return {W,xm,yf,yb,Hr,e,ze,yr0:yb-0.1,yr1:yf+0.16,zr:u=>ze+(Hr-ze)*(1-Math.abs(u-xm)/(W/2+e)),pipe:[xm+W*0.24,yb+0.36]}; },
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const G=this.geo(A,x0,y0,x1,y1), {W,xm,yf,yb,Hr,e,ze,yr0,yr1,zr}=G, wood=A.wall, Rf=A.roof, tr=A.trim||'#FFF6E6', deck='#B98A5A', zl=Math.round(Hr*0.44), g=W*0.3;
+    const props=[seed%4, (seed>>1)%3];
+    if (props[1]===0) hpLogs(x0-0.06,yb+0.55,3,0.8);
+    box(x0-0.02,yb,x1+0.02,yf,0,3,'#B7AA98');
+    // gable wall of vertical boards up to the roof
+    gradPoly([P(x0,yf,3),P(x1,yf,3),P(x1,yf,zr(x1)),P(xm,yf,Hr-1),P(x0,yf,zr(x0))], shade(wood,0.12), shade(wood,-0.08));
+    const bs=[]; for (let u=x0+0.07; u<x1-0.02; u+=0.07) bs.push([P(u,yf+0.003,3),P(u,yf+0.003,zr(u)-0.5)]); strokeSegs(bs,'rgba(90,55,30,.17)',0.6);
+    // glass gable over the loft: frame, glass, mullions, a sky streak
+    const gl=(i)=>[P(xm-g+i,yf+0.004,zl+2+i*14),P(xm+g-i,yf+0.004,zl+2+i*14),P(xm+g-i,yf+0.004,zr(xm+g)-5-i*14),P(xm,yf+0.004,Hr-8-i*18),P(xm-g+i,yf+0.004,zr(xm-g)-5-i*14)];
+    poly(gl(-0.035),tr); const GP=gl(0); gradPoly(GP,'#D6EEF8','#86BCD6');
+    clipPts(GP,()=>{ gradPoly([P(xm-g,yf,zl+2),P(xm-g+0.16,yf,zl+2),P(xm+0.1,yf,Hr),P(xm-0.06,yf,Hr)],'rgba(255,255,255,.5)','rgba(255,255,255,.1)'); if (seed%3===1){ const c=P(xm+g*0.45,yf+0.005,zl+6); ctx.fillStyle='rgba(255,226,150,.7)'; ctx.fillRect(c[0]-4,c[1]-8,8,8); } });
+    const ms=[]; for (const k of [-0.5,0,0.5]){ const u=xm+g*k; ms.push([P(u,yf+0.005,zl+2),P(u,yf+0.005,k?zr(u)-5:Hr-8)]); } ms.push([P(xm-g,yf+0.005,zl+13),P(xm+g,yf+0.005,zl+13)]); strokeSegs(ms,tr,1.2);
+    // ground floor: glass door and two windows
+    const WA={trim:tr,shutters:A.shutters};
+    drawWindow('L',yf,x0+0.16,x0+0.4,8,17,WA,seed%2===0,0,props[0]===2?3:0); drawWindow('L',yf,x1-0.4,x1-0.16,8,17,WA,false,0,props[0]===2?5:0);
+    poly(faceY(xm-0.15,xm+0.15,yf+0.005,3,19.5),tr); gradPoly(faceY(xm-0.12,xm+0.12,yf+0.007,3,18),'#BFE3F2','#86B8D0'); line(P(xm,yf+0.008,3),P(xm,yf+0.008,18),tr,1);
+    // shade under the roof, then the roof: right slope with shingle courses, rake boards on both sides, a ridge cap
+    const sh=[]; for (let i=0;i<=12;i++){ const u=x0+W*i/12; sh.push(P(u,yf+0.004,zr(u)+0.3)); } for (let i=12;i>=0;i--){ const u=x0+W*i/12; sh.push(P(u,yf+0.004,zr(u)-5)); } poly(sh,'rgba(40,20,10,.16)');
+    const Q=[P(x1+e,yr1,ze),P(x1+e,yr0,ze),P(xm,yr0,Hr),P(xm,yr1,Hr)]; gradPoly(Q, shade(Rf,0.16), shade(Rf,-0.16));
+    const cs=[]; for (let k=1;k<9;k++){ const q=k/9; cs.push([lerp2(Q[0],Q[3],q),lerp2(Q[1],Q[2],q)]); } strokeSegs(cs,shade(Rf,-0.38),0.8);
+    const ts=[]; for (let k=0;k<9;k++){ const q=(k+0.5)/9; for (let j=1;j<7;j++){ const v=yr0+(yr1-yr0)*(j+(k%2)*0.5)/7; if (v>=yr1) continue; const a=P(x1+e+(xm-x1-e)*(k/9),v,ze+(Hr-ze)*(k/9)), b=P(x1+e+(xm-x1-e)*((k+1)/9),v,ze+(Hr-ze)*((k+1)/9)); ts.push([lerp2(a,b,0.15),lerp2(a,b,0.85)]); } } strokeSegs(ts,shade(Rf,-0.2),0.5);
+    // skylight on the slope
+    { const sv=[0.32,0.55], su=[0.35,0.62], pt=(a,b)=>{ const u=x1+e+(xm-x1-e)*a, v=yr0+(yr1-yr0)*b; return P(u,v,ze+(Hr-ze)*a); };
+      poly([pt(su[0],sv[0]),pt(su[0],sv[1]),pt(su[1],sv[1]),pt(su[1],sv[0])],shade(Rf,-0.45)); poly([pt(su[0]+0.03,sv[0]+0.03),pt(su[0]+0.03,sv[1]-0.03),pt(su[1]-0.03,sv[1]-0.03),pt(su[1]-0.03,sv[0]+0.03)],'#9FCFE6'); }
+    const [px,py]=G.pipe; snCyl(px,py,0.045,0.045,zr(px)-3,zr(px)+13,'#5C6168','#2F3338'); snCyl(px,py,0.07,0.07,zr(px)+13,zr(px)+15,'#4A4F55');
+    for (const s of [-1,1]){ const a=P(xm,yr1,Hr), b=P(xm+s*(W/2+e),yr1,ze); poly([a,b,[b[0],b[1]+3.2],[a[0],a[1]+3.2]],s<0?tr:shade(tr,-0.12)); }
+    line(P(xm,yr0,Hr+0.6),P(xm,yr1,Hr+0.6),shade(Rf,0.35),2);
+    // deck: boards, rails with a gap for the steps, steps down to the path
+    const dy1=y1-0.04; box(x0-0.06,yf,x1+0.06,dy1,0,3,deck);
+    const pl=[]; for (let v=yf+0.06; v<dy1; v+=0.06) pl.push([P(x0-0.06,v,3.02),P(x1+0.06,v,3.02)]); strokeSegs(pl,'rgba(110,70,35,.22)',0.6);
+    if (props[0]===1){ hpChair(x0+0.16,yf+0.16,3,'#E8513E'); hpChair(x0+0.42,yf+0.16,3,'#3F9FD6'); }
+    if (props[0]===3){ const c=P(x1-0.18,yf+0.15,3); ell(c[0],c[1]-2,4,2,'#9A6A43'); disc(c[0],c[1]-6,4,'#4E9A3E'); disc(c[0]-1,c[1]-8,1.6,'#F06C9B'); disc(c[0]+2,c[1]-6,1.4,'#F5B941'); }
+    const rail=shade(deck,0.12), rs=[]; for (let u=x0-0.04; u<=x1+0.05; u+=0.1){ if (Math.abs(u-xm)<0.2) continue; rs.push([P(u,dy1-0.02,3),P(u,dy1-0.02,10)]); }
+    for (let v=yf+0.04; v<dy1; v+=0.1) rs.push([P(x1+0.05,v,3),P(x1+0.05,v,10)]);
+    strokeSegs(rs,rail,1.2); line(P(x0-0.06,dy1-0.02,10),P(xm-0.2,dy1-0.02,10),rail,1.6); line(P(xm+0.2,dy1-0.02,10),P(x1+0.06,dy1-0.02,10),rail,1.6); line(P(x1+0.05,yf,10),P(x1+0.05,dy1,10),shade(rail,-0.15),1.6);
+    box(xm-0.17,dy1,xm+0.17,dy1+0.08,0,1.6,shade(deck,0.05));
+    // loft balcony: slab and railing
+    box(xm-g-0.04,yf,xm+g+0.04,yf+0.13,zl-1.6,zl,shade(deck,-0.05));
+    const br=[]; for (let u=xm-g-0.02; u<=xm+g+0.03; u+=0.08) br.push([P(u,yf+0.12,zl),P(u,yf+0.12,zl+5)]); strokeSegs(br,tr,0.9); line(P(xm-g-0.04,yf+0.12,zl+5),P(xm+g+0.04,yf+0.12,zl+5),tr,1.3);
+    if (props[0]===2){ for (const u of [xm-g*0.6,xm+g*0.6]){ const c=P(u,yf+0.1,zl); disc(c[0],c[1]-1,2,'#4E9A3E'); disc(c[0],c[1]-2.5,1.5,FLOWER_COLS[(seed+(u>xm?1:0))%6]); } }
+    return {x0,y0,x1,y1:dy1+0.06,doorU:xm};
+  },
+  lv(T,A,x,y,x0,y0,x1,y1,t,seed){ if (seed%2) return; const G=this.geo(A,x0,y0,x1,y1), [px,py]=G.pipe; hpSmoke(P(px,py,G.zr(px)+16),t,0.8); }
+};
+function hpBamboo(px,py,s,seed){   // a clump of bamboo: green stalks with nodes, leaf sprays near the top
+  const b=P(px,py,0); ell(b[0]+2,b[1]+1,7*s,2.6*s,'rgba(40,70,30,.18)');
+  for (let i=0;i<5;i++){ const dx=(i-2)*2.4*s, h=(22+vr(seed,i,61)*12)*s, lean=(i-2)*1.4*s, top=[b[0]+dx+lean,b[1]-h];
+    line([b[0]+dx,b[1]],top,i%2?'#5E9E3E':'#4C8A34',1.5*s); for (let k=1;k<4;k++) line([b[0]+dx+lean*k/4-1*s,b[1]-h*k/4],[b[0]+dx+lean*k/4+1*s,b[1]-h*k/4],'#3E7A2C',0.8*s);
+    for (let k=0;k<3;k++){ const a=-0.6+k*0.6+(i%2)*0.3, c=[top[0]+Math.cos(a-1.57)*3*s,top[1]+4*s+k*3*s]; ctx.save(); ctx.translate(c[0],c[1]); ctx.rotate(a+(i-2)*0.2); ell(0,0,4.2*s,1.2*s,k%2?'#6DB858':'#5AA84A'); ctx.restore(); } }
+}
+function hpWillow(px,py,s){   // weeping willow: short trunk, a soft crown and long hanging strands
+  const b=P(px,py,0); ell(b[0]+4,b[1]+1,13*s,5*s,'rgba(40,70,30,.18)');
+  ctx.fillStyle='#7A5A3E'; ctx.beginPath(); ctx.moveTo(b[0]-2*s,b[1]); ctx.quadraticCurveTo(b[0]-1*s,b[1]-14*s,b[0]-4*s,b[1]-26*s); ctx.lineTo(b[0]+1*s,b[1]-26*s); ctx.quadraticCurveTo(b[0]+2*s,b[1]-12*s,b[0]+2.5*s,b[1]); ctx.fill();
+  const c=[b[0]-1*s,b[1]-30*s]; disc(c[0],c[1],11*s,'#7DB85A'); disc(c[0]-4*s,c[1]-3*s,7*s,'#93C870');
+  ctx.lineCap='round'; for (let i=0;i<14;i++){ const a=-1+i/13*2, sx=c[0]+a*11*s, len=(14+((i*7)%5)*3)*s; ctx.beginPath(); ctx.moveTo(sx,c[1]-2*s); ctx.quadraticCurveTo(sx+a*5*s,c[1]+len*0.4,sx+a*3*s,c[1]+len); ctx.strokeStyle=i%3?'#6FAE4E':'#8CC56A'; ctx.lineWidth=1.6*s; ctx.stroke(); } ctx.lineCap='butt';
+}
+function hpPot(px,py,z,col){ const c=P(px,py,z); ell(c[0],c[1],3.4,1.5,shade('#DDE6EE',-0.2)); ctx.fillStyle='#E9EEF2'; ctx.beginPath(); ctx.moveTo(c[0]-3.4,c[1]); ctx.quadraticCurveTo(c[0]-4,c[1]-4,c[0]-2.6,c[1]-6); ctx.lineTo(c[0]+2.6,c[1]-6); ctx.quadraticCurveTo(c[0]+4,c[1]-4,c[0]+3.4,c[1]); ctx.fill();
+  line([c[0]-3,c[1]-3.4],[c[0]+3,c[1]-3.4],'#3F6FB5',1); disc(c[0],c[1]-9,4,'#4E9A3E'); disc(c[0]-1.4,c[1]-10.5,1.6,col); disc(c[0]+1.8,c[1]-8.6,1.4,col); }
+/* 水乡人家 a white-walled, dark-tiled house from the canal towns: stepped gable walls with tile caps (马头墙), a timber upper storey,
+   a stone door frame under a small tiled hood; a stone-edged canal down the right side with steps and a little awning boat */
+HOUSE_ART.watertown = {
+  geo(x,y){ return {hx0:x+0.2, hx1:x+1.38, y0:y+0.24, yf:y+1.56, cx0:x+1.5, cx1:x+1.97, cy0:y+0.06, cy1:y+1.95, zw:-2.6}; },
+  st(T,A,x,y,_x0,_y0,_x1,_y1,seed){
+    const G=this.geo(x,y), {hx0,hx1,y0,yf,cx0,cx1,cy0,cy1,zw}=G, W=hx1-hx0, D=yf-y0, H=A.H, rh=A.roofH||15, e=0.12, ym=(y0+yf)/2;
+    const wall=A.wall, Rf=A.roof, wood=A.trim||'#6B4A33', stone='#B9B5AB', cap='#3D4249', du=hx0+W*0.36;
+    const roofZ=v=>H+rh*Math.max(0,1-Math.abs(v-ym)/(D/2+e)), ga=y0-e-0.03, gb=yf+e+0.03, N=5, segs=[];
+    for (let i=0;i<N;i++){ const a=ga+(gb-ga)*i/N, b=ga+(gb-ga)*(i+1)/N, inner=Math.abs(a-ym)<Math.abs(b-ym)?a:b; segs.push([a,b,i===2?H+rh+5:Math.round(roofZ(inner)+5)]); }
+    // canal with stone copings, a bank wall, steps down to the water
+    poly(topQ(cx0-0.06,cy0,cx1,cy1,0.45),stone);
+    gradPoly(topQ(cx0+0.04,cy0+0.07,cx1-0.05,cy1-0.07,zw),'#79BCD8','#4F95B6');
+    poly(faceX(cy0+0.07,cy1-0.07,cx0+0.04,zw,0.45),'#9D998F'); poly(faceY(cx0+0.04,cx1-0.05,cy0+0.07,zw,0.45),'#B0ACA2');
+    { const j=[]; for (let v=cy0+0.2; v<cy1-0.07; v+=0.2) j.push([P(cx0+0.042,v,zw),P(cx0+0.042,v,0.45)]); j.push([P(cx0+0.042,cy0+0.07,-1),P(cx0+0.042,cy1-0.07,-1)]); strokeSegs(j,'rgba(70,65,60,.25)',0.6); }
+    for (let i=0;i<3;i++) box(cx0+0.04,y+1.02+i*0.0,cx0+0.13+i*0.07,y+1.3,zw,0.45-1-i*1.0,'#C4C0B6');
+    const rp=[]; for (let i=0;i<6;i++){ const v=cy0+0.25+i*0.28, u=cx0+0.12+vr(seed,i,71)*(cx1-cx0-0.3); rp.push([P(u,v,zw+0.05),P(u+0.08,v-0.02,zw+0.05)]); } strokeSegs(rp,'rgba(255,255,255,.55)',0.9);
+    poly(topQ(cx0-0.06,cy0,cx1,cy0+0.07,0.46),shade(stone,0.06)); poly(topQ(cx0-0.06,cy1-0.07,cx1,cy1,0.46),shade(stone,0.06)); poly(topQ(cx1-0.05,cy0,cx1,cy1,0.46),shade(stone,0.06));
+    poly(faceY(cx0-0.06,cx1,cy1,0,0.46),shade(stone,-0.1));
+    if (seed&2) hpWillow(x+0.16,y+0.16,0.8);
+    // a stepped gable wall on the plane x=X: white face, a dark frieze under each tile cap, the caps with turned-up ends
+    const gable=(X,outer)=>{
+      const pts=[P(X,yf,0),P(X,y0,0),P(X,y0,H-3),P(X,ga,H-3)]; for (const [a,b,zt] of segs){ pts.push(P(X,a,zt),P(X,b,zt)); } pts.push(P(X,gb,H-3),P(X,yf,H-3));
+      gradPoly(pts, coolShade(wall,outer?-0.1:-0.16), coolShade(wall,outer?-0.24:-0.3));
+      if (outer){ gradPoly(faceX(y0,yf,X+0.002,0,9),'rgba(120,120,110,0)','rgba(110,110,100,.22)'); poly(faceX(y0,yf,X+0.003,0,3),coolShade(stone,-0.2));
+        poly(faceX(ga,y0,X+0.002,H-5,H-3),'rgba(40,40,50,.2)'); poly(faceX(yf,gb,X+0.002,H-5,H-3),'rgba(40,40,50,.2)'); }
+      for (const [a,b,zt] of segs){ poly(faceX(a,b,X+0.003,zt-3.2,zt-0.6),'rgba(64,68,76,.5)'); line(P(X+0.004,a,zt-3.6),P(X+0.004,b,zt-3.6),'rgba(255,255,255,.6)',0.6); }
+      segs.forEach(([a,b,zt],i)=>{ box(X-0.07,a-0.01,X+0.05,b+0.01,zt,zt+2.2,cap); line(P(X-0.07,a,zt+2.4),P(X-0.07,b,zt+2.4),shade(cap,0.3),0.8);
+        if (i!==2){ const end=i<2?a-0.01:b+0.01, d=i<2?-1:1, p=P(X+0.05,end,zt+2.2); poly([P(X+0.05,end-d*0.08,zt+2.2),P(X+0.05,end+d*0.05,zt+5.4),P(X+0.05,end,zt+2.2)],cap); disc(p[0],p[1]-3.4,0.9,shade(cap,0.25)); } });
+    };
+    gable(hx0+0.07,false);
+    // back slope, front wall, front slope with tile rows and drip tiles along the eave
+    poly([P(hx0,y0-e,H),P(hx1,y0-e,H),P(hx1,ym,H+rh),P(hx0,ym,H+rh)],shade(Rf,0.22));
+    { const t=[]; for (let u=hx0+0.06; u<hx1; u+=0.065) t.push([P(u,y0-e,H),P(u,ym,H+rh)]); strokeSegs(t,shade(Rf,0.08),0.7); }
+    gradPoly(faceY(hx0,hx1,yf,0,H),shade(wall,0.06),shade(wall,-0.07));
+    gradPoly(faceY(hx0,hx1,yf+0.002,0,10),'rgba(120,120,110,0)','rgba(110,110,100,.2)'); poly(faceY(hx0,hx1,yf+0.003,0,3),stone);
+    gradPoly(faceY(hx0,hx1,yf+0.002,H-7,H),'rgba(80,80,80,0)','rgba(80,80,80,.16)');
+    // upper storey: a timber front with lattice panels, or a gallery with a red rail
+    const zu=Math.round(H*0.5), gal=seed%3===1;
+    poly(faceY(hx0+0.06,hx1-0.06,yf+0.004,zu,H-2),wood); poly(faceY(hx0+0.06,hx1-0.06,yf+0.004,zu-1.6,zu),shade(wood,-0.2));
+    const np=4; for (let i=0;i<np;i++){ const a=hx0+0.1+(W-0.2)*i/np+0.025, b=hx0+0.1+(W-0.2)*(i+1)/np-0.025, open=vr(seed,i,73)<0.25;
+      poly(faceY(a,b,yf+0.006,zu+2,H-4),open?'#3A2A20':'#EFE5CC'); if (!open){ const g=[]; for (let k=1;k<4;k++){ const u=a+(b-a)*k/4; g.push([P(u,yf+0.007,zu+2),P(u,yf+0.007,H-4)]); } for (let z=zu+4.5; z<H-4; z+=2.6) g.push([P(a,yf+0.007,z),P(b,yf+0.007,z)]); strokeSegs(g,shade(wood,0.1),0.6); }
+      else { const c=P((a+b)/2,yf+0.007,zu+3); disc(c[0],c[1]-2,2,FLOWER_COLS[(i+seed)%6]); } }
+    if (gal){ box(hx0+0.04,yf,hx1-0.04,yf+0.12,zu-2,zu,shade(wood,-0.1)); const r=[]; for (let u=hx0+0.06; u<hx1-0.04; u+=0.07) r.push([P(u,yf+0.115,zu),P(u,yf+0.115,zu+5)]); strokeSegs(r,'#9C3A2E',0.9); line(P(hx0+0.04,yf+0.12,zu+5.4),P(hx1-0.04,yf+0.12,zu+5.4),'#B8452F',1.6); }
+    // ground floor: door in a stone frame, a lattice window
+    poly(faceY(du-0.19,du+0.19,yf+0.005,3,20),'#CFCBC1'); gradPoly(faceY(du-0.14,du+0.14,yf+0.007,3,17.5),'#5A4030','#3E2C22'); line(P(du,yf+0.008,3),P(du,yf+0.008,17.5),'#2A1E18',0.8);
+    for (const d of [-0.04,0.04]){ const c=P(du+d,yf+0.009,10); disc(c[0],c[1],0.9,'#D9B44A'); }
+    { const a=hx1-0.4, b=hx1-0.14; poly(faceY(a-0.03,b+0.03,yf+0.005,8,17.5),'#CFCBC1'); poly(faceY(a,b,yf+0.006,9,16.5),'#3A2C24'); const g=[]; for (let k=1;k<4;k++){ const u=a+(b-a)*k/4; g.push([P(u,yf+0.007,9),P(u,yf+0.007,16.5)]); } g.push([P(a,yf+0.007,12.7),P(b,yf+0.007,12.7)]); strokeSegs(g,'#8A6A4A',0.8); }
+    { const t=[]; for (let u=hx0+0.03; u<hx1; u+=0.065) t.push([P(u,yf+e,H),P(u,ym,H+rh)]); gradPoly([P(hx0,yf+e,H),P(hx1,yf+e,H),P(hx1,ym,H+rh),P(hx0,ym,H+rh)],shade(Rf,0.08),shade(Rf,-0.12)); strokeSegs(t,shade(Rf,-0.24),0.8);
+      const h=[]; for (let u=hx0+0.06; u<hx1; u+=0.065) h.push([P(u+0.02,yf+e*0.6,H+rh*0.1),P(u+0.02,ym+0.04,H+rh*0.97)]); strokeSegs(h,shade(Rf,0.16),0.5);
+      line(P(hx0,yf+e,H),P(hx1,yf+e,H),shade(Rf,-0.35),1.8); for (let u=hx0+0.04; u<hx1; u+=0.065){ const c=P(u,yf+e+0.004,H-0.6); disc(c[0],c[1],1.1,shade(Rf,-0.3)); }
+      line(P(hx0,ym,H+rh+1.2),P(hx1,ym,H+rh+1.2),shade(Rf,-0.3),3); line(P(hx0,ym,H+rh+2),P(hx1,ym,H+rh+2),shade(Rf,0.25),1); }
+    gable(hx1,true);
+    { const v0=ym-0.12, v1=ym+0.12; poly(faceX(v0-0.03,v1+0.03,hx1+0.004,H*0.55,H*0.86),'#CFCBC1'); poly(faceX(v0,v1,hx1+0.006,H*0.58,H*0.83),'#3A2C24'); const g=[]; for (let k=1;k<3;k++){ const v=v0+(v1-v0)*k/3; g.push([P(hx1+0.007,v,H*0.58),P(hx1+0.007,v,H*0.83)]); } strokeSegs(g,'#8A6A4A',0.8); }
+    // door hood: a small tiled roof on brackets
+    { const z=21, a=du-0.26, b=du+0.26; poly([P(a,yf,z+3),P(b,yf,z+3),P(b+0.02,yf+0.16,z),P(a-0.02,yf+0.16,z)],shade(Rf,0.02)); const t=[]; for (let u=a; u<=b; u+=0.05) t.push([P(u,yf,z+3),P(u,yf+0.16,z)]); strokeSegs(t,shade(Rf,-0.25),0.6);
+      line(P(a-0.02,yf+0.16,z),P(b+0.02,yf+0.16,z),shade(Rf,-0.35),1.6); poly([P(a-0.02,yf+0.16,z),P(a-0.07,yf+0.17,z+2.4),P(a+0.02,yf+0.16,z+0.6)],shade(Rf,-0.3)); poly([P(b+0.02,yf+0.16,z),P(b+0.07,yf+0.17,z+2.4),P(b-0.02,yf+0.16,z+0.6)],shade(Rf,-0.3)); }
+    // front yard: stone slabs to the street, porcelain pots, bamboo by the corner
+    poly(topQ(du-0.14,yf+0.02,du+0.14,y+1.99,0.5),'#D3CEC4'); { const j=[]; for (let v=yf+0.12; v<y+1.98; v+=0.11) j.push([P(du-0.14,v,0.52),P(du+0.14,v,0.52)]); strokeSegs(j,'rgba(110,100,90,.3)',0.6); }
+    hpPot(du-0.3,yf+0.14,0.5,'#F06C9B'); hpPot(du+0.3,yf+0.14,0.5,'#F5B941');
+    if (seed%4!==1) hpBamboo(hx0+0.02,y+1.86,0.75,seed); else { drawBush(hx0+0.1,y+1.82,0.7); drawBush(hx1-0.1,y+1.84,0.6); }
+    return null;
+  },
+  lv(T,A,x,y,_x0,_y0,_x1,_y1,t,seed){
+    const {hx0,hx1,yf,cx0,cx1,zw}=this.geo(x,y), W=hx1-hx0, du=hx0+W*0.36, sw=reduceMotion?0:Math.sin(t*1.7+x)*0.8;
+    if (seed%3!==2) for (const u of [du-0.22,du+0.22]){ const p=P(u,yf+0.14,20.5); snLantern(p[0],p[1],0.8,sw); }
+    if (seed%4===3) return;
+    // the boat: a dark hull, a woven barrel awning, a boatman with a pole at the stern; it bobs a little
+    const bx=(cx0+cx1)/2-0.01, by=y+0.62, bob=reduceMotion?0:Math.sin(t*1.3+y)*0.7, z=zw+bob, hw=0.09;
+    const hull=[P(bx-hw,by-0.28,z+2.6),P(bx,by-0.42,z+4.4),P(bx+hw,by-0.28,z+2.6),P(bx+hw,by+0.26,z+2.6),P(bx,by+0.4,z+4.4),P(bx-hw,by+0.26,z+2.6)];
+    ell(...P(bx+0.02,by,zw),12,4,'rgba(30,60,80,.25)');
+    poly([P(bx+hw,by-0.28,z),P(bx+hw,by+0.26,z),P(bx,by+0.4,z+1),P(bx,by+0.4,z+4.4),P(bx+hw,by+0.26,z+2.6),P(bx+hw,by-0.28,z+2.6),P(bx,by-0.42,z+4.4),P(bx,by-0.42,z+1)],'#4A3A2C');
+    poly(hull,'#7A5A3E'); poly([P(bx-hw+0.02,by-0.24,z+2.8),P(bx+hw-0.02,by-0.24,z+2.8),P(bx+hw-0.02,by+0.22,z+2.8),P(bx-hw+0.02,by+0.22,z+2.8)],'#5A4230');
+    for (let i=0;i<6;i++){ const v=by-0.16+i*0.06, a=P(bx-hw,v,z+2.8), b=P(bx+hw,v,z+2.8), c=P(bx,v,z+10);
+      ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo(a[0],c[1]-1,c[0],c[1]); ctx.quadraticCurveTo(b[0],c[1]-1,b[0],b[1]); ctx.closePath(); ctx.fillStyle=i===5?'#4A4540':'#2F2C29'; ctx.fill(); if (i===5){ ctx.strokeStyle='#6A645C'; ctx.lineWidth=0.7; ctx.stroke(); } }
+    const m=P(bx,by+0.3,z+3); ctx.fillStyle='#3F6FB5'; ctx.fillRect(m[0]-1.6,m[1]-7,3.2,5); disc(m[0],m[1]-8.4,1.6,'#F2C9A0'); poly([[m[0]-4,m[1]-8.6],[m[0]+4,m[1]-8.6],[m[0],m[1]-12]],'#D9B86A');
+    line([m[0]+2,m[1]-9],[m[0]+7,m[1]+3],'#8C6A3E',0.9);
+  }
+};
+function hpBlooms(cx,cy,rx,ry,n,seed,cols){   // a loose cluster of small flowers among leaves (bougainvillea, roses)
+  for (let i=0;i<n;i++){ const a=vr(seed,i,81)*Math.PI*2, d=Math.sqrt(vr(seed,i,83)), px=cx+Math.cos(a)*rx*d, py=cy+Math.sin(a)*ry*d; disc(px+0.6,py+0.8,2.2,'#3E8A3A'); }
+  for (let i=0;i<n;i++){ const a=vr(seed,i,85)*Math.PI*2, d=Math.sqrt(vr(seed,i,87)), px=cx+Math.cos(a)*rx*d, py=cy+Math.sin(a)*ry*d; disc(px,py,1.6,cols[i%cols.length]); }
+}
+function hpAegWin(face,fixed,u,z,w,h,bl){   // small deep-set window, blue frame and shutters folded open
+  const F=(a,b,za,zb)=>face==='L'?faceY(a,b,fixed+0.004,za,zb):faceX(a,b,fixed+0.004,za,zb), k=face==='L'?0:-0.2;
+  poly(F(u-w/2-0.02,u+w/2+0.02,z-1,z+h+1),shade('#E6E2DA',k)); poly(F(u-w/2,u+w/2,z,z+h),shade('#2C4F7A',k));
+  poly(F(u-w/2+0.012,u-0.006,z+0.8,z+h-0.8),shade('#7FB4D8',k)); poly(F(u+0.006,u+w/2-0.012,z+0.8,z+h-0.8),shade('#7FB4D8',k));
+  poly(F(u-w/2-0.09,u-w/2-0.015,z,z+h),shade(bl,k)); poly(F(u+w/2+0.015,u+w/2+0.09,z,z+h),shade(bl,k));
+  poly(F(u-w/2-0.03,u+w/2+0.03,z-2.2,z-1),shade('#FFFFFF',k));
+}
+/* 地中海白屋 a whitewashed island house: a one-storey block with a roof terrace, a smaller upper room under a blue dome,
+   an outside stair up the side, blue doors and shutters, bougainvillea over the door */
+HOUSE_ART.aegean = {
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const wh=A.wall, bl=A.roof, h1=A.H, h2=h1+17, yg=y1-0.3, flip=seed%2===1, W=x1-x0, D=yg-y0;
+    const ux0=flip?x1-0.86:x0, ux1=flip?x1:x0+0.86, uy0=y0, uy1=y0+0.82, du=flip?x0+W*0.3:x0+W*0.62, pk=['#D6336C','#E0559A','#C2255C','#F07AB0'];
+    const soft=(a,b,c)=>{ ctx.lineCap='round'; line(a,b,c||'#FFFFFF',1.6); ctx.lineCap='butt'; };
+    // ground block: walls, a pale base, door, windows
+    box(x0-0.03,y0-0.03,x1+0.03,yg+0.03,0,1.2,'#D5D9DC');
+    gradPoly(faceY(x0,x1,yg,1.2,h1),shade(wh,0.05),shade(wh,-0.04)); gradPoly(faceX(y0,yg,x1,1.2,h1),coolShade(wh,-0.08),coolShade(wh,-0.2));
+    line(P(x1,yg,1.2),P(x1,yg,h1),'rgba(255,255,255,.9)',1.2);
+    rrArchF('L',yg+0.004,du,0.15,1.2,17,'#E6E2DA'); rrArchF('L',yg+0.006,du,0.12,1.2,16,bl); line(P(du,yg+0.008,1.2),P(du,yg+0.008,14),shade(bl,-0.25),0.8); disc(...P(du+0.06,yg+0.01,8),0.9,'#F4D27A');
+    hpAegWin('L',yg,flip?x1-0.34:x0+0.3,8,0.2,7,bl);
+    hpAegWin('R',x1,y0+D*0.3,8,0.2,7,bl); if (seed%3) hpAegWin('R',x1,y0+D*0.72,8,0.18,6,bl);
+    // terrace floor and the back parapets
+    poly(topQ(x0,y0,x1,yg,h1),'#EFE9DD');
+    box(x0,y0,x1,y0+0.07,h1,h1+4,wh); box(x0,y0+0.07,x0+0.07,yg,h1,h1+4,wh);
+    // upper room with its blue door, then its dome
+    gradPoly(faceY(ux0,ux1,uy1,h1,h2),shade(wh,0.05),shade(wh,-0.04)); gradPoly(faceX(uy0,uy1,ux1,h1,h2),coolShade(wh,-0.08),coolShade(wh,-0.2));
+    line(P(ux1,uy1,h1),P(ux1,uy1,h2),'rgba(255,255,255,.9)',1.2); line(P(ux0,uy1,h1),P(ux0,uy1,h2),'rgba(40,35,30,.15)',1);
+    const ud=(ux0+ux1)/2; rrArchF('L',uy1+0.004,ud,0.12,h1,h1+14,'#E6E2DA'); rrArchF('L',uy1+0.006,ud,0.095,h1,h1+13,bl);
+    hpAegWin('R',ux1,(uy0+uy1)/2,h1+6,0.16,6,bl);
+    box(ux0-0.02,uy0-0.02,ux1+0.02,uy1+0.02,h2,h2+3,wh); poly(topQ(ux0+0.05,uy0+0.05,ux1-0.05,uy1-0.05,h2+3),'#EAE4D8');
+    soft(P(ux0-0.02,uy1+0.02,h2+3),P(ux1+0.02,uy1+0.02,h2+3)); soft(P(ux1+0.02,uy1+0.02,h2+3),P(ux1+0.02,uy0-0.02,h2+3));
+    const cx=(ux0+ux1)/2, cy=(uy0+uy1)/2, r=0.27, zd=h2+3;
+    snCyl(cx,cy,r*1.08,r*1.08,zd,zd+2,wh,shade(wh,0.05)); snCyl(cx,cy,r,r,zd+2,zd+6,wh,false);
+    for (let i=1;i<6;i++){ const p=rrOn(cx,cy,r,zd+2.5,i/6*Math.PI); if (i%2) { ctx.fillStyle='#2C4F7A'; ctx.fillRect(p[0]-1,p[1]-3,2,3); } }
+    snCyl(cx,cy,r*1.04,r*1.04,zd+6,zd+7,shade(wh,-0.04),shade(wh,0.06)); snDome(cx,cy,r,zd+7,13,bl);
+    { const ds=[]; for (const psi of [20,55,90,125,160]){ const pts=[]; for (let e=0;e<=80;e+=16) pts.push(snDomePt(cx,cy,r,zd+7,13,psi,e)); for (let i=1;i<pts.length;i++) ds.push([pts[i-1],pts[i]]); } strokeSegs(ds,shade(bl,-0.2),0.7); }
+    const tp=P(cx,cy,zd+20); line(tp,[tp[0],tp[1]-6],'#E8E4DC',1.3); disc(tp[0],tp[1],1.6,'#F2EEE6'); disc(tp[0],tp[1]-6.4,1.2,'#F2EEE6');
+    // terrace life: a table and chairs or a lemon tree in a pot, a string of pots on the parapet
+    const tx=flip?x0+0.42:x1-0.42, ty=yg-0.4;
+    if (seed%4<2){ const c=P(tx,ty,h1); line(c,[c[0],c[1]-6],'#5A6470',1); ell(c[0],c[1]-6,4.2,2,shade(bl,0.25)); for (const [dx,dy] of [[-0.16,0.04],[0.12,0.12]]){ const s=P(tx+dx,ty+dy,h1); ctx.fillStyle=bl; ctx.fillRect(s[0]-1.6,s[1]-7,3.2,4.4); ctx.fillRect(s[0]-1.6,s[1]-3,0.8,3); ctx.fillRect(s[0]+0.8,s[1]-3,0.8,3); }
+      if (seed%4===1){ line(c,[c[0],c[1]-17],'#8C7B66',1); ell(c[0],c[1]-17,9,3.6,'#FFFFFF'); ell(c[0],c[1]-17.6,9,3,shade(bl,0.45)); } }
+    else { const c=P(tx,ty,h1); ell(c[0],c[1]-2,3.4,1.6,'#B36A3E'); ctx.fillStyle='#C9773F'; ctx.fillRect(c[0]-3,c[1]-6,6,4.4); line([c[0],c[1]-6],[c[0],c[1]-11],'#7A5236',1.2); disc(c[0],c[1]-15,6,'#4E9A3E'); disc(c[0]-2,c[1]-17,3.4,'#6DB858'); for (const [dx,dy] of [[-3,-14],[2,-17],[3,-12],[-1,-19]]) disc(c[0]+dx,c[1]+dy,1.2,'#F4D23A'); }
+    // front and side parapets (the side one open where the stair arrives)
+    const sy=y0+0.42, stairs=!flip;
+    box(x0,yg-0.07,x1,yg,h1,h1+4,wh); soft(P(x0,yg,h1+4),P(x1,yg,h1+4));
+    if (stairs){ box(x1-0.07,sy+0.24,x1,yg-0.07,h1,h1+4,wh); box(x1-0.07,y0+0.07,x1,sy-0.02,h1,h1+4,wh); } else box(x1-0.07,y0+0.07,x1,yg-0.07,h1,h1+4,wh);
+    soft(P(x1,yg,h1+4),P(x1,stairs?sy+0.24:y0,h1+4));
+    for (let i=0;i<4;i++){ const u=x0+0.15+i*(W-0.3)/3; if (Math.abs(u-du)<0.12) continue; const c=P(u,yg-0.035,h1+4); ctx.fillStyle='#C9773F'; ctx.fillRect(c[0]-1.8,c[1]-3,3.6,3); disc(c[0],c[1]-4.2,2.2,'#4E9A3E'); disc(c[0]-0.6,c[1]-5,1.2,pk[(i+seed)%4]); }
+    // outside stair up the right side: treads back to front, then the sloping side wall with a soft rounded top
+    if (stairs){ const n=7, sx0=x1, sx1=x1+0.15, ya=yg+0.02, yb=sy;
+      for (let i=n-1;i>=0;i--){ const a=yb+(ya-yb)*(i+1)/n, b=yb+(ya-yb)*i/n, zt=h1*(1-i/n); poly(topQ(sx0,b,sx1,a,zt),'#F1ECE2'); poly(faceY(sx0,sx1,a,zt-h1/n,zt),shade(wh,-0.06)); }
+      gradPoly([P(sx1,ya,0),P(sx1,yb,0),P(sx1,yb,h1+3),P(sx1,ya,3)],coolShade(wh,-0.06),coolShade(wh,-0.18)); soft(P(sx1,ya,3),P(sx1,yb,h1+3)); line(P(sx1,ya,0),P(sx1,ya,3),'rgba(255,255,255,.9)',1); }
+    else { const c=P(x1+0.08,yg-0.3,0); ell(c[0],c[1],5,2,'rgba(40,70,30,.18)'); ctx.fillStyle='#C9773F'; ctx.fillRect(c[0]-3,c[1]-6,6,6); disc(c[0],c[1]-10,5,'#4E9A3E'); disc(c[0]-1.5,c[1]-12,2.4,'#6DB858'); }
+    // bougainvillea climbing beside the door and over it
+    const bx=flip?du+0.26:du-0.26, b=P(bx,yg+0.06,0), top=P(bx,yg+0.06,h1+2);
+    line(b,top,'#7A5236',1.4); line(P(bx,yg+0.06,h1-3),P(du,yg+0.06,h1-1),'#7A5236',1);
+    hpBlooms(top[0]+(flip?-3:3),top[1]+2,9,5,18,seed,pk); hpBlooms((b[0]+top[0])/2,(b[1]+top[1])/2+2,4,8,10,seed+3,pk);
+    return {x0,y0,x1,y1:yg,doorU:du};
+  }
+};
+function hpBanana(px,py,s,seed){   // banana plant: a few big ribbed leaves arching out of a short trunk
+  const b=P(px,py,0); ell(b[0]+3,b[1]+1,9*s,3.4*s,'rgba(40,70,30,.18)'); ctx.fillStyle='#8FA05A'; ctx.fillRect(b[0]-1.6*s,b[1]-14*s,3.2*s,14*s);
+  for (let i=0;i<6;i++){ const a=-2.6+i*0.95+vr(seed,i,91)*0.3, L=(13+vr(seed,i,93)*5)*s, c=[b[0],b[1]-14*s], e=[c[0]+Math.cos(a)*L,c[1]+Math.sin(a)*L*0.7-4*s], m=[(c[0]+e[0])/2-Math.sin(a)*3*s,(c[1]+e[1])/2-6*s];
+    ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.quadraticCurveTo(m[0]-2*s,m[1]-3*s,e[0],e[1]); ctx.quadraticCurveTo(m[0]+2*s,m[1]+3*s,c[0],c[1]); ctx.fillStyle=i%2?'#5FAE4A':'#4E9A3E'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.quadraticCurveTo(m[0],m[1],e[0],e[1]); ctx.strokeStyle='rgba(230,240,190,.55)'; ctx.lineWidth=0.7; ctx.stroke(); }
+}
+function hpChicken(px,py,t,ph,col){   // a small hen pecking now and then
+  const c=P(px,py,0), peck=reduceMotion?0:Math.max(0,Math.sin(t*2.2+ph))**6*2.4, d=Math.sin(ph)>0?1:-1;
+  ell(c[0],c[1],3,1.2,'rgba(40,40,30,.2)'); ell(c[0],c[1]-3,3.2,2.4,col); disc(c[0]+d*2.6,c[1]-5.4+peck,1.7,col); disc(c[0]+d*2.9,c[1]-6.6+peck,0.8,'#D9433A');
+  poly([[c[0]+d*4.1,c[1]-5.2+peck],[c[0]+d*5.6,c[1]-4.8+peck],[c[0]+d*4.1,c[1]-4.4+peck]],'#F2B33D'); poly([[c[0]-d*2.6,c[1]-3.6],[c[0]-d*4.4,c[1]-6.4],[c[0]-d*3.2,c[1]-2.6]],shade(col,-0.15));
+}
+// hip-and-gable roof (歇山): steep hipped lower slopes, a gabled top with small gable triangles; thatch or tiles
+function hpXieshan(x0,y0,x1,y1,H,rl,ru,e,Rf,gab,thatch,seed){
+  const kx=Math.min(0.42,(x1-x0)*0.3), ky=(y1-y0)*0.28, E=[x0-e,y0-e,x1+e,y1+e], K=[x0+kx-e*0.4,y0+ky-e*0.5,x1-kx+e*0.4,y1-ky+e*0.5], zk=H+rl, zr=zk+ru, ym=(y0+y1)/2;
+  const p=(a,b,z)=>P(a,b,z), lc=thatch?shade(Rf,-0.25):shade(Rf,-0.22);
+  const face=(pts,c0,c1,dir)=>{ gradPoly(pts,c0,c1); if (!thatch) return;   // thatch: short straw strokes running downhill
+    const s=[]; for (let i=0;i<26;i++){ const a=vr(seed,i,101+dir), b=vr(seed,i,103+dir), q=lerp2(lerp2(pts[0],pts[1],a),lerp2(pts[pts.length-1],pts[2]||pts[1],a),b); s.push([q,[q[0]+(dir===1?1.2:dir===2?-1.2:0),q[1]+3.4]]); } strokeSegs(s,'rgba(110,80,30,.3)',0.7); };
+  face([p(E[0],E[1],H),p(E[2],E[1],H),p(K[2],K[1],zk),p(K[0],K[1],zk)],shade(Rf,0.22),shade(Rf,0.1),0);   // back lower
+  poly([p(K[0],K[1],zk),p(K[2],K[1],zk),p(K[2],ym,zr),p(K[0],ym,zr)],shade(Rf,0.26));   // back upper
+  face([p(E[2],E[3],H),p(E[2],E[1],H),p(K[2],K[1],zk),p(K[2],K[3],zk)],shade(Rf,-0.12),shade(Rf,-0.3),2);   // right lower (hip end)
+  const tri=[p(K[2],K[1],zk),p(K[2],K[3],zk),p(K[2],ym,zr)]; poly(tri,coolShade(gab,-0.2));   // right gable triangle
+  { const g=[]; for (let v=K[1]+0.07; v<K[3]; v+=0.07){ const zt=zr-(zr-zk)*Math.abs(v-ym)/((K[3]-K[1])/2); g.push([p(K[2]+0.003,v,zk),p(K[2]+0.003,v,zt)]); } strokeSegs(g,'rgba(80,50,20,.25)',0.6); }
+  line(p(K[2],K[1],zk),p(K[2],ym,zr),lc,1.6); line(p(K[2],K[3],zk),p(K[2],ym,zr),lc,1.6);
+  face([p(K[0],K[3],zk),p(K[2],K[3],zk),p(K[2],ym,zr),p(K[0],ym,zr)],shade(Rf,0.1),shade(Rf,-0.02),1);   // front upper
+  face([p(E[0],E[3],H),p(E[2],E[3],H),p(K[2],K[3],zk),p(K[0],K[3],zk)],shade(Rf,0.06),shade(Rf,-0.14),1);   // front lower
+  if (!thatch){ const t=[]; for (let k=1;k<5;k++){ const q=k/5; t.push([lerp2(p(E[0],E[3],H),p(K[0],K[3],zk),q),lerp2(p(E[2],E[3],H),p(K[2],K[3],zk),q)]); t.push([lerp2(p(E[2],E[3],H),p(K[2],K[3],zk),q),lerp2(p(E[2],E[1],H),p(K[2],K[1],zk),q)]); } strokeSegs(t,lc,0.7); }
+  line(p(E[2],E[3],H),p(K[2],K[3],zk),shade(Rf,0.28),1.4);
+  const ev=thatch?3.2:1.8; poly([p(E[0],E[3],H),p(E[2],E[3],H),p(E[2],E[3],H-ev),p(E[0],E[3],H-ev)],shade(Rf,-0.3)); poly([p(E[2],E[3],H),p(E[2],E[1],H),p(E[2],E[1],H-ev),p(E[2],E[3],H-ev)],shade(Rf,-0.42));
+  line(p(K[0]-0.04,ym,zr+0.8),p(K[2]+0.04,ym,zr+0.8),shade(Rf,-0.35),2.6); line(p(K[0]-0.04,ym,zr+1.6),p(K[2]+0.04,ym,zr+1.6),shade(Rf,0.3),0.9);
+  for (const [u,d] of [[K[0]-0.04,-1],[K[2]+0.04,1]]){ const c=p(u,ym,zr+1); ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.quadraticCurveTo(c[0]+d*3,c[1]-1,c[0]+d*3.6,c[1]-5); ctx.strokeStyle=shade(Rf,-0.35); ctx.lineWidth=1.8; ctx.stroke(); }
+}
+/* 竹楼 a bamboo house on stilts: a raised floor on posts, woven bamboo walls, a steep hip-and-gable roof of thatch or tiles,
+   an open sun deck round the front with a ladder stair; hens under the floor, a banana plant beside it */
+HOUSE_ART.stilt = {
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const zp=11, hw=16, wall=A.wall, Rf=A.roof, post='#8A6A44', deck='#B9945E', thatch=seed%2===0;
+    const yp1=y1-0.38, bx1=x1-0.38, by1=yp1-0.3, H=zp+hw, du=x0+(bx1-x0)*0.55, sx0=x1-0.34, sx1=x1-0.1;
+
+    // posts (back to front), with a woodpile under the floor
+    const posts=[]; for (const u of [x0+0.04,x0+(x1-x0)/2,x1-0.06]) for (const v of [y0+0.04,(y0+yp1)/2,yp1-0.06]) posts.push([u,v]);
+    posts.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
+    poly(topQ(x0+0.05,y0+0.05,x1-0.05,yp1-0.05,0.5),'rgba(60,45,30,.18)');
+    let woodDone=false;
+    for (const [u,v] of posts){ if (!woodDone && u+v>x0+y0+1.2){ hpLogs(x0+0.55,y0+0.62,2,0.75); woodDone=true; }
+      box(u-0.035,v-0.035,u+0.035,v+0.035,0,zp-1.5,post); const c=P(u,v,0); ell(c[0],c[1],3.2,1.4,'#A9A08E'); }
+    // floor slab and deck boards
+    box(x0,y0,x1,yp1,zp-1.6,zp,shade(deck,-0.08));
+    poly(topQ(x0,y0,x1,yp1,zp),deck); { const b=[]; for (let u=x0+0.07; u<x1; u+=0.07) b.push([P(u,by1,zp+0.02),P(u,yp1,zp+0.02)]); for (let v=y0+0.07; v<by1; v+=0.07) b.push([P(bx1,v,zp+0.02),P(x1,v,zp+0.02)]); strokeSegs(b,'rgba(110,75,35,.25)',0.6); }
+    // woven bamboo walls with a dark skirting, small shuttered windows and the door
+    gradPoly(faceY(x0,bx1,by1,zp,H),shade(wall,0.08),shade(wall,-0.06)); gradPoly(faceX(y0,by1,bx1,zp,H),coolShade(wall,-0.14),coolShade(wall,-0.28));
+    { const w=[], w2=[]; for (let k=-12;k<20;k++){ const a=x0+k*0.09; w.push([P(a,by1+0.003,zp),P(a+0.12,by1+0.003,H)]); w2.push([P(a+0.12,by1+0.003,zp),P(a,by1+0.003,H)]); } clipPts(faceY(x0,bx1,by1,zp,H),()=>{ strokeSegs(w,'rgba(140,105,50,.28)',0.7); strokeSegs(w2,'rgba(255,245,210,.25)',0.6); });
+      const r=[], r2=[]; for (let k=-12;k<16;k++){ const a=y0+k*0.09; r.push([P(bx1+0.003,a,zp),P(bx1+0.003,a+0.12,H)]); r2.push([P(bx1+0.003,a+0.12,zp),P(bx1+0.003,a,H)]); } clipPts(faceX(y0,by1,bx1,zp,H),()=>{ strokeSegs(r,'rgba(90,70,40,.28)',0.7); strokeSegs(r2,'rgba(255,245,210,.14)',0.6); }); }
+    poly(faceY(x0,bx1,by1+0.003,zp,zp+2),shade(post,-0.1)); poly(faceX(y0,by1,bx1+0.003,zp,zp+2),shade(post,-0.3));
+    poly(faceY(du-0.12,du+0.12,by1+0.005,zp,zp+11),'#4A3424'); poly(faceY(du-0.1,du+0.1,by1+0.006,zp,zp+10.2),'#5E4430'); line(P(du,by1+0.007,zp),P(du,by1+0.007,zp+10.2),'#3A281C',0.7);
+    for (const u of [x0+0.2]) { poly(faceY(u-0.1,u+0.1,by1+0.005,zp+4,zp+10),'#3A2A1E'); poly(faceY(u-0.17,u-0.1,by1+0.006,zp+4,zp+10),shade(post,0.05)); }
+    for (const v of [y0+0.25,y0+0.65]) { poly(faceX(v-0.09,v+0.09,bx1+0.005,zp+4,zp+10),'#2E2218'); poly(faceX(v+0.09,v+0.15,bx1+0.006,zp+4,zp+10),coolShade(post,-0.2)); }
+    // roof
+    hpXieshan(x0,y0,bx1,by1,H,15,11,0.17,Rf,wall,thatch,seed);
+    // deck rail round the front and the right side, gap for the stair; washing on the rail
+    const rl='#C7A262', rs=[]; for (let u=x0+0.03; u<x1; u+=0.09){ if (u>sx0-0.03 && u<sx1+0.03) continue; rs.push([P(u,yp1,zp),P(u,yp1,zp+6)]); } for (let v=y0+0.05; v<yp1; v+=0.09) rs.push([P(x1,v,zp),P(x1,v,zp+6)]);
+    strokeSegs(rs,rl,1.1); line(P(x0,yp1,zp+6),P(sx0-0.02,yp1,zp+6),shade(rl,0.1),1.6); line(P(sx1+0.02,yp1,zp+6),P(x1,yp1,zp+6),shade(rl,0.1),1.6); line(P(x1,y0,zp+6),P(x1,yp1,zp+6),shade(rl,-0.15),1.6);
+    if (seed%3!==2){ const cl=['#E8513E','#3F9FD6','#F4B21F','#7A5BD6','#F06C9B']; for (let i=0;i<3;i++){ const u=x0+0.2+i*0.18, a=P(u,yp1+0.004,zp+6), b=P(u+0.13,yp1+0.004,zp+6); poly([a,b,[b[0],b[1]+5.5],[a[0],a[1]+5]],cl[(i+seed)%5]); } }
+    // ladder stair down to the path
+    { const n=5, ya=yp1, yb=y1-0.03; line(P(sx0,ya,zp),P(sx0,yb,0),'#7A5A36',1.6);
+      for (let i=0;i<n;i++){ const v=ya+(yb-ya)*(i+0.5)/n, z=zp*(1-(i+0.5)/n); poly([P(sx0,v-0.04,z),P(sx1,v-0.04,z),P(sx1,v+0.02,z-0.8),P(sx0,v+0.02,z-0.8)],'#C9A570'); }
+      line(P(sx1,ya,zp),P(sx1,yb,0),'#8A6A44',1.6); line(P(sx1,ya,zp+6),P(sx1,yb,5),'#8A6A44',1.2); }
+    if (seed&2) hpBanana(x0+0.06,y1-0.16,0.8,seed);
+    return {x0,y0,x1:x1,y1:y1-0.03,doorU:(sx0+sx1)/2};
+  },
+  lv(T,A,x,y,x0,y0,x1,y1,t,seed){ if (seed%3!==0) return; const yp1=y1-0.38; hpChicken(x0+0.35,yp1+0.12,t,0.4,'#F4EDE0'); hpChicken(x0+0.72,yp1+0.2,t,2.6,'#C98A4A'); }
+};
+function hpBike(px,py,col){   // bicycle leaning on its stand, side on
+  const c=P(px,py,0), w=(dx)=>{ ctx.beginPath(); ctx.arc(c[0]+dx,c[1]-3.2,3.1,0,Math.PI*2); ctx.strokeStyle='#2E2E30'; ctx.lineWidth=1; ctx.stroke(); };
+  w(-4.6); w(4.6); ctx.beginPath(); ctx.moveTo(c[0]-4.6,c[1]-3.2); ctx.lineTo(c[0]-0.6,c[1]-3.2); ctx.lineTo(c[0]+2.6,c[1]-8); ctx.lineTo(c[0]-2,c[1]-8); ctx.closePath(); ctx.moveTo(c[0]+2.6,c[1]-8); ctx.lineTo(c[0]+4.6,c[1]-3.2); ctx.moveTo(c[0]-2,c[1]-8); ctx.lineTo(c[0]-2.6,c[1]-9.6);
+  ctx.moveTo(c[0]+2.6,c[1]-8); ctx.lineTo(c[0]+3.2,c[1]-10.2); ctx.strokeStyle=col; ctx.lineWidth=1.3; ctx.stroke(); line([c[0]-3.8,c[1]-9.8],[c[0]-1.4,c[1]-9.8],'#3A3A3A',1.4); line([c[0]+2.2,c[1]-10.4],[c[0]+4.4,c[1]-10.6],'#3A3A3A',1.2);
+  if ((px*7|0)%2){ ctx.fillStyle='#B98A4A'; ctx.fillRect(c[0]+3,c[1]-12.6,3.4,2.4); disc(c[0]+3.8,c[1]-13,1,'#F06C9B'); disc(c[0]+5.4,c[1]-13.2,1,'#F5B941'); }
+}
+/* 运河彩屋 three tall, narrow canal houses in a row, each its own colour and gable (stepped, bell, neck, pointed), white-framed
+   windows, a hoist beam at the top, stoops and bicycles at the doors */
+HOUSE_ART.canal = {
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const yf=y1-0.12; drawTree(x+0.34,y+0.34,0.85,'#4E9A3E','#6DB858'); y0=yf-1.04;   // shallow houses with a garden behind
+    const W=x1-x0, n=3, w=W/n, fh=A.fh||11.5, Rf=A.roof, D=yf-y0, WA={trim:'#FFFFFF'};
+    const PAL=['#8E3B2F','#3E5246','#C9A46A','#F1ECE0','#56708E','#A65A36','#2F3B44','#D8C49C','#B3473F','#6E7F5A'];
+    const FL=[[4,5,4],[5,4,4],[4,4,5],[5,4,5],[4,5,5],[5,5,4],[4,5,4],[5,4,4]][seed%8], GT=['step','bell','neck','spout','neck','step','bell','spout'];
+    const houses=[]; for (let i=0;i<n;i++){ const f=FL[i], col=PAL[(seed*3+i*4+(i?seed:0))%PAL.length], gt=GT[(seed+i*3)%GT.length], ze=3+fh*f, gh=gt==='spout'?17:gt==='step'?19:21;
+      houses.push({u0:x0+w*i,u1:x0+w*(i+1),f,col,gt,ze,gh,door:(i+seed)%2?'L':'R'}); }
+    const light=c=>['#F1ECE0','#D8C49C','#C9A46A'].includes(c);
+    // gable outline (front face, u across the house, z up) as a list of [k, dz] with k in 0..1 across the width
+    const prof=(gt,gh)=>{ if (gt==='step') return [[0,0],[0,0.3],[0.14,0.3],[0.14,0.55],[0.28,0.55],[0.28,0.8],[0.4,0.8],[0.4,1],[0.6,1],[0.6,0.8],[0.72,0.8],[0.72,0.55],[0.86,0.55],[0.86,0.3],[1,0.3],[1,0]];
+      if (gt==='spout') return [[0,0],[0,0.12],[0.5,1],[1,0.12],[1,0]];
+      const o=[[0,0]]; if (gt==='bell'){ for (let i=0;i<=8;i++){ const q=i/8; o.push([0.05+0.27*q,0.12+0.58*(1-Math.cos(q*Math.PI/2))]); } for (let i=0;i<=8;i++){ const a=Math.PI-i/8*Math.PI; o.push([0.5+Math.cos(a)*0.18,0.72+Math.sin(a)*0.28]); } for (let i=8;i>=0;i--){ const q=i/8; o.push([0.95-0.27*q,0.12+0.58*(1-Math.cos(q*Math.PI/2))]); } o.push([1,0.1],[1,0]); return o; }
+      // neck gable: scrolls at the shoulders, a straight neck, a small pediment
+      for (let i=0;i<=6;i++){ const a=Math.PI/2*i/6; o.push([0.02+0.28*(1-Math.cos(a)),0.04+0.42*Math.sin(a)]); } o.push([0.3,0.84],[0.26,0.84],[0.5,1],[0.74,0.84],[0.7,0.84]); for (let i=6;i>=0;i--){ const a=Math.PI/2*i/6; o.push([0.98-0.28*(1-Math.cos(a)),0.04+0.42*Math.sin(a)]); } o.push([1,0]); return o; };
+    houses.forEach((h,hi)=>{ const {u0,u1,ze,gh,col}=h, um=(u0+u1)/2, wall=col, side=A.side||'#A0604A', rz=ze+gh*0.78;
+      // side wall facing +x (brick, a column of windows), the roof slope above it (ridge along y), the front with its gable
+      gradPoly(faceX(y0,yf,u1,0,ze),coolShade(side,-0.12),coolShade(side,-0.28));
+      { const b=[]; let r=0; for (let z=3; z<ze; z+=2.6, r++){ b.push([P(u1+0.002,yf,z),P(u1+0.002,y0,z)]); for (let v=y0+(r%2?0.08:0.16); v<yf; v+=0.16) b.push([P(u1+0.002,v,z),P(u1+0.002,v,Math.min(ze,z+2.6))]); } strokeSegs(b,'rgba(60,30,20,.14)',0.55); }
+      for (let f=1; f<h.f; f++){ const zb=3+fh*f; for (const k of [0.32,0.68]) drawWindow('R',u1,y0+D*k-0.08,y0+D*k+0.08,zb+fh*0.22,zb+fh*0.8,WA,vr(seed,f*3+hi,117)<0.12,-0.2,0); }
+      poly(faceX(y0,yf,u1+0.003,0,3),coolShade('#5E5A55',-0.15));
+      gradPoly([P(u1+0.03,yf-0.02,ze),P(u1+0.03,y0,ze),P(um,y0,rz),P(um,yf-0.02,rz)],shade(Rf,-0.06),shade(Rf,-0.28));
+      { const t=[]; for (let k=1;k<5;k++){ const q=k/5; t.push([P(u1+0.03-(u1+0.03-um)*q,yf-0.02,ze+(rz-ze)*q),P(u1+0.03-(u1+0.03-um)*q,y0,ze+(rz-ze)*q)]); } strokeSegs(t,shade(Rf,-0.38),0.7); }
+      line(P(um,y0,rz+0.5),P(um,yf-0.02,rz+0.5),shade(Rf,0.25),1.4);
+      const pts=[P(u0,yf,0),P(u1,yf,0)]; for (const [k,dz] of prof(h.gt,gh).slice().reverse()) pts.push(P(u0+(u1-u0)*k,yf,ze+dz*gh));
+      gradPoly(pts,shade(wall,0.1),shade(wall,-0.06));
+      if (!light(col) && col!=='#56708E' && col!=='#2F3B44'){ const b=[]; for (let z=3; z<ze; z+=2.6) b.push([P(u0,yf+0.002,z),P(u1,yf+0.002,z)]); strokeSegs(b,'rgba(60,30,20,.1)',0.6); }
+      // gable trim in sandstone white, a cornice at the eave line
+      ctx.beginPath(); prof(h.gt,gh).forEach(([k,dz],i)=>{ const p=P(u0+(u1-u0)*k,yf+0.004,ze+dz*gh); if (i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); }); ctx.strokeStyle='#F7F3EA'; ctx.lineWidth=1.6; ctx.stroke();
+      poly(faceY(u0,u1,yf+0.004,ze-1.2,ze+0.4),'#F2EDE2');
+      poly(faceY(u0,u1,yf+0.003,0,3),'#5E5A55');
+      // windows: two per floor, one in the gable, a door with a fanlight on the ground floor
+      const lit=(f,i)=>vr(seed,f*5+i,111+h.f)<0.16;
+      for (let f=1; f<h.f; f++){ const zb=3+fh*f; for (const [a,b] of [[0.14,0.42],[0.58,0.86]]) drawWindow('L',yf,u0+(u1-u0)*a,u0+(u1-u0)*b,zb+fh*0.18,zb+fh*0.84,WA,lit(f,a>0.5?1:0),0,f===1&&(seed+h.f)%2?2+f:0); }
+      { const zg=ze+gh*0.12; drawWindow('L',yf,um-0.08,um+0.08,zg,zg+Math.min(9,gh*0.45),WA,false,0,0);
+        const zt=ze+gh*(h.gt==='spout'?0.62:0.78), a=P(um,yf+0.004,zt), b=P(um,yf+0.12,zt+1); line(a,b,'#3A2A20',2); line([b[0],b[1]],[b[0],b[1]+5],'#555',0.7); }
+      const dL=h.door==='L', du=u0+(u1-u0)*(dL?0.3:0.7), wu=u0+(u1-u0)*(dL?0.72:0.28), dc=['#2F4F3F','#1F3A5A','#5A2A2A','#2A2A2E'][(seed+h.f)%4];
+      poly(faceY(du-0.1,du+0.1,yf+0.005,3,3+fh*0.92),'#FFFFFF'); gradPoly(faceY(du-0.075,du+0.075,yf+0.007,3,3+fh*0.64),shade(dc,0.1),shade(dc,-0.1)); poly(faceY(du-0.075,du+0.075,yf+0.007,3+fh*0.68,3+fh*0.86),'#A9D6EA');
+      drawWindow('L',yf,wu-0.1,wu+0.1,3+fh*0.2,3+fh*0.84,WA,lit(0,3),0,0);
+      box(du-0.13,yf,du+0.13,yf+0.1,0,2,'#B9B2A6'); box(du-0.11,yf+0.1,du+0.11,yf+0.18,0,1,'#C9C2B6');
+      const ol='rgba(40,35,30,.26)'; line(P(u0,yf,0),P(u0,yf,ze),ol,1);
+    });
+    // street side: flower pots, a bicycle or two
+    poly(topQ(x0-0.02,yf,x1+0.02,y1+0.1,0.5),'#CFC9BE'); { const j=[]; for (let u=x0+0.14; u<x1; u+=0.14) j.push([P(u,yf,0.52),P(u,y1+0.1,0.52)]); strokeSegs(j,'rgba(110,100,90,.22)',0.6); }
+    houses.forEach((h,i)=>{ const du=h.u0+(h.u1-h.u0)*(h.door==='L'?0.3:0.7), wu=h.u0+(h.u1-h.u0)*(h.door==='L'?0.74:0.26), c=P(wu,yf+0.1,0.5);
+      if ((seed+i)%3===0) hpBike(wu,yf+0.16,['#E8513E','#3F9FD6','#4C9E44','#F4B21F'][(seed+i)%4]);
+      else { ctx.fillStyle='#B36A3E'; ctx.fillRect(c[0]-2.6,c[1]-4,5.2,4); disc(c[0],c[1]-6,3.4,'#4E9A3E'); disc(c[0]-1,c[1]-7,1.5,FLOWER_COLS[(i+seed)%6]); disc(c[0]+1.5,c[1]-5.5,1.3,FLOWER_COLS[(i+seed+2)%6]); } });
+    return null;
+  }
+};
+// a wall colour turned to face map direction (nx,ny): lit towards +y, cool towards +x, like the box faces
+function hpFaceCol(c,nx,ny,lo,hi){ const t=(ny-nx+1.4142)/2.8284, k=(lo??-0.3)+((hi??0.1)-(lo??-0.3))*t, w=Math.max(0,Math.min(1,(0.62-t)/0.62)), v=shade(c,k).match(/\d+/g).map(Number);
+  return `rgb(${Math.max(0,v[0]-6*w)|0},${Math.max(0,v[1]-3*w)|0},${Math.min(255,v[2]+10*w)|0})`; }
+/* 土楼 a round earth building: a thick rammed-earth ring three storeys high with small windows, one arched gate, a tiled ring
+   roof; over the front roof you see the timber galleries round the courtyard and, on some lots, the crown of the courtyard tree */
+HOUSE_ART.tulou = {
+  geo(x,y){ return {cx:x+1.5, cy:y+1.5, R:1.28, r:0.8, e:0.11}; },
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const {cx,cy,R,r,e}=this.geo(x,y), H=A.H, fh=(H-4)/3, rh=12, rm=(R+r)/2, N=72, earth=A.wall, Rf=A.roof, wood=A.trim||'#7A4A30', stone='#A9A39A';
+    const pt=(rho,th,z)=>P(cx+rho*Math.cos(th),cy+rho*Math.sin(th),z), segs=[];
+    for (let i=0;i<N;i++){ const a=i/N*Math.PI*2, b=(i+1)/N*Math.PI*2, m=(a+b)/2; segs.push({i,a,b,m,c:Math.cos(m),s:Math.sin(m),d:Math.cos(m)+Math.sin(m)}); }
+    const back=segs.filter(q=>q.d<0).sort((p,q)=>p.d-q.d), front=segs.filter(q=>q.d>=0).sort((p,q)=>p.d-q.d), gate=Math.PI/4;
+    // path from the gate to the front corner, bamboo and bushes in the corners
+    { const g=[cx+(R+0.05)*0.7071,cy+(R+0.05)*0.7071], c=[x+2.97,y+2.97], w=0.13; poly([P(g[0]-w,g[1]+w,0.5),P(g[0]+w,g[1]-w,0.5),P(c[0]+w-0.05,c[1]-w-0.05,0.5),P(c[0]-w-0.05,c[1]+w-0.05,0.5)],'#D9D2C4'); }
+    drawBush(x+2.78,y+0.34,0.75); drawBush(x+0.32,y+0.3,0.6);
+    poly(segs.map(q=>pt(r,q.a,0.5)),'#CDBFA6');
+    // back half: the gallery side of the ring (inner walls with balconies), then its roof
+    for (const q of back){ const {a,b}=q, nx=-q.c, ny=-q.s;
+      poly([pt(r,a,0),pt(r,b,0),pt(r,b,H),pt(r,a,H)],hpFaceCol(wood,nx,ny,-0.32,0.06));
+      for (let f=0; f<3; f++){ const zb=3+f*fh; if (q.i%3===1) poly([pt(r-0.002,a+0.01,zb+1),pt(r-0.002,b-0.01,zb+1),pt(r-0.002,b-0.01,zb+fh*0.72),pt(r-0.002,a+0.01,zb+fh*0.72)],hpFaceCol('#E9D9B8',nx,ny,-0.3,0)); }
+      for (let f=1; f<3; f++){ const zb=3+f*fh; poly([pt(r,a,zb),pt(r,b,zb),pt(r-0.07,b,zb),pt(r-0.07,a,zb)],hpFaceCol('#9A6A44',nx,ny,-0.1,0.15));
+        line(pt(r-0.07,a,zb+4.2),pt(r-0.07,b,zb+4.2),hpFaceCol('#C9894E',nx,ny,-0.2,0.15),1.3); if (q.i%2===0) line(pt(r-0.07,a,zb),pt(r-0.07,a,zb+fh),hpFaceCol('#8E3B2F',nx,ny,-0.2,0.1),1.1); } }
+    for (const q of back){ const {a,b}=q; poly([pt(R+e,a,H),pt(R+e,b,H),pt(rm,b,H+rh),pt(rm,a,H+rh)],hpFaceCol(Rf,q.c,q.s,-0.12,0.2)); }
+    for (const q of back){ const {a,b}=q; poly([pt(r-e,a,H-1),pt(r-e,b,H-1),pt(rm,b,H+rh),pt(rm,a,H+rh)],hpFaceCol(Rf,-q.c,-q.s,-0.2,0.12)); line(pt(r-e,a,H-1),pt(rm,a,H+rh),shade(Rf,-0.22),0.6); line(pt(r-e,a,H-1),pt(r-e,b,H-1),shade(Rf,-0.4),1.4); }
+    for (const q of back) line(pt(rm,q.a,H+rh+0.6),pt(rm,q.b,H+rh+0.6),shade(Rf,0.3),1.6);
+    // the courtyard: a big tree whose crown rises over the front roof, or a little ancestral hall's roof
+    if (seed%3!==2){ const c=P(cx,cy,0); ctx.fillStyle='#6E4E34'; ctx.fillRect(c[0]-2.5,c[1]-46,5,40);
+      for (const [dx,dy,rr,col] of [[0,-58,17,'#3E8A3A'],[-12,-50,11,'#478F3A'],[12,-51,12,'#3E8A3A'],[-5,-66,10,'#5FAE4A'],[7,-62,8,'#5FAE4A'],[-3,-56,6,'#7FBF5A']]) disc(c[0]+dx,c[1]+dy,rr,col); }
+    else { hipRoof(cx-0.3,cy-0.3,cx+0.3,cy+0.3,24,14,shade(Rf,0.05),0.08,1); }
+    // front half: roof behind the ridge, the earth wall with windows, the gate, the roof in front
+    for (const q of front){ const {a,b}=q; poly([pt(r-e,a,H-1),pt(r-e,b,H-1),pt(rm,b,H+rh),pt(rm,a,H+rh)],hpFaceCol(Rf,-q.c,-q.s,-0.05,0.25)); }
+    for (const q of front){ const {a,b,m}=q, nx=q.c, ny=q.s;
+      poly([pt(R,a,0),pt(R,b,0),pt(R,b,H),pt(R,a,H)],hpFaceCol(earth,nx,ny,-0.3,0.08));
+      poly([pt(R+0.012,a,0),pt(R+0.012,b,0),pt(R+0.012,b,5),pt(R+0.012,a,5)],hpFaceCol(stone,nx,ny,-0.3,0.05));
+      if (q.i%2===0) line(pt(R+0.004,a,H*0.36),pt(R+0.004,b,H*0.36),'rgba(120,90,50,.18)',0.7);
+      if (q.i%4===2 && Math.abs(m-gate)>0.2){ for (let f=1; f<3; f++){ const zb=4+f*fh, w=0.035; poly([pt(R+0.004,m-w,zb+fh*0.3),pt(R+0.004,m+w,zb+fh*0.3),pt(R+0.004,m+w,zb+fh*0.68),pt(R+0.004,m-w,zb+fh*0.68)],'#3E2C22'); line(pt(R+0.006,m-w-0.01,zb+fh*0.3-0.6),pt(R+0.006,m+w+0.01,zb+fh*0.3-0.6),'rgba(255,240,210,.7)',0.8); } } }
+    { const g=pt(R+0.01,gate,0), w=11, h=24;   // the gate faces the viewer square on, so it is drawn flat in screen space
+      ctx.fillStyle='#CFC8BA'; ctx.beginPath(); ctx.moveTo(g[0]-w-2,g[1]); ctx.lineTo(g[0]-w-2,g[1]-h+w); ctx.arc(g[0],g[1]-h+w,w+2,Math.PI,0); ctx.lineTo(g[0]+w+2,g[1]); ctx.fill();
+      ctx.fillStyle='#4A3022'; ctx.beginPath(); ctx.moveTo(g[0]-w,g[1]); ctx.lineTo(g[0]-w,g[1]-h+w); ctx.arc(g[0],g[1]-h+w,w,Math.PI,0); ctx.lineTo(g[0]+w,g[1]); ctx.fill();
+      ctx.fillStyle='#6E4330'; ctx.fillRect(g[0]-w+1.5,g[1]-h+w,w-2,h-w); ctx.fillRect(g[0]+0.5,g[1]-h+w,w-2,h-w);
+      disc(g[0]-2,g[1]-8,0.9,'#E2B24E'); disc(g[0]+2,g[1]-8,0.9,'#E2B24E');
+      ctx.fillStyle='#C9302C'; ctx.fillRect(g[0]-w-6,g[1]-h+2,3,h-6); ctx.fillRect(g[0]+w+3,g[1]-h+2,3,h-6);
+      ctx.fillStyle='#3A2A22'; ctx.fillRect(g[0]-9,g[1]-h-9,18,6.5); ctx.fillStyle='#E2B24E'; for (let k=0;k<3;k++) ctx.fillRect(g[0]-6+k*4.6,g[1]-h-7.4,2.6,3.4);
+      ctx.fillStyle='#BFB7A8'; ctx.fillRect(g[0]-w-4,g[1]-1,2*w+8,2.4); }
+    for (const q of front){ const {a,b}=q; poly([pt(R+e,a,H),pt(R+e,b,H),pt(rm,b,H+rh),pt(rm,a,H+rh)],hpFaceCol(Rf,q.c,q.s,-0.26,0.12)); line(pt(R+e,b,H),pt(rm,b,H+rh),shade(Rf,-0.3),0.6); }
+    for (const q of front){ line(pt(R+e,q.a,H),pt(R+e,q.b,H),shade(Rf,-0.42),1.8); line(pt(rm,q.a,H+rh+0.6),pt(rm,q.b,H+rh+0.6),shade(Rf,0.3),1.6); }
+    if (seed%4!==3) hpBamboo(x+0.3,y+2.74,0.8,seed); else drawBush(x+0.3,y+2.7,0.8);
+    return null;
+  },
+  lv(T,A,x,y,x0,y0,x1,y1,t,seed){
+    const {cx,cy,R}=this.geo(x,y), H=A.H, g=P(cx+(R+0.06)*0.7071,cy+(R+0.06)*0.7071,0), sw=reduceMotion?0:Math.sin(t*1.6+x)*0.8;
+    snLantern(g[0]-17,g[1]-30,0.95,sw); snLantern(g[0]+17,g[1]-30,0.95,-sw);
+    for (const th of [3.6,4.5]){ const rm=(R+0.8)/2, p=P(cx+rm*Math.cos(th),cy+rm*Math.sin(th),H+13); hpSmoke(p,t+th,0.8); }
+  }
+};
+// front-facing chain of a convex outline of map points (screen-left silhouette point to screen-right one, via the front)
+function hpChain(pts){
+  let lo=0, hi=0, fr=0; pts.forEach((p,i)=>{ const s=p[0]-p[1], d=p[0]+p[1]; if (s<pts[lo][0]-pts[lo][1]) lo=i; if (s>pts[hi][0]-pts[hi][1]) hi=i; if (d>pts[fr][0]+pts[fr][1]) fr=i; });
+  const n=pts.length, walk=dir=>{ const o=[]; for (let i=lo;;i=(i+dir+n)%n){ o.push(i); if (i===hi || o.length>n) break; } return o; };
+  const a=walk(1); return a.includes(fr)?a:walk(-1);
+}
+/* 流线大厦 a twisting glass tower: every floor is the same rounded plan turned a few degrees further, so the white floor slabs
+   wind up the glass like a ribbon; a lobby with a canopy at the foot, a garden ring and a mast on the roof */
+HOUSE_ART.curvetower = {
+  geo(T,A,x,y,seed){ const cx=x+T.w/2, cy=y+T.h/2, F=A.floors||13, fh=A.fh||10.5, z0=3+fh*1.3, tw=(seed%2?-1:1)*(A.twist||0.07), ph=(seed*0.37)%1.2;
+    return {cx,cy,F,fh,z0,tw,ph,top:z0+(F-1)*fh+1.8}; },
+  outline(cx,cy,a,b,phi,K){ const o=[]; for (let i=0;i<K;i++){ const q=i/K*Math.PI*2, c=Math.cos(q), s=Math.sin(q), u=a*Math.sign(c)*Math.pow(Math.abs(c),0.6), v=b*Math.sign(s)*Math.pow(Math.abs(s),0.6);
+    o.push([cx+u*Math.cos(phi)-v*Math.sin(phi), cy+u*Math.sin(phi)+v*Math.cos(phi)]); } return o; },
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const G=this.geo(T,A,x,y,seed), {cx,cy,F,fh,z0,tw,ph}=G, a=A.ra||0.98, b=A.rb||0.72, K=44, gl=A.wall, sl=A.trimCol||'#F3F5F7';
+    const band=(pts,za,zb2)=>{ const ch=hpChain(pts), L=ch.map(i=>P(pts[i][0],pts[i][1],za)), U=ch.map(i=>P(pts[i][0],pts[i][1],zb2)).reverse(); return {ch,poly:[...L,...U],L}; };
+    const sx=(pts,z)=>{ let l=Infinity,r=-Infinity; for (const p of pts){ const q=P(p[0],p[1],z)[0]; if (q<l) l=q; if (q>r) r=q; } return [l,r]; };
+    for (const [px,py] of [[x+0.35,y+T.h-0.35],[x+T.w-0.35,y+T.h-0.35],[x+T.w-0.35,y+0.4],[x+0.35,y+0.4]]){ const c=P(px,py,0.5); ell(c[0],c[1],7,3.2,'#B8B0A2'); ell(c[0],c[1]-1,6.4,2.8,'#7DB85A'); disc(c[0],c[1]-7,6,'#4E9A3E'); disc(c[0]-2,c[1]-9,3.4,'#6DB858'); }
+    let zb=3;
+    for (let f=0; f<F; f++){
+      const phi=ph+tw*f, zt=f===0?z0:zb+fh-1.8, O=this.outline(cx,cy,a,b,phi,K), B=band(O,zb,zt), [l,r]=sx(O,zb);
+      const g=ctx.createLinearGradient(l,0,r,0); g.addColorStop(0,shade(gl,0.32)); g.addColorStop(0.3,shade(gl,0.12)); g.addColorStop(0.62,shade(gl,-0.1)); g.addColorStop(1,coolShade(gl,-0.36));
+      ctx.beginPath(); B.poly.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+      const ch=B.ch, m=[], n=ch.length;
+      for (let k=1;k<n-1;k++){ const p=O[ch[k]]; if (k%2===0) m.push([P(p[0],p[1],zb),P(p[0],p[1],zt)]); }
+      strokeSegs(m,f===0?'rgba(255,255,255,.5)':'rgba(255,255,255,.28)',0.7);
+      { const k0=Math.floor(n*0.2), k1=Math.floor(n*0.3); const s=[]; for (let k=k0;k<=k1;k++){ const p=O[ch[k]]; s.push(P(p[0],p[1],zb)); } for (let k=k1;k>=k0;k--){ const p=O[ch[k]]; s.push(P(p[0],p[1],zt)); } poly(s,'rgba(255,255,255,.18)'); }
+      if (f>0) for (let k=0;k<n-1;k++) if (vr(seed,f*31+k,121)<0.08){ const p=O[ch[k]], q=O[ch[k+1]]; poly([P(p[0],p[1],zb+1.6),P(q[0],q[1],zb+1.6),P(q[0],q[1],zt-1),P(p[0],p[1],zt-1)],'rgba(255,226,150,.65)'); }
+      if (f===0){ const fr=O[ch[Math.floor(n/2)]], c=P(fr[0],fr[1],0); ctx.fillStyle='rgba(40,60,75,.75)'; ctx.fillRect(c[0]-5,c[1]-11,10,11); line([c[0],c[1]-11],[c[0],c[1]],'rgba(255,255,255,.5)',0.7);
+        const cn=P(fr[0]+0.1,fr[1]+0.1,12); ell(cn[0],cn[1],13,5,'#D9DEE2'); ell(cn[0],cn[1]-1.4,13,5,'#F4F6F8'); }
+      // the slab: a slightly larger outline, its top and its edge
+      const So=this.outline(cx,cy,a*1.06,b*1.08,phi,K), zs=zt+1.8;
+      poly(So.map(p=>P(p[0],p[1],zs)),shade(sl,-0.02)); const SB=band(So,zt,zs), [sl0,sr0]=sx(So,zt);
+      const g2=ctx.createLinearGradient(sl0,0,sr0,0); g2.addColorStop(0,'#FFFFFF'); g2.addColorStop(0.6,shade(sl,-0.06)); g2.addColorStop(1,coolShade(sl,-0.28));
+      ctx.beginPath(); SB.poly.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fillStyle=g2; ctx.fill();
+      zb=zs;
+    }
+    // roof: a garden ring round a plant room, a mast
+    const phi=ph+tw*(F-1), Oi=this.outline(cx,cy,a*0.8,b*0.78,phi,K); poly(Oi.map(p=>P(p[0],p[1],zb+0.1)),'#8FC46A');
+    for (let k=0;k<K;k+=4){ const p=Oi[k], c=P(cx+(p[0]-cx)*0.92,cy+(p[1]-cy)*0.92,zb); if ((p[0]-cx)+(p[1]-cy)<0) { disc(c[0],c[1]-2.4,2.8,'#5FA84A'); } }
+    box(cx-0.22,cy-0.22,cx+0.22,cy+0.22,zb,zb+7,'#DDE3E8');
+    for (let k=0;k<K;k+=4){ const p=Oi[k], c=P(cx+(p[0]-cx)*0.92,cy+(p[1]-cy)*0.92,zb); if ((p[0]-cx)+(p[1]-cy)>=0) { disc(c[0],c[1]-2.4,2.8,'#5FA84A'); disc(c[0]-0.8,c[1]-3.4,1.4,'#7CC25C'); } }
+    const mb=P(cx,cy,zb+7); line(mb,[mb[0],mb[1]-30],'#8A949C',1.6); line([mb[0]-3,mb[1]-12],[mb[0]+3,mb[1]-12],'#8A949C',1); line([mb[0]-2,mb[1]-20],[mb[0]+2,mb[1]-20],'#8A949C',0.9);
+    return null;
+  },
+  lv(T,A,x,y,x0,y0,x1,y1,t,seed){ if (!reduceMotion && Math.floor(t*1.3)%2) return; const G=this.geo(T,A,x,y,seed), c=P(G.cx,G.cy,G.top+7); disc(c[0],c[1]-31,2.1,'#FF5A4A'); disc(c[0],c[1]-31,4,'rgba(255,90,74,.25)'); }
+};
 function drawArt(T0, x, y, t, seed, live, stars){
   const T=T0.art && (seed || stars>1) ? {...T0, art:artVariant(T0,seed,stars)} : T0, A=T.art, m=A.m ?? 0.17;
-  if (live){ drawArtLive(T,x,y,t); return; }
+  if (live){ drawArtLive(T,x,y,t,seed); return; }
   const x0=x+m, y0=y+m, x1=x+T.w-m, y1=y+T.h-m;
   drawLot(T,x,y,A,seed);
   if (A.garden){ for (const [hx,hy] of [[x+0.3,y+T.h-0.3],[x+T.w-0.3,y+T.h-0.3],[x+T.w-0.3,y+0.35]]) drawBush(hx,hy,0.8); }
   groundShadow(x0,y0,x1,y1);
+  const own=A.paint && HOUSE_ART[A.paint];
+  if (own){ const f=own.st(T,A,x,y,x0,y0,x1,y1,seed); if (f) drawYardFront(T,x,y,A,seed,f.x0,f.y0,f.x1,f.y1,f.doorU); return; }
   const vols=massing(T,A,x0,y0,x1,y1), main=vols.find(v=>v.kind==='main');
   for (const V of vols) drawVolume(V,A,seed,T);
   if (A.tower){
@@ -4958,8 +5561,9 @@ function drawArt(T0, x, y, t, seed, live, stars){
   drawYardFront(T,x,y,A,seed,main.x0,main.y0,main.x1,Math.max(...vols.map(v=>v.y1)), main.doorU);
 }
 // animated parts, drawn every frame on top of the cached sprite
-function drawArtLive(T,x,y,t){
+function drawArtLive(T,x,y,t,seed){
   const A=T.art, m=A.m ?? 0.17, x0=x+m, y0=y+m, x1=x+T.w-m, y1=y+T.h-m, H=A.H, xm=(x0+x1)/2, ym=(y0+y1)/2;
+  if (A.paint){ const own=HOUSE_ART[A.paint]; if (own && own.lv) own.lv(T,A,x,y,x0,y0,x1,y1,t,seed||0); return; }
   if (A.flag){ const base=A.crown==='setback'||A.crown==='spire' ? P(x0+0.5,y0+0.5,H+(A.roofH||0)*0.2) : P(x0+0.25,y0+0.25,H+(A.roofH||0)*0.2), top=[base[0],base[1]-28]; line(base,top,'#55606A',1.4); const wv=reduceMotion?0:Math.sin(t*4)*1.5; poly([top,[top[0]+12,top[1]+3+wv],[top[0],top[1]+7]],'#E25555'); }
   if (A.marquee && A.sign){ for (let i=0;i<9;i++){ const px=x0+0.3+(x1-x0-0.6)*i/8; const on=reduceMotion||((Math.floor(t*4)+i)%2===0); disc(...P(px,y1-0.01,H+13),1.4,on?'#FFF6C8':'#8C6A1A'); } }
   if (A.pole){   // barber pole by the door, its stripes winding upwards
