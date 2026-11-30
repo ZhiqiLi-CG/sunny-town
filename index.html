@@ -258,6 +258,34 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .toast.bt{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;text-align:left}
 .toast.bt img{width:34px;height:34px;flex:none}
 .toast.bt small{display:block;font-size:11px;font-weight:800;color:#FFE08A}
+/* 节日活动 festival events: the 活动 button (beside 转盘 at the top of the column, so the column is no taller), the banner, the steps, the exchange */
+.zoom .evb{position:absolute;top:0;right:calc(100% + 9px);width:44px;height:44px;border-radius:14px;background:var(--ev,#2E9C8F);color:#fff;box-shadow:0 3px 0 rgba(36,52,42,.28),inset 0 -3px 0 rgba(0,0,0,.14);font-family:var(--f-display);font-weight:400;font-size:15px}
+.zoom .evb[hidden]{display:none}
+.zoom .evb .badge{top:-4px;right:-4px;width:12px;min-width:0;height:12px;padding:0;font-size:0;border:2px solid #fff}
+.evban{display:flex;align-items:center;gap:10px;border-radius:18px;padding:6px 10px 6px 6px;margin:0 0 6px;color:#fff;background:linear-gradient(110deg,rgba(255,255,255,.28),rgba(255,255,255,0) 60%),var(--ev)}
+.evpic{flex:none;width:78px;height:56px;object-fit:contain;background:rgba(255,255,255,.88);border-radius:13px}.evpic.tok{padding:6px}
+.evh{flex:1;min-width:0;display:grid;gap:1px}.evh b{font-family:var(--f-display);font-weight:400;font-size:22px;line-height:1.15}.evh small{font-size:12px;font-weight:800;opacity:.95}
+.evtk{flex:none;display:flex;align-items:center;gap:3px;background:#fff;color:var(--ink);border-radius:14px;padding:3px 10px 3px 4px;font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
+.evic{width:22px;height:22px;flex:none;vertical-align:-6px}.evtk .evic{width:28px;height:28px}
+.evn{font-size:12px;margin:2px 2px 8px}
+.evs{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:0 10px;padding:7px 10px;border:2px solid var(--line);border-radius:14px;margin-bottom:6px}
+.evs>i{grid-row:span 2;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;background:var(--panel2);color:var(--muted)}
+.evs b{font-size:14px}.evs small{font-size:12px;color:var(--muted)}
+.evs.done{border-color:transparent;background:var(--panel2);padding:4px 10px}.evs.done>i{background:var(--leaf);color:#fff}.evs.done b,.evs.done small{opacity:.75}
+.evs.lock{opacity:.55;border-style:dashed}
+.evs.now{grid-template-columns:26px 1fr auto;border-color:var(--sun);background:#FFFBEA}.evs.now>i{grid-row:auto;background:var(--sun);color:var(--ink)}
+.evm{display:grid;gap:2px;min-width:0}.evp{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums}
+.evr{display:grid;justify-items:end;gap:3px;font-size:12px;font-weight:800;color:var(--muted)}.evr span{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.evr .evic{width:18px;height:18px}.evr .btn{padding:5px 12px}
+.evx{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px}
+.evi{border:2px solid var(--line);border-radius:14px;padding:6px;display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;min-width:0}
+.evi .pv{display:grid;place-items:center;width:100%;height:62px;object-fit:contain;background:var(--panel2);border-radius:10px}.evi .pv .pi{width:38px;height:38px}
+.evi .nm{font-weight:900;font-size:13px;line-height:1.2}.evi .st{font-size:11px;color:var(--muted);line-height:1.3}
+.evi .btn{padding:4px 10px;font-size:13px;gap:3px}.evi .btn .evic{width:18px;height:18px}
+.evi.big{grid-column:1/-1;grid-template-columns:132px 1fr;justify-items:stretch;align-items:center;text-align:left;gap:10px;background:#FFF8E1;border-color:var(--sun)}
+.evi.big .pv{height:96px;background:#fff}.evbd{display:grid;gap:3px;justify-items:start;min-width:0}.evbd small{font-size:11px;font-weight:900;color:#B7791F}.evbd .nm{font-family:var(--f-display);font-weight:400;font-size:19px}
+.evbt{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.modal img.evend{width:64px;height:64px}
+@media (max-width:420px){ .evpic{width:62px;height:46px} .evh b{font-size:19px} .evi.big{grid-template-columns:104px 1fr} .evi.big .pv{height:80px} .evx{grid-template-columns:repeat(3,minmax(0,1fr))} }
 
 @media (max-width:560px){
   .brand{display:none}
@@ -430,7 +458,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
   </nav>
   <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div><div class="pave" id="modePave" hidden></div></div>
 
-  <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
+  <div class="zoom"><button id="zev" class="evb" aria-label="节日活动" title="节日活动" hidden>活动<span class="badge" id="evBadge" hidden>1</span></button><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
   <div class="card" id="card" hidden></div>
   <section class="sheet" id="sheet" hidden>
@@ -561,7 +589,7 @@ function newState(){
     owned:Array(NB*NB).fill(false), objs:[], nid:1, stats:newStats(),
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:0,n:{}}, gifts:[], giftDay:0, nb:{day:0,d:{}}, gid:1, med:{day:0,n:0}, welcomed:false,
     tickets:0, lucky:{d:0,n:0,pity:0}, wheel:{d:0,s:0,shown:0}, mats:{}, matDay:0, unk:[], ch:0, syncCh:0, inboxDone:[],
-    cart:{d:0,n:0}, chase:{d:0,pts:0,best:0}};
+    cart:{d:0,n:0}, chase:{d:0,pts:0,best:0}, ev:null};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
   const add = (t,x,y,ex) => s.objs.push({id:s.nid++, t, x, y, b:TYPES[t].steps||0, ...ex});
   for (let x=42; x<54; x++) add('road', x, 48);
@@ -655,6 +683,7 @@ function readSave(d,info){
   for (const g of gifts) if (!g.id) g.id=gid++;
   out.gifts=gifts; out.gid=gid;
   out.inboxDone=Array.isArray(d.inboxDone)?d.inboxDone.filter(x=>typeof x==='number').slice(-500):[];
+  out.ev=fevClean(d.ev);   // 节日活动 (none in saves from before)
   info.fit=fitTerrain(out,back); plantLuckyTree(out);
   // friends' helps waiting on buildings (saves from before have none); a help on a building kept aside in S.unk stays with it
   if (d.hlp!=null){ out.hlp=cleanHelp(d.hlp, out.objs); if (isObj(d.hlp)) for (const o of unk) if (isObj(d.hlp[o.id])) out.hlp[o.id]=d.hlp[o.id]; } else delete out.hlp;
@@ -5370,6 +5399,285 @@ FE.giftpile={
     feGift(x+0.62,y+0.7,x+0.8,y+0.88,0,5,'#B07CE0','#FFFFFF');
   },
   lv(x,y,t){ const c=P(x+0.5,y+0.55,0); rrTwinkle(c[0]-9,c[1]-30,4,t,0.1); rrTwinkle(c[0]+11,c[1]-18,3.4,t,0.55); }
+};
+/* ---- 节日活动大奖: the festival events' exclusive pieces (TYPES with evt:, 2x2, only from the event's exchange). Painted like
+   the sets above: st is cached as a sprite, lv is a few strokes a frame. Helpers are prefixed fz*. ---- */
+// an upright n-sided prism round map point (u,v), radius r tiles, heights z0..z1: the sides facing the viewer, lit from the
+// left like box(); fill(shade, face) gives a side's paint (shade is the usual -0.05 … -0.22 by direction)
+function fzPrism(u,v,r,n,z0,z1,rot,fill){
+  for (let i=0;i<n;i++){ const a=rot+i/n*Math.PI*2, b=rot+(i+1)/n*Math.PI*2, m=(a+b)/2; if (Math.cos(m)+Math.sin(m)<=0) continue;
+    const A=[u+Math.cos(a)*r,v+Math.sin(a)*r], B=[u+Math.cos(b)*r,v+Math.sin(b)*r];
+    poly([P(A[0],A[1],z0),P(B[0],B[1],z0),P(B[0],B[1],z1),P(A[0],A[1],z1)], fill(-0.135-0.085*(Math.cos(m)-Math.sin(m)),{A,B,m})); }
+}
+const fzRing = (u,v,r,n,z,rot) => Array.from({length:n},(_,i)=>{ const a=rot+i/n*Math.PI*2; return P(u+Math.cos(a)*r,v+Math.sin(a)*r,z); });
+// a pyramid roof over an n-gon: every face, back ones first, so it is right from any side; flared gold tips at the corners
+function fzRoof(u,v,r,n,z,h,rot,col,tip){
+  const ap=P(u,v,z+h), fs=[];
+  for (let i=0;i<n;i++){ const a=rot+i/n*Math.PI*2, b=rot+(i+1)/n*Math.PI*2, m=(a+b)/2; fs.push({a,b,m,d:Math.cos(m)+Math.sin(m)}); }
+  fs.sort((p,q)=>p.d-q.d);
+  for (const f of fs){ const A=P(u+Math.cos(f.a)*r,v+Math.sin(f.a)*r,z), B=P(u+Math.cos(f.b)*r,v+Math.sin(f.b)*r,z);
+    poly([A,B,ap], shade(col, f.d>0 ? -0.06-0.14*(Math.cos(f.m)-Math.sin(f.m))*0.5 : 0.1)); line(A,ap,shade(col,-0.3),0.7); }
+  if (tip) for (let i=0;i<n;i++){ const a=rot+i/n*Math.PI*2, p=P(u+Math.cos(a)*r,v+Math.sin(a)*r,z), s=Math.sign(p[0]-ap[0])||1;
+    ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+s*3,p[1]+0.5,p[0]+s*4.2,p[1]-3.4); ctx.strokeStyle=tip; ctx.lineWidth=1.6; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt'; }
+  return ap;
+}
+// paper-cut horse with a rider galloping left (走马灯 shadows); ph swings the legs
+function fzHorse(hx,hy,s,ph,col){
+  ctx.fillStyle=col; ctx.strokeStyle=col; ctx.lineCap='round';
+  ctx.beginPath(); ctx.ellipse(hx,hy,5*s,2.3*s,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx-3.4*s,hy-1.2*s); ctx.lineTo(hx-5.8*s,hy-4.6*s); ctx.lineTo(hx-8.6*s,hy-3.7*s); ctx.lineTo(hx-8*s,hy-2.5*s); ctx.lineTo(hx-5.8*s,hy-2.4*s); ctx.lineTo(hx-3*s,hy+1*s); ctx.closePath(); ctx.fill();
+  const k=Math.sin(ph)*1.8*s; ctx.lineWidth=1.1*s; ctx.beginPath();
+  ctx.moveTo(hx+4.4*s,hy-0.8*s); ctx.quadraticCurveTo(hx+7*s,hy-1.4*s,hx+7.6*s,hy+1.6*s);
+  ctx.moveTo(hx-3*s,hy+1.4*s); ctx.lineTo(hx-5*s-k,hy+4.6*s); ctx.moveTo(hx-1.8*s,hy+1.6*s); ctx.lineTo(hx-1.6*s-k*0.5,hy+4.8*s);
+  ctx.moveTo(hx+3*s,hy+1.4*s); ctx.lineTo(hx+4.8*s+k,hy+4.6*s); ctx.moveTo(hx+1.8*s,hy+1.6*s); ctx.lineTo(hx+1.8*s+k*0.5,hy+4.8*s); ctx.stroke();
+  ctx.beginPath(); ctx.arc(hx-0.6*s,hy-6*s,1.3*s,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx-1.8*s,hy-4.6*s); ctx.lineTo(hx+0.8*s,hy-4.8*s); ctx.lineTo(hx+1.2*s,hy-1.6*s); ctx.lineTo(hx-1.6*s,hy-1.6*s); ctx.closePath(); ctx.fill();
+  ctx.lineCap='butt';
+}
+// 走马灯: a six-sided paper lantern on a lacquered stand; inside, paper horses run round and round
+FE.zoumadeng={
+  L0:40, L1:80, R:0.6,
+  st(x,y){
+    const u=x+1, v=y+1, c=P(u,v,0), R='#C8302A', Au='#F2B632', L0=this.L0, L1=this.L1, r=this.R;
+    feShadow(x,y,2,2,52,22);
+    ndCyl(c[0],c[1],50,25,5,'#CDBFA6'); ell(c[0],c[1]-5,46,23,'#ECE2CF');
+    ctx.beginPath(); ctx.ellipse(c[0],c[1]-5,39,19.5,0,0,Math.PI*2); ctx.strokeStyle='rgba(200,48,42,.5)'; ctx.lineWidth=2; ctx.stroke();
+    for (let i=0;i<18;i++){ const a=hash2(i,31)*6.283, d=0.5+hash2(32,i)*0.45, p=[c[0]+Math.cos(a)*42*d,c[1]-5+Math.sin(a)*21*d]; ctx.fillStyle=i%3?'#D8402F':Au; ctx.fillRect(p[0]-1.3,p[1]-0.6,2.6,1.2); }
+    // stand: a six-sided lacquered drum, a post with a gold collar
+    fzPrism(u,v,0.3,6,5,12,Math.PI/6,s=>shade('#9E1F19',s)); poly(fzRing(u,v,0.3,6,12,Math.PI/6),'#C8302A');
+    const rim=fzRing(u,v,0.3,6,12,Math.PI/6); ctx.beginPath(); rim.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.strokeStyle=Au; ctx.lineWidth=1; ctx.stroke();
+    ndCyl(c[0],c[1]-12,4.8,2.4,L0-12,'#8E2A1E'); ndCyl(c[0],c[1]-17,6,3,3,Au); ndCyl(c[0],c[1]-L0+6,6.4,3.2,5,Au);
+    // the lantern: warm paper panels, red bands top and bottom with gold edges, red posts at the corners
+    feGlow(c[0],c[1]-(L0+L1)/2,62,'255,196,96',0.3);
+    fzPrism(u,v,r,6,L0,L1,0,(s,F)=>{ const a=P(F.A[0],F.A[1],L1), b=P(F.A[0],F.A[1],L0), g=ctx.createLinearGradient(0,a[1],0,b[1]);
+      g.addColorStop(0,shade('#FFF1C8',s*0.4)); g.addColorStop(0.55,shade('#FFD780',s*0.4)); g.addColorStop(1,shade('#F2A43C',s*0.4)); return g; });
+    // paper-cut clouds round the bottom of each front panel
+    for (const m of [Math.PI*11/6,Math.PI/6,Math.PI/2]){ const a=m-Math.PI/6, b=m+Math.PI/6;
+      for (let k=0;k<3;k++){ const t0=(k+0.5)/3, pu=u+(Math.cos(a)*(1-t0)+Math.cos(b)*t0)*r, pv=v+(Math.sin(a)*(1-t0)+Math.sin(b)*t0)*r, p=P(pu,pv,L0+8);
+        ctx.beginPath(); ctx.arc(p[0],p[1],2.6,Math.PI,0); ctx.arc(p[0]+3.2,p[1],2,Math.PI,0); ctx.strokeStyle='rgba(200,60,40,.5)'; ctx.lineWidth=1; ctx.stroke(); } }
+    fzPrism(u,v,r+0.03,6,L0-2,L0+5,0,s=>shade(R,s)); fzPrism(u,v,r+0.03,6,L1-6,L1+1,0,s=>shade(R,s));
+    for (const z of [L0+5,L1-6]){ const pts=fzRing(u,v,r+0.035,6,z,0); ctx.beginPath(); for (const i of [5,0,1,2]) i===5?ctx.moveTo(pts[i][0],pts[i][1]):ctx.lineTo(pts[i][0],pts[i][1]); ctx.strokeStyle=Au; ctx.lineWidth=1; ctx.stroke(); }
+    for (const i of [5,0,1,2]){ const a=i/6*Math.PI*2; line(P(u+Math.cos(a)*(r+0.035),v+Math.sin(a)*(r+0.035),L0-2),P(u+Math.cos(a)*(r+0.035),v+Math.sin(a)*(r+0.035),L1+1),'#8E1A14',2.2); }
+    // 福 on the front panel
+    const fp=P(u+Math.cos(Math.PI/4)*r*0.87,v+Math.sin(Math.PI/4)*r*0.87,L1-14); disc(fp[0],fp[1],5.4,'#D8402F'); feText('福',fp[0],fp[1]+0.3,7,'#FFE08A');
+    // roof: red with gold tips, a gold pearl on top; tassels under the corners
+    const ap=fzRoof(u,v,r+0.18,6,L1+1,16,0,'#B8241E',Au);
+    disc(ap[0],ap[1]-2.6,3.2,Au); disc(ap[0]-0.9,ap[1]-3.5,1.1,'#FFF6C8');
+    for (const i of [5,0,1,2]){ const a=i/6*Math.PI*2, p=P(u+Math.cos(a)*(r+0.06),v+Math.sin(a)*(r+0.06),L0-2);
+      line(p,[p[0],p[1]+5],Au,0.8); ctx.beginPath(); ctx.moveTo(p[0]-1.6,p[1]+5); ctx.lineTo(p[0]+1.6,p[1]+5); ctx.lineTo(p[0]+0.9,p[1]+11); ctx.lineTo(p[0]-0.9,p[1]+11); ctx.closePath(); ctx.fillStyle='#D8261E'; ctx.fill(); }
+    for (const [du,dv] of [[0.3,1.7],[1.7,0.3]]){ const p=P(x+du,y+dv,0); feKumquat(p[0],p[1]); }
+  },
+  lv(x,y,t){
+    const u=x+1, v=y+1, r=this.R*0.93, z=(this.L0+this.L1)/2+2, T=reduceMotion?0:t;
+    for (let i=0;i<3;i++){ const q=T*0.55+i*Math.PI*2/3, f=Math.cos(q)+Math.sin(q); if (f<0.15) continue;
+      ctx.globalAlpha=Math.min(1,(f-0.15)/0.5)*0.75; const p=P(u+Math.cos(q)*r,v+Math.sin(q)*r,z); fzHorse(p[0],p[1],1.05,T*9+i*2,'#7A2A12'); }
+    ctx.globalAlpha=1;
+  }
+};
+// 月老红线树: an old tree with a heart-shaped crown of pink blossom, hung with red threads and little wooden wish plaques
+FE.redthread={
+  TAGS:[[21,-51,15,0.7],[-31,-62,10,1.9],[30,-63,11,2.8],[-2,-41,18,0.4]],   // the plaques that swing: [dx, dy, string length, phase]
+  st(x,y){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1];
+    feShadow(x,y,2,2,50,21);
+    ell(cx,cy,48,24,'#86C46E'); ell(cx-4,cy-2,40,19,'#97D07C');
+    for (let i=0;i<22;i++){ const a=hash2(i,41)*6.283, d=0.35+hash2(42,i)*0.6; ell(cx+Math.cos(a)*44*d,cy+Math.sin(a)*21*d,1.3,0.7,i%3?'#F7A9C2':'#FFFFFF'); }
+    ndCyl(cx,cy+2,17,8.5,5,'#B7AFA2'); ell(cx,cy-3,14,7,'#8A6A4A');
+    // gnarled trunk splitting into two boughs
+    ctx.lineCap='round';
+    for (const [w,col] of [[12,'#6B4630'],[8,'#86593C']]){ ctx.beginPath(); ctx.moveTo(cx,cy-2); ctx.bezierCurveTo(cx+6,cy-18,cx-8,cy-28,cx-1,cy-42);
+      ctx.moveTo(cx-1,cy-40); ctx.quadraticCurveTo(cx-14,cy-50,cx-24,cy-64); ctx.moveTo(cx-1,cy-40); ctx.quadraticCurveTo(cx+12,cy-50,cx+22,cy-66); ctx.strokeStyle=col; ctx.lineWidth=w*(col==='#6B4630'?1:0.72); ctx.stroke(); }
+    line([cx-3,cy-14],[cx-2,cy-30],'rgba(255,240,220,.25)',1.6); ctx.lineCap='butt';
+    // heart crown: a rosy heart filled with clusters of blossom, lit from the upper left
+    const hx=cx, hy=cy-74, s=31;
+    feHeart(hx+2,hy+2,s,'#C9577E'); feHeart(hx,hy,s,'#E77FA2');
+    ctx.save(); ctx.beginPath(); ctx.moveTo(hx,hy+s); ctx.bezierCurveTo(hx-s*1.5,hy+s*0.05,hx-s*0.9,hy-s*1.05,hx,hy-s*0.45); ctx.bezierCurveTo(hx+s*0.9,hy-s*1.05,hx+s*1.5,hy+s*0.05,hx,hy+s); ctx.clip();
+    for (const [dx,dy,rr,col] of [[-20,-14,13,'#F29BBA'],[16,-16,12,'#F29BBA'],[-6,2,12,'#EC8DAE'],[10,6,10,'#E07A9E'],[-26,-2,9,'#F5AECB'],[24,-2,9,'#E58AAB'],[0,-10,9,'#F7B7CF']]) ndLeafE(hx+dx,hy+dy,rr,rr*0.82,col);
+    for (const [i,p] of ndDots(hx,hy-8,s*1.25,s*0.95,70,47).entries()) disc(p[0],p[1],1+(i%3)*0.35,['#FFFFFF','#FFD3E1','#D9466F','#FFE7EF'][i%4]);
+    ell(hx-14,hy-16,9,5,'rgba(255,255,255,.28)'); ctx.restore();
+    // red threads looped across the crown, knots and the plaques that do not move
+    ctx.beginPath(); ctx.moveTo(hx-30,hy-4); ctx.quadraticCurveTo(hx-8,hy+14,hx+12,hy+4); ctx.moveTo(hx-14,hy-20); ctx.quadraticCurveTo(hx+8,hy-6,hx+28,hy-12); ctx.strokeStyle='#D21F2E'; ctx.lineWidth=1.1; ctx.stroke();
+    for (const [dx,dy] of [[-18,6],[0,9],[14,-9],[-6,-12]]){ disc(hx+dx,hy+dy,1.5,'#E0303E'); }
+    for (const [dx,dy,L] of [[-16,-49,9],[14,-48,10],[-28,-56,7]]){ const p=[cx+dx,cy+dy]; line(p,[p[0],p[1]+L],'#D21F2E',0.8); fzPlaque(p[0],p[1]+L,1); }
+    // a wooden sign on a post: 许愿
+    const sp=P(x+1.75,y+1.55,0); line(sp,[sp[0],sp[1]-20],'#7A5236',2); ctx.fillStyle='#E9C99A'; ctx.fillRect(sp[0]-8,sp[1]-27,16,9); ctx.strokeStyle='#9C6B42'; ctx.lineWidth=1; ctx.strokeRect(sp[0]-8,sp[1]-27,16,9);
+    feText('许愿',sp[0],sp[1]-22.4,6.4,'#C21E3A');
+  },
+  lv(x,y,t){
+    const c=P(x+1,y+1,0);
+    for (const [dx,dy,L,ph] of this.TAGS){ const h=[c[0]+dx,c[1]+dy]; ctx.save(); ctx.translate(h[0],h[1]); ctx.rotate(feOsc(t,1.4,ph)*0.18);
+      line([0,0],[0,L],'#D21F2E',0.8); fzPlaque(0,L,1); ctx.restore(); }
+    if (!reduceMotion){ const k=(t*0.22)%1; ctx.globalAlpha=k<0.15?k/0.15:1-k; feHeart(c[0]+18+Math.sin(t*1.7)*3,c[1]-96-k*18,2.4+k*1.2,'#F06C9B'); ctx.globalAlpha=1; }
+  }
+};
+function fzPlaque(sx,sy,s){   // little wooden wish plaque hanging from (sx,sy) with a red heart
+  ctx.fillStyle='#D8B07A'; ctx.fillRect(sx-2.6*s,sy,5.2*s,6.4*s); ctx.fillStyle='#B98B55'; ctx.fillRect(sx+1.6*s,sy,1*s,6.4*s);
+  feHeart(sx-0.2*s,sy+2.6*s,1.3*s,'#D9304A');
+}
+// 粽香蒸笼: a round brick stove with a three-tier bamboo steamer; the lid is lifted and zongzi with smiling faces peep out
+FE.zongzisteamer={
+  st(x,y){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1]-2;
+    feShadow(x,y,2,2,50,21);
+    ell(cx,cy+2,50,25,'#C9B99C'); ell(cx,cy+1,46,23,'#DCCDB0');
+    for (let i=0;i<14;i++){ const a=i/14*6.283; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*20,cy+1+Math.sin(a)*10); ctx.lineTo(cx+Math.cos(a)*46,cy+1+Math.sin(a)*23); ctx.strokeStyle='rgba(150,130,100,.25)'; ctx.lineWidth=0.7; ctx.stroke(); }
+    // bundles of mugwort tied with red string, leaning at the back
+    for (const [dx,lean] of [[-30,-0.3],[-24,-0.12]]){ const b=[cx+dx,cy-6]; for (let k=0;k<5;k++){ const a=-Math.PI/2+lean+(k-2)*0.12; line(b,[b[0]+Math.cos(a)*30,b[1]+Math.sin(a)*30],k%2?'#5E8F3C':'#4E7E32',2.2);
+      ell(b[0]+Math.cos(a)*30,b[1]+Math.sin(a)*30,2.6,1.4,'#6FA048'); } line([b[0]-3,b[1]-12],[b[0]+3,b[1]-12],'#D21F2E',1.6); }
+    // brick stove
+    ndCyl(cx,cy-2,34,17,20,'#B5553A');
+    ctx.save(); ctx.beginPath(); ctx.ellipse(cx,cy-2,34,17,0,0,Math.PI); ctx.lineTo(cx-34,cy-22); ctx.ellipse(cx,cy-22,34,17,0,Math.PI,0,true); ctx.closePath(); ctx.clip();
+    ctx.strokeStyle='rgba(255,230,210,.35)'; ctx.lineWidth=0.8; ctx.beginPath();
+    for (let r=0;r<4;r++){ const z=cy-2-5*r; ctx.moveTo(cx-34,z-5); ctx.ellipse(cx,z-5,34,17,0,Math.PI,0,true); for (let k=0;k<9;k++){ const a=Math.PI-(k+(r%2)*0.5+0.5)/9*Math.PI; ctx.moveTo(cx+Math.cos(a)*34,z+Math.sin(a)*17-5); ctx.lineTo(cx+Math.cos(a)*34,z+Math.sin(a)*17); } }
+    ctx.stroke(); ctx.restore();
+    // fire door
+    const fd=[cx-8,cy+10]; ctx.beginPath(); ctx.moveTo(fd[0]-7,fd[1]); ctx.lineTo(fd[0]-7,fd[1]-7); ctx.arc(fd[0],fd[1]-7,7,Math.PI,0); ctx.lineTo(fd[0]+7,fd[1]); ctx.closePath(); ctx.fillStyle='#3A2018'; ctx.fill();
+    ell(fd[0],fd[1]-2,5,2.4,'#F07A2A'); ell(fd[0],fd[1]-2.4,3,1.4,'#FFD45C');
+    ell(cx,cy-22,34,17,'#7E3A26'); ell(cx,cy-23,29,14.5,'#2E2A2A');
+    // steamer tiers: woven bamboo with darker rims and a five-colour thread round the middle one
+    const tiers=[[cy-22,13],[cy-35,13],[cy-48,13]];
+    for (const [b,h] of tiers){ ndCyl(cx,b,27,13.5,h,'#D9B36A');
+      ctx.save(); ctx.beginPath(); ctx.ellipse(cx,b,27,13.5,0,0,Math.PI); ctx.lineTo(cx-27,b-h); ctx.ellipse(cx,b-h,27,13.5,0,Math.PI,0,true); ctx.closePath(); ctx.clip();
+      ctx.beginPath(); for (let k=0;k<16;k++){ const a=Math.PI-(k+0.5)/16*Math.PI; ctx.moveTo(cx+Math.cos(a)*27,b+Math.sin(a)*13.5); ctx.lineTo(cx+Math.cos(a)*27,b+Math.sin(a)*13.5-h); } ctx.strokeStyle='rgba(140,100,40,.35)'; ctx.lineWidth=0.7; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx,b-1.2,27,13.5,0,0,Math.PI); ctx.strokeStyle='#A97A36'; ctx.lineWidth=2.2; ctx.stroke(); ctx.restore(); }
+    { const b=tiers[1][0]-5; ['#E0303E','#F4C542','#3F9A4A','#3F7FD6','#FFFFFF'].forEach((col,i)=>{ ctx.beginPath(); ctx.ellipse(cx,b-i*1.2,27.3,13.7,0,0.15,Math.PI-0.15); ctx.strokeStyle=col; ctx.lineWidth=1.2; ctx.stroke(); }); }
+    // top tier open: dark inside, zongzi peeping out, the lid lifted and tipped back
+    const top=cy-61; ell(cx,top,27,13.5,'#C79B4E'); ell(cx,top+0.6,23,11.4,'#4A3A28');
+    for (const [dx,dy,s] of [[-12,4,1.25],[2,6,1.4],[14,2,1.2],[-3,-2,1.1]]) feZongzi(cx+dx,top+dy,s,true);
+    const ld=[cx+14,top-16]; ctx.save(); ctx.translate(ld[0],ld[1]); ctx.rotate(0.38);
+    ctx.beginPath(); ctx.moveTo(-27,0); ctx.quadraticCurveTo(0,-32,27,0); ctx.ellipse(0,0,27,13.5,0,0,Math.PI); ctx.closePath();
+    const g=ctx.createLinearGradient(-27,0,27,0); g.addColorStop(0,'#EBC983'); g.addColorStop(1,'#B88A42'); ctx.fillStyle=g; ctx.fill();
+    ctx.beginPath(); for (let k=1;k<6;k++){ const ex=-27+k*9; ctx.moveTo(ex,Math.sqrt(Math.max(0,1-(ex/27)**2))*13.5); ctx.quadraticCurveTo(ex*0.8,-6,ex*0.2,-15); } ctx.strokeStyle='rgba(140,100,40,.35)'; ctx.lineWidth=0.7; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0,0,27,13.5,0,0,Math.PI); ctx.strokeStyle='#A97A36'; ctx.lineWidth=2.2; ctx.stroke();
+    ell(0,-16.5,4.4,2.2,'#8A6A3A'); ell(-1,-17.2,2,0.9,'#B58E58'); ctx.restore();
+  },
+  lv(x,y,t){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1]-2, top=cy-61;
+    if (!reduceMotion) for (let i=0;i<4;i++){ const q=(t*0.3+i/4)%1; ctx.globalAlpha=0.6*(1-q)*Math.min(1,q*5); disc(cx-14+i*8+Math.sin(t*1.3+i)*3+q*6,top-4-q*30,3.5+q*6,'#FFFFFF'); }
+    ctx.globalAlpha=1;
+    const fl=0.7+0.3*(reduceMotion?1:Math.abs(Math.sin(t*7.3)*Math.sin(t*3.1))); ell(cx-8,cy+8,4*fl,2*fl,'rgba(255,214,92,.85)');
+  }
+};
+// 捣药玉兔: on a cloud under a big full moon, a white rabbit pounds herbs in a stone mortar; osmanthus at the back
+FE.jaderabbit={
+  st(x,y){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1];
+    feShadow(x,y,2,2,48,20);
+    // the moon behind, with a soft halo
+    const m=[cx+6,cy-66]; feGlow(m[0],m[1],48,'255,236,170',0.5);
+    const g=ctx.createRadialGradient(m[0]-9,m[1]-10,3,m[0],m[1],30); g.addColorStop(0,'#FFFBE6'); g.addColorStop(0.7,'#FBE7A6'); g.addColorStop(1,'#EFCB72'); disc(m[0],m[1],30,g);
+    for (const [dx,dy,r] of [[-10,-6,5],[9,8,6.5],[11,-11,3.6],[-6,13,3.2],[-16,6,2.4]]) ell(m[0]+dx,m[1]+dy,r,r*0.86,'rgba(214,170,80,.28)');
+    feOsmanthus(cx-30,cy-14,1.15);
+    // cloud: a round stone base wrapped in puffs
+    ndCyl(cx,cy,30,15,6,'#BFB6D0');
+    for (const [dx,dy,r] of [[-34,-4,11],[-22,4,13],[-4,8,13],[16,6,13],[32,-2,11],[22,-10,10],[-26,-12,9],[0,-8,12]]){ disc(cx+dx,cy+dy-6,r,'#DCD8EE'); disc(cx+dx-1.5,cy+dy-8,r*0.82,'#FFFFFF'); }
+    // stone mortar with green herbs
+    const mo=[cx+12,cy-10]; ndBowl(mo[0],mo[1]-9,10,5,8,'#A9A3B6','#7FB25A'); for (let i=0;i<6;i++) disc(mo[0]-5+i*2,mo[1]-9.5+Math.sin(i)*1.2,1,'#5E9A3C');
+    // the rabbit, sitting up and facing right
+    const b=[cx-8,cy-16];
+    ell(b[0]+1,b[1]+2,12,4,'rgba(80,70,110,.18)');
+    const bg=ctx.createRadialGradient(b[0]-5,b[1]-16,2,b[0],b[1]-10,16); bg.addColorStop(0,'#FFFFFF'); bg.addColorStop(1,'#E4E0EE');
+    ell(b[0],b[1]-9,10,12,bg); ell(b[0]-7,b[1]-1,6,3.4,'#EEEAF6'); ell(b[0]+5,b[1]-1,5,3,'#EEEAF6');
+    ell(b[0]+2,b[1]-6,5,6,'#FFFFFF');
+    disc(b[0]-9,b[1]-4,3,'#FFFFFF');   // tail
+    const h=[b[0]+2,b[1]-25];
+    for (const [dx,a] of [[-3,-0.28],[2.4,0.18]]){ ctx.save(); ctx.translate(h[0]+dx,h[1]-5); ctx.rotate(a); ell(0,-10,3.2,10,'#F4F2FA'); ell(0.3,-9.5,1.6,7.4,'#F7B7CB'); ctx.restore(); }
+    const hg=ctx.createRadialGradient(h[0]-3,h[1]-3,1,h[0],h[1],9); hg.addColorStop(0,'#FFFFFF'); hg.addColorStop(1,'#E2DEEC'); ell(h[0],h[1],8,7,hg);
+    disc(h[0]+3.4,h[1]-1,1.5,'#D8263E'); disc(h[0]+3,h[1]-1.4,0.5,'#FFFFFF'); disc(h[0]+7.6,h[1]+1.2,0.9,'#F28DB2');
+    ell(h[0]+3,h[1]+3,1.8,1,'rgba(240,108,155,.5)');
+    ctx.beginPath(); ctx.moveTo(h[0]-6,h[1]+5.5); ctx.quadraticCurveTo(h[0],h[1]+8,h[0]+5,h[1]+5); ctx.strokeStyle='#E0303E'; ctx.lineWidth=2; ctx.stroke(); disc(h[0]-5,h[1]+7,1.6,'#E0303E');
+  },
+  lv(x,y,t){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1], up=reduceMotion?2:4.5*Math.max(0,Math.sin(t*3.2)), mo=[cx+12,cy-19], hand=[cx+4,cy-30-up];
+    line([hand[0]+1,hand[1]-6],[mo[0]+1,mo[1]-2-up],'#9C6B42',3); ell(mo[0]+1,mo[1]-1-up,3.4,1.8,'#7A5236');   // pestle
+    for (const s of [0,1]){ const sh=[cx-2+s*4,cy-38+s]; ctx.beginPath(); ctx.moveTo(sh[0],sh[1]); ctx.quadraticCurveTo(sh[0]+4,hand[1]+3,hand[0]+s*1.5,hand[1]+s*2); ctx.strokeStyle='#F4F2FA'; ctx.lineWidth=3.6; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt'; }
+    rrTwinkle(cx+30,cy-82,4,t,0.2); rrTwinkle(cx-18,cy-90,3.2,t,0.65);
+  }
+};
+// 南瓜马车: a pumpkin carriage on golden wheels; warm light in the round window, a little ghost holds the reins
+function fzWheel(sx,sy,rx,ry,col){   // carriage wheel seen at an angle: rim, hub and six spokes
+  ctx.beginPath(); ctx.ellipse(sx,sy,rx,ry,0,0,Math.PI*2); ctx.strokeStyle=shade(col,-0.25); ctx.lineWidth=3.2; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(sx,sy,rx,ry,0,0,Math.PI*2); ctx.strokeStyle=col; ctx.lineWidth=2; ctx.stroke();
+  ctx.beginPath(); for (let i=0;i<6;i++){ const a=i/6*Math.PI*2+0.3; ctx.moveTo(sx,sy); ctx.lineTo(sx+Math.cos(a)*rx,sy+Math.sin(a)*ry); } ctx.strokeStyle=col; ctx.lineWidth=1.1; ctx.stroke();
+  ell(sx,sy,rx*0.22,ry*0.22,shade(col,0.2));
+}
+FE.pumpkincoach={
+  st(x,y){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1], Au='#E8B530';
+    feShadow(x,y,2,2,50,21);
+    ell(cx,cy,48,24,'#8F86A6'); ell(cx,cy-1,44,21.5,'#A59CBB');
+    for (let i=0;i<26;i++){ const a=hash2(i,51)*6.283, d=Math.sqrt(hash2(52,i))*0.9; ell(cx+Math.cos(a)*40*d,cy-1+Math.sin(a)*19*d,3,1.5,i%2?'#9890B0':'#B1A9C6'); }
+    for (const [dx,dy,r] of [[-38,-2,5],[34,4,4.4],[26,12,3.6]]) fePumpkin(cx+dx,cy+dy,r);
+    // far wheels, the pumpkin body, near wheels
+    fzWheel(cx-6,cy-16,9,11,Au); fzWheel(cx+30,cy-20,8,10,Au);
+    line([cx-24,cy-6],[cx+26,cy-12],'#B8862A',2.4);
+    const b=[cx+2,cy-40], g=ctx.createRadialGradient(b[0]-12,b[1]-12,4,b[0],b[1],40); g.addColorStop(0,'#FFB35C'); g.addColorStop(0.6,'#F0862A'); g.addColorStop(1,'#B9561A');
+    ell(b[0],b[1],36,26,g);
+    ctx.beginPath(); for (const k of [0.3,0.62,0.88]){ ctx.moveTo(b[0]+36*k,b[1]-26*Math.sqrt(1-k*k)); ctx.ellipse(b[0],b[1],36*k,26,0,-Math.PI/2,Math.PI/2); ctx.moveTo(b[0]-36*k,b[1]-26); ctx.ellipse(b[0],b[1],36*k,26,0,-Math.PI/2,Math.PI/2,true); }
+    ctx.strokeStyle='rgba(150,60,10,.45)'; ctx.lineWidth=1.2; ctx.stroke();
+    // golden scrolls along the bottom and a little crown on top
+    ctx.beginPath(); ctx.moveTo(b[0]-30,b[1]+16); ctx.quadraticCurveTo(b[0],b[1]+30,b[0]+30,b[1]+16); ctx.strokeStyle=Au; ctx.lineWidth=2.2; ctx.stroke();
+    for (const s of [-1,1]){ ctx.beginPath(); ctx.arc(b[0]+s*30,b[1]+12,4,0,Math.PI*1.6*s); ctx.strokeStyle=Au; ctx.lineWidth=1.6; ctx.stroke(); }
+    // vine and leaves on top, a lantern on a hook
+    ctx.beginPath(); ctx.moveTo(b[0],b[1]-25); ctx.bezierCurveTo(b[0]+3,b[1]-34,b[0]+12,b[1]-34,b[0]+10,b[1]-28); ctx.strokeStyle='#4F7A2C'; ctx.lineWidth=3; ctx.stroke();
+    ell(b[0]-7,b[1]-27,7,3.4,'#5E9A3C'); ell(b[0]+15,b[1]-26,6,3,'#4E8A34');
+    ctx.beginPath(); ctx.moveTo(b[0]-4,b[1]-30); ctx.quadraticCurveTo(b[0]-14,b[1]-40,b[0]-10,b[1]-46); ctx.quadraticCurveTo(b[0]-6,b[1]-50,b[0]-12,b[1]-52); ctx.strokeStyle='#5E9A3C'; ctx.lineWidth=1.2; ctx.stroke();
+    poly([[b[0]-6,b[1]-26],[b[0]-2,b[1]-36],[b[0]+2,b[1]-30],[b[0]+6,b[1]-37],[b[0]+9,b[1]-26]],Au);
+    // round window with a warm glow and purple curtains, a door to the right
+    const w=[b[0]-8,b[1]-4]; disc(w[0],w[1],11,Au); disc(w[0],w[1],9,'#3A2340');
+    poly([[w[0]-9,w[1]-3],[w[0]-3,w[1]-8],[w[0]-5,w[1]+6]],'#7A4FC2'); poly([[w[0]+9,w[1]-3],[w[0]+3,w[1]-8],[w[0]+5,w[1]+6]],'#7A4FC2');
+    ctx.beginPath(); ctx.moveTo(b[0]+14,b[1]+16); ctx.lineTo(b[0]+14,b[1]-4); ctx.quadraticCurveTo(b[0]+21,b[1]-12,b[0]+27,b[1]-3); ctx.lineTo(b[0]+26,b[1]+14); ctx.strokeStyle=Au; ctx.lineWidth=1.6; ctx.stroke(); disc(b[0]+17,b[1]+5,1.2,Au);
+    // the coachman's perch in front
+    line([cx-34,cy-24],[cx-24,cy-20],'#B8862A',2); ctx.fillStyle='#6A3A5A'; ctx.fillRect(cx-40,cy-30,12,4);
+    fzWheel(cx-24,cy-8,10,12,Au); fzWheel(cx+20,cy-12,10,12,Au);
+  },
+  lv(x,y,t){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1], w=[cx-6,cy-44];
+    const fl=reduceMotion?0.8:0.65+0.35*Math.abs(Math.sin(t*5.1)*Math.sin(t*2.3)); ctx.globalAlpha=fl; disc(w[0],w[1],6.2,'#FFC94D'); disc(w[0]-1,w[1]-1,3,'#FFF1B8'); ctx.globalAlpha=1;
+    const gy=cy-38+feOsc(t,2.2)*1.6, gx=cx-34;   // the ghost on the perch, bobbing
+    ctx.beginPath(); ctx.moveTo(gx-5,gy+7); ctx.lineTo(gx-5,gy); ctx.arc(gx,gy,5,Math.PI,0); ctx.lineTo(gx+5,gy+7); for (let i=0;i<3;i++) ctx.quadraticCurveTo(gx+5-(i+0.5)*10/3,gy+4.5,gx+5-(i+1)*10/3,gy+7); ctx.closePath(); ctx.fillStyle='#FAFAFF'; ctx.fill();
+    disc(gx-1.8,gy-0.6,0.9,'#2A2438'); disc(gx+1.8,gy-0.6,0.9,'#2A2438'); line([gx+4,gy+3],[gx+10,gy+6],'#C9A23A',0.7);
+    if (!reduceMotion) for (let i=0;i<2;i++){ const a=t*1.2+i*Math.PI; feBat(cx+8+Math.cos(a)*30,cy-84+Math.sin(a)*8,0.9,Math.sin(t*12+i)); }
+  }
+};
+// 雪花水晶球: a big snow globe on a wooden stand, a snowy cottage, a fir and a snowman inside; snow whirls in the glass
+FE.snowglobe={
+  G:[0,-56], R:34,
+  st(x,y){
+    const c=P(x+1,y+1,0), cx=c[0], cy=c[1], gx=cx+this.G[0], gy=cy+this.G[1], R=this.R;
+    feShadow(x,y,2,2,50,21); feSnowPatch(cx,cy,50,24);
+    // stand: dark red wood, gold bands, a brass plaque; parcels at its foot
+    ndCyl(cx,cy-1,32,16,6,'#6E2A22'); ndCyl(cx,cy-7,28,14,14,'#8C3B2E');
+    for (const z of [7,20]){ ctx.beginPath(); ctx.ellipse(cx,cy-z,z===7?32:28,z===7?16:14,0,0,Math.PI); ctx.strokeStyle='#E8B530'; ctx.lineWidth=1.6; ctx.stroke(); }
+    ctx.fillStyle='#E8B530'; ctx.fillRect(cx-8,cy+0,16,6); ctx.fillStyle='#B8862A'; ctx.fillRect(cx-6,cy+2,12,0.8); ctx.fillRect(cx-6,cy+3.6,9,0.8);
+    feGift(x+1.62,y+1.2,x+1.86,y+1.44,0,8,'#E0303E','#F4C542'); feGift(x+1.2,y+1.66,x+1.4,y+1.86,0,6,'#2F8550','#FFFFFF');
+    ell(gx,gy+R-3,R*0.74,R*0.2,'rgba(60,30,20,.32)');
+    // inside the glass
+    ctx.save(); ctx.beginPath(); ctx.arc(gx,gy,R,0,Math.PI*2); ctx.clip();
+    const sky=ctx.createLinearGradient(0,gy-R,0,gy+R); sky.addColorStop(0,'#D9ECFA'); sky.addColorStop(1,'#A9CCEA'); ctx.fillStyle=sky; ctx.fillRect(gx-R,gy-R,R*2,R*2);
+    ell(gx,gy+R*0.62,R*1.1,R*0.5,'#FFFFFF'); ell(gx+6,gy+R*0.5,R*0.6,R*0.2,'#EEF4F8');
+    // cottage: cream walls, red roof heavy with snow, a lit window and a door
+    const hx=gx-6, hy=gy+14; ctx.fillStyle='#F2E2C4'; ctx.fillRect(hx-10,hy-12,20,12); ctx.fillStyle='#DCC8A4'; ctx.fillRect(hx+10,hy-12,6,12);
+    poly([[hx-12,hy-11],[hx,hy-23],[hx+12,hy-11]],'#C8323A'); poly([[hx+12,hy-11],[hx,hy-23],[hx+6,hy-25],[hx+18,hy-13]],'#A12630');
+    poly([[hx-13,hy-11],[hx,hy-24],[hx+2,hy-21],[hx-9,hy-10]],'#FFFFFF'); line([hx,hy-24],[hx+6,hy-26],'#FFFFFF',2.4);
+    ctx.fillStyle='#FFC94D'; ctx.fillRect(hx-7,hy-8,5,4.5); ctx.fillStyle='#7A4A2E'; ctx.fillRect(hx+2,hy-8,4.5,8); ctx.fillStyle='#5A3A26'; ctx.fillRect(hx+12,hy-20,3,6);
+    feTree(gx+17,gy+16,30,9,3);
+    const sm=[gx-21,gy+19]; disc(sm[0],sm[1]-3,4.4,'#FFFFFF'); disc(sm[0],sm[1]-9.5,3.2,'#FFFFFF'); poly([[sm[0]+2.5,sm[1]-9.6],[sm[0]+6,sm[1]-9],[sm[0]+2.5,sm[1]-8.6]],'#F07F22'); disc(sm[0]-0.6,sm[1]-10.4,0.5,'#24342A'); disc(sm[0]+1.2,sm[1]-10.4,0.5,'#24342A');
+    ctx.fillStyle='#C8323A'; ctx.fillRect(sm[0]-3,sm[1]-7.2,6,1.4);
+    ctx.restore();
+    // the glass: a faint tint, a bright rim, reflections
+    const gl=ctx.createRadialGradient(gx-R*0.3,gy-R*0.35,R*0.2,gx,gy,R); gl.addColorStop(0,'rgba(255,255,255,0)'); gl.addColorStop(0.8,'rgba(220,238,255,.12)'); gl.addColorStop(1,'rgba(200,228,255,.45)');
+    disc(gx,gy,R,gl); ctx.beginPath(); ctx.arc(gx,gy,R,0,Math.PI*2); ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(gx,gy,R-5,Math.PI*1.08,Math.PI*1.42); ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=3.2; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt';
+    disc(gx-R*0.62,gy-R*0.08,2,'rgba(255,255,255,.8)'); ctx.beginPath(); ctx.arc(gx,gy,R-4,Math.PI*0.05,Math.PI*0.3); ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=2; ctx.stroke();
+  },
+  lv(x,y,t){
+    const c=P(x+1,y+1,0), gx=c[0]+this.G[0], gy=c[1]+this.G[1], R=this.R-2, T=reduceMotion?0:t;
+    ctx.fillStyle='#FFFFFF'; ctx.beginPath();
+    for (let i=0;i<12;i++){ const a=hash2(i,61)*6.283+T*(0.25+hash2(62,i)*0.3), d=Math.sqrt(hash2(i,63))*0.85, k=(T*0.12+hash2(64,i))%1;
+      const px=gx+Math.cos(a)*R*d, py=gy-R*0.8+k*R*1.5+Math.sin(a)*R*0.15; if ((px-gx)**2+(py-gy)**2>R*R) continue; ctx.moveTo(px+1.2,py); ctx.arc(px,py,1+(i%3)*0.3,0,Math.PI*2); }
+    ctx.fill();
+  }
 };
 for (const k in FE) DRAW[k]=feDraw;
 for (const k in PUB) DRAW[k]=pbDraw;
@@ -10264,6 +10572,7 @@ function updatePeds(dt){
 /* ================= game actions ================= */
 /* ---- collections: items found while playing; a full set of 5 is exchanged for a rare building ---- */
 function maybeDrop(from,o){
+  fevDrop(from,o);   // 节日活动: the event's token
   const day=today(); if (!S.colDay || !(dayVal(S.colDay.d)>=day)) S.colDay={d:day,n:{}};
   for (const k in COLLECTIONS){ const C=COLLECTIONS[k]; if (C.from!==from || (S.colDay.n[k]||0)>=(C.daily||2) || Math.random()>=C.p) continue;
     S.colDay.n[k]=(S.colDay.n[k]||0)+1; dropItem(k,o,'捡到');
@@ -10325,8 +10634,8 @@ const BG = {get S(){ return S; },
   open:()=>{ let n=0; for (const o of S.objs) if (o.open && TYPES[o.t].cat==='fixed') n++; return n; },
   helpsToday:()=>{ const nb=S.nb; if (!nb || dayVal(nb.day)!==today() || !nb.d) return 0; let n=0; for (const id in nb.d){ const h=nb.d[id]; if (h && Array.isArray(h.done)) n+=h.done.length; } return n; },
   recent:(a,ms)=>{ if (!Array.isArray(a)) return 0; const t=Date.now()-ms; let n=0; for (const x of a) if (x>t) n++; return n; },
-  rares:()=>{ const s=new Set(); for (const o of S.objs){ const T=TYPES[o.t]; if (T.rare && !T.badge) s.add(o.t); }
-    for (const k in S.inv){ const T=TYPES[k]; if (T && T.rare && !T.badge && S.inv[k]>0) s.add(k); } return s.size; },
+  rares:()=>{ const s=new Set(); for (const o of S.objs){ const T=TYPES[o.t]; if (T.rare && !T.badge && !T.evt) s.add(o.t); }   // (not the badge book's or the festival events' pieces)
+    for (const k in S.inv){ const T=TYPES[k]; if (T && T.rare && !T.badge && !T.evt && S.inv[k]>0) s.add(k); } return s.size; },
 };
 // one pass over BADGES: raise tiers (never lower them) and announce the new ones. inSheet: called while drawing the book.
 function checkBadges(inSheet){
@@ -10819,6 +11128,214 @@ function spinWheel(){
   if (!disc || reduceMotion){ if (disc) disc.style.transform=`rotate(${wheelRot}deg)`; return finish(); }
   wheelBusy=true; disc.style.transition='transform 3.4s cubic-bezier(.15,.7,.2,1)'; disc.style.transform=`rotate(${wheelRot}deg)`; setTimeout(finish,3500);
 }
+/* ================= 节日活动 festival events =================
+   EVENTS (content.js). Each festival's season (the FESTIVALS windows, as for the decor discount) runs an event; when two
+   seasons overlap the earlier one runs first and the later one starts when it ends. In between, a 小镇集市 each month.
+   Rent, shop sales, harvests, trade and helping friends drop the event's token (maybeDrop calls fevDrop): the first cap a
+   day at the full chance, then slower. A chain of steps, each opening the next, gives tokens and a small prize; the
+   exchange sells the festival's decor and its exclusive piece (TYPES with evt:), the 集市 a few out-of-season pieces and
+   small things. Tokens left when the event ends become coins at EVENTS.rate.
+   S.ev = {id, k, from, to: day numbers (to exclusive), tok: tokens held, day/dn: today's drops, q: the open step,
+   c: action counts this event, sb: c when step q opened, buy: what was bought this event}. A stored event only gives way
+   to one that starts later, so setting the clock back never reopens an event or its chain. Nothing here runs per frame:
+   fevSync() is called on boot, every 10 s with the daily checks, and by the event's own actions; the calendar is worked
+   out once a day. */
+const EVENTS = window.SUNNY_CONTENT.EVENTS || null;   // (null with an older cached content.js: no events)
+const fevDate = d => new Date(1970,0,1+d,12);          // noon of day number d, local time
+const fevMD = d => { const t=fevDate(d); return `${t.getMonth()+1}月${t.getDate()}日`; };
+let fevMemo=null, fevTab='quest';
+// every event from about a year back to a year ahead, [{id,k,from,to}] in order, never overlapping
+function fevCalendar(td){
+  if (fevMemo && fevMemo.td===td) return fevMemo.list;
+  const y=fevDate(td).getFullYear(), wins=[], list=[], at=(d,n)=>dayNo(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n,12).getTime());
+  for (const k in EVENTS.fest){ const F=FESTIVALS[k]; if (!F) continue;
+    for (const yy of [y-1,y,y+1]) for (const w of F.when){ const d=feDay(w,yy); if (d) wins.push({k, from:at(d,-F.pre), to:at(d,F.post+1)}); } }
+  wins.sort((a,b)=>a.from-b.from||a.to-b.to);
+  let end=-Infinity;
+  for (const w of wins){ const from=Math.max(w.from,end); if (w.to-from<EVENTS.minDays) continue;
+    if (list.length) fevMarkets(end,from,list);
+    list.push({k:w.k, from, to:w.to}); end=w.to; }
+  for (const e of list) e.id=e.k+'@'+e.from;
+  fevMemo={td,list}; return list;
+}
+// the 小镇集市 between two festival events: one per calendar month; a piece shorter than a week joins the next (the last one the one before)
+function fevMarkets(a,b,list){
+  const ps=[], out=[];
+  for (let s=a; s<b;){ const D=fevDate(s), e=Math.min(b, dayNo(new Date(D.getFullYear(),D.getMonth()+1,1,12).getTime())); ps.push([s,e]); s=e; }
+  for (const p of ps){ const l=out[out.length-1]; if (l && l[1]-l[0]<7) l[1]=p[1]; else out.push(p); }
+  if (out.length>1 && out[out.length-1][1]-out[out.length-1][0]<7){ const l=out.pop(); out[out.length-1][1]=l[1]; }
+  for (const [from,to] of out) if (to-from>=EVENTS.minDays) list.push({k:'market', from, to});
+}
+const fevDef = E => !E || !EVENTS ? null : E.k==='market' ? EVENTS.market : (own(EVENTS.fest,E.k) && EVENTS.fest[E.k]) || null;   // (an event a newer version added: null)
+const fevLive = E => !!(fevDef(E) && today()>=E.from && today()<E.to);
+const fevCap = E => E.k==='market' ? (EVENTS.market.cap||EVENTS.cap) : EVENTS.cap;
+function fevClean(v){   // S.ev as read from a save (readSave)
+  if (!isObj(v) || typeof v.id!=='string' || typeof v.k!=='string') return null;
+  const n=x=>Math.max(0,Math.floor(num(x,0)));
+  return {id:v.id.slice(0,40), k:v.k.slice(0,24), from:n(v.from), to:n(v.to), tok:n(v.tok), day:dayVal(v.day), dn:n(v.dn), q:n(v.q), c:counts(v.c), sb:counts(v.sb), buy:counts(v.buy)};
+}
+// Brings S.ev up to date: an event that is over is closed (leftover tokens to coins), the current one is opened.
+// boot: when the town is opened (news then goes in a window instead of a toast).
+function fevSync(boot){
+  if (!EVENTS || !S) return null;
+  const td=today(), cur=fevCalendar(td).find(e=>e.from<=td && td<e.to)||null;
+  let E=S.ev||null, ended=null;
+  if (E && !fevDef(E) && td<E.to) return E;   // a newer version's event: left as it is until it is over
+  const same=E && cur && (E.id===cur.id || (E.k===cur.k && cur.from<E.to && E.from<cur.to));   // (a time zone change shifts the days a little)
+  if (E && !same && (td>=E.to || (cur && cur.from>E.from))){ ended=fevEnd(E); E=S.ev=null; }
+  let made=false;
+  if (!E && cur && S.level>=EVENTS.lv && fevDef(cur)){ E=S.ev={id:cur.id, k:cur.k, from:cur.from, to:cur.to, tok:0, day:0, dn:0, q:0, c:{}, sb:{}, buy:{}}; made=true; touchSoft(); }
+  const fresh=!!E && E.id!==fevSaid;
+  if (ended || (fresh && (fevSaid!==null || made))) fevNews(ended, fresh?E:null, boot);
+  if (E) fevSaid=E.id;
+  return E;
+}
+let fevSaid=null;   // the event this page has already told about (null: nothing yet, the first one is not news)
+// closing an event: the leftover tokens become coins. It follows from the save and the date alone (another device would
+// do the same), so it is housekeeping, not progress of its own.
+function fevEnd(E){
+  const D=fevDef(E), n=Math.max(0,Math.floor(E.tok||0)), c=n*EVENTS.rate;
+  if (c) S.coins+=c;
+  touchSoft();
+  return n ? {name:D?D.name:'活动', tok:D?D.tok:'活动币', n, c} : null;
+}
+function fevNews(ended,started,boot){
+  const D=fevDef(started), msg=ended ? `「${ended.name}」结束了：剩下的 ${ended.n} 个${ended.tok}按 1 个 ${EVENTS.rate} 金币，换成了 ${fmtNum(ended.c)} 金币` : '';
+  if (ended && boot) queueModal(`<img class="evend" alt="" src="${coinURL()}"><div class="big">活动结束啦</div><p>${msg}。</p>${D?`<p>新的活动「${D.name}」已经开始，到 ${fevMD(started.to-1)}。</p><div class="row2"><button class="btn sun" data-ev="open">去看看</button><button class="btn soft" data-act="closeModal">好的</button></div>`:'<button class="btn" data-act="closeModal">好的</button>'}`,'',{kind:'evEnd'});
+  else { if (ended) iconToast(coinURL(),'活动结束',msg,6000); if (D) toast(`「${D.name}」开始了，点右边的「活动」看看`); }
+  fevDot();
+}
+const coinURL = () => iconURL('ev_coin');
+function fevDrop(from,o){   // from maybeDrop: one of the actions that find tokens
+  const E=fevSync(), D=fevDef(E), p=EVENTS && EVENTS.drop[from]; if (!p || !fevLive(E)) return;
+  E.c[from]=(E.c[from]||0)+1;
+  const d=today(); if (!(dayVal(E.day)>=d)){ E.day=d; E.dn=0; }
+  if (Math.random() < (E.dn<fevCap(E) ? p : p*EVENTS.slow)){
+    E.dn++; E.tok++; E.c.tok=(E.c.tok||0)+1;
+    if (o){ const q=objTop(o); floats.push({x:q[0]+30, y:q[1]-24, text:`+1 ${D.tok}`, col:D.col, icon:'ev_'+E.k, t0:Date.now(), dur:1900}); }   // (beside a collection item's float)
+  }
+  fevDot();
+}
+// progress of chain step i; 'decor' counts the set's pieces standing in the town now
+function fevProg(E,i){
+  const s=fevDef(E).chain[i]; if (!s) return 0;
+  if (s.k==='decor'){ let n=0; for (const o of S.objs){ const T=TYPES[o.t]; if (T.fest===E.k || T.evt===E.k) n++; } return n; }
+  return Math.max(0,(E.c[s.k]||0)-(E.sb[s.k]||0));
+}
+const fevReady = E => { const D=fevDef(E); return !!(D && fevLive(E) && E.q<D.chain.length && fevProg(E,E.q)>=D.chain[E.q].n); };
+const fevBigReady = E => { const D=fevDef(E); return !!(D && D.big && TYPES[D.big] && fevLive(E) && !E.buy[D.big] && E.tok>=EVENTS.big); };
+function fevClaim(){
+  const E=fevSync(); if (!fevReady(E)) return false;
+  const D=fevDef(E), s=D.chain[E.q], res=s.r ? grantPrize(s.r,null) : null;
+  E.tok+=s.tok||0; E.q++; E.sb={...E.c};
+  toast(`活动任务「${s.t}」完成：${D.tok} +${s.tok||0}${res?'，'+res.text:''}${E.q>=D.chain.length?'。任务全部做完啦！':''}`);
+  touch(); fevDot(); if (sheetKind==='event') renderSheet(); return true;
+}
+// the exchange: [{key, t: a TYPES key | k,n: a prize, p: price in tokens, lim: times per event, big}]
+function fevStock(E){
+  const D=fevDef(E); if (!D) return [];
+  if (E.k==='market') return [...fevMarketDecor(E).map(t=>({key:t, t, p:EVENTS.price(TYPES[t].cost)})), ...(D.extra||[]).map((x,i)=>({key:'x'+i, k:x.k, n:x.n, p:x.p, lim:x.lim}))];
+  const ks=Object.keys(TYPES).filter(t=>TYPES[t].fest===E.k).sort((a,b)=>TYPES[a].cost-TYPES[b].cost);
+  return [...(TYPES[D.big]?[{key:D.big, t:D.big, p:EVENTS.big, lim:1, big:true}]:[]), ...ks.map(t=>({key:t, t, p:EVENTS.price(TYPES[t].cost)}))];
+}
+// the 集市's decor: one piece from each of a few festival sets (not the coming festival's), a different mix every month
+function fevMarketDecor(E){
+  const nx=fevCalendar(E.from).find(e=>e.from>=E.to && e.k!=='market'), D=fevDate(E.from), m=D.getFullYear()*12+D.getMonth(), sets=Object.keys(FESTIVALS).filter(k=>!nx || k!==nx.k), out=[];
+  const fit=[t=>TYPES[t].w===2, t=>TYPES[t].w===1 && TYPES[t].cost>400, t=>TYPES[t].w===1 && TYPES[t].cost<=400];
+  for (let i=0;i<(EVENTS.market.stock||3);i++){ const set=sets[(m+i*2)%sets.length], ks=Object.keys(TYPES).filter(t=>TYPES[t].fest===set && fit[i%fit.length](t)).sort();
+    if (ks.length) out.push(ks[m%ks.length]); }
+  return out;
+}
+function fevBuy(key){
+  const E=fevSync(), D=fevDef(E); if (!fevLive(E)) return false;
+  const it=fevStock(E).find(x=>x.key===key); if (!it) return false;
+  const had=E.buy[key]||0;
+  if (it.lim && had>=it.lim){ toast(it.big ? `每场活动只能换 1 座${TYPES[it.t].name}` : `这一场最多换 ${it.lim} 次`); return false; }
+  if (E.tok<it.p){ toast(`${D.tok}不够：要 ${it.p} 个，现在有 ${E.tok} 个`); return false; }
+  E.tok-=it.p; E.buy[key]=had+1; E.c.swap=(E.c.swap||0)+1;
+  let text;
+  if (it.t){ S.inv[it.t]=(S.inv[it.t]||0)+1; text=`「${TYPES[it.t].name}」`; } else text=grantPrize({k:it.k, n:it.n},null).text;
+  touch(); fevDot();
+  if (it.big){ burst(); rareModal(it.t, `换到了${D.name}的大奖`, `只有这场活动才有的 <b>${TYPES[it.t].name}</b>（周围 ${DECOR_RADIUS} 格收入 +${TYPES[it.t].bonus}%）`); }
+  else toast(it.t ? `换到${text}，已经放进仓库` : `换到 ${text}`);
+  if (sheetKind==='event') renderSheet(); return true;
+}
+// the 活动 button: shown from EVENTS.lv, in the event's colour; a dot when a step can be claimed or the grand prize bought
+let fevBtn='';
+function fevDot(){
+  const b=$('zev'); if (!b || !S) return;
+  const E=S.ev, D=fevDef(E), show=!!(EVENTS && S.level>=EVENTS.lv), dot=show && (fevReady(E) || fevBigReady(E)), sig=show+'|'+dot+'|'+(D?D.col:'');
+  if (sig===fevBtn) return; fevBtn=sig;
+  b.hidden=!show; $('evBadge').hidden=!dot; if (D) b.style.setProperty('--ev',D.col);
+}
+function fevTick(){ if (EVENTS && S){ fevSync(); fevDot(); } }
+const fevPrize = r => { const n=prizeN(r); return r.k==='ticket' ? `抽奖券 ×${n}` : `${PRIZE_NAME[r.k]} +${fmtNum(n)}`; };
+function drawEvent(title,body,tabs){
+  const E=fevSync(), D=fevDef(E), td=today(), L=EVENTS?fevCalendar(td):[], nx=L.find(e=>e.from>td && (!E || e.from>=E.to));
+  const tk=k=>`<img class="evic" alt="" src="${iconURL('ev_'+k)}">`;
+  if (!D){
+    title.textContent='节日活动';
+    const ND=nx && fevDef(nx);
+    body.innerHTML = !EVENTS ? '<div class="empty">刷新一下页面就能看到节日活动。</div>'
+      : S.level<EVENTS.lv ? `<div class="empty">节日活动 ${EVENTS.lv} 级开放。</div>`
+      : `<div class="empty">现在没有活动。${ND?`下一场「${ND.name}」${fevMD(nx.from)}开始。`:''}</div>`;
+    return;
+  }
+  const live=fevLive(E), left=E.to-td, cap=fevCap(E), dn=dayVal(E.day)>=td?E.dn:0;
+  title.textContent=D.name;
+  tabs.hidden=false;
+  tabs.innerHTML=`<button data-etab="quest" class="${fevTab==='quest'?'on':''}">任务${fevReady(E)?'<i class="dot"></i>':''}</button><button data-etab="shop" class="${fevTab==='shop'?'on':''}">兑换${fevBigReady(E)?'<i class="dot"></i>':''}</button>`;
+  const when = td<E.from ? `${fevMD(E.from)}开始` : left<=1 ? `${fevMD(E.from)}～${fevMD(E.to-1)} · 今天是最后一天` : `${fevMD(E.from)}～${fevMD(E.to-1)} · 还剩 ${left} 天`;
+  const pic = D.big && TYPES[D.big] ? `<img class="evpic" alt="" src="${preview(D.big)}">` : `<img class="evpic tok" alt="" src="${iconURL('ev_'+E.k)}">`;
+  const head=`<div class="evban" style="--ev:${D.col}">${pic}<div class="evh"><b>${D.name}</b><small>${when}</small></div><div class="evtk">${tk(E.k)}<b>${fmtNum(E.tok)}</b></div></div>
+    <p class="note evn">收房租、商店收钱、收获、运货、帮好友时会捡到${D.tok}：今天 <b>${dn}</b> 个，每天前 ${cap} 个掉得快。活动结束时，剩下的${D.tok}按 1 个 ${EVENTS.rate} 金币换成金币。</p>`;
+  if (fevTab==='shop'){
+    const items=fevStock(E).map(it=>{ const had=E.buy[it.key]||0, out=it.lim && had>=it.lim, can=live && !out && E.tok>=it.p, T=it.t&&TYPES[it.t], inv=T?S.inv[it.t]||0:0;
+      const img=T ? `<img class="pv" alt="" src="${preview(it.t)}">` : `<span class="pv">${prizeIcon({k:it.k})}</span>`;
+      const name=T ? T.name : fevPrize({k:it.k, n:it.n});
+      const sub=T ? `附近收入 +${T.bonus}% · ${T.w}×${T.h}` : had<it.lim ? `这一场还能换 ${it.lim-had} 次` : '这一场换完了';
+      const btn=`<button class="btn${it.big?' sun':''}" data-ev="buy" data-v="${it.key}" ${can?'':'disabled'}>${tk(E.k)}${it.p}</button>`;
+      const place=inv ? `<button class="btn soft" data-act="placeRare" data-v="${it.t}">摆放 · ${inv}</button>` : '';
+      if (it.big) return `<div class="evi big">${img}<div class="evbd"><small>活动大奖 · 只有这场活动换得到</small><span class="nm">${name}</span><span class="st">${sub} · 每场限换 1 座${out?' · 已经换到':''}</span><div class="evbt">${btn}${place}</div></div></div>`;
+      return `<div class="evi">${img}<span class="nm">${name}</span><span class="st">${sub}</span>${btn}${place}</div>`; }).join('');
+    body.innerHTML=head+`<div class="evx">${items}</div><p class="note">${E.k==='market'?'集市每个月换一批节日装饰，节日当季时它们在建造面板里卖。':'这一套节日装饰在建造面板的「节日」页也能用金币买。'}换到的装饰放进仓库，点「摆放」放到镇上。</p>`;
+    return;
+  }
+  const steps=D.chain.map((s,i)=>{ const desc=s.d.replace('{n}',s.n);
+    if (i<E.q) return `<div class="evs done"><i>✓</i><b>${s.t}</b><small>${desc}</small></div>`;
+    if (i>E.q) return `<div class="evs lock"><i>${i+1}</i><b>${s.t}</b><small>完成上一步后打开</small></div>`;
+    const p=Math.min(s.n,fevProg(E,i)), ok=live && p>=s.n;
+    return `<div class="evs now"><i>${i+1}</i><div class="evm"><b>${s.t}</b><small>${desc}</small><span class="evp"><span class="bbar"><i style="width:${Math.round(p/s.n*100)}%"></i></span>${p}/${s.n}</span></div>
+      <div class="evr"><span>${tk(E.k)}+${s.tok||0}</span>${s.r?`<span>${fevPrize(s.r)}</span>`:''}<button class="btn sun" data-ev="claim" ${ok?'':'disabled'}>领取</button></div></div>`; }).join('');
+  body.innerHTML=head+`<div class="evq">${steps}</div>`+(E.q>=D.chain.length?`<p class="note">任务全部做完啦！剩下的${D.tok}去「兑换」里花掉吧。</p>`:'');
+}
+// token icons (also used by the floats over the map, which look them up in ITEM_ICONS)
+const EV_ICONS = {
+  spring:(c,s)=>icT(c,s,()=>{ icBody(()=>icRRp(-9,-12,18,24,3),'#D8302A',1.4,1.2,'#A31F1B');
+    ctx.beginPath(); ctx.moveTo(-8.6,-10); ctx.quadraticCurveTo(0,1,8.6,-10); ctx.lineTo(8.6,-12+3); icFill('#E9463A');
+    disc(0,-2.6,4.2,'#F4C542'); disc(0,-2.6,3,'#FFDB6E'); ctx.fillStyle='#C98E10'; ctx.fillRect(-1,-3.6,2,2);
+    ctx.fillStyle='#F4C542'; ctx.font='900 7px serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('福',0,6.5); icHi(-5.5,-8,1,3,0.2); }),
+  love:(c,s)=>icT(c,s,()=>{ line([0,2],[1.5,14],'#3E8A3A',1.8); ell(-3.6,9,3.6,1.8,'#4FA646'); ell(5,7.5,3.4,1.6,'#3E8A3A');
+    disc(0,-3,9,'#B81E35'); disc(-0.6,-3.6,8,'#E0303E');
+    ctx.beginPath(); ctx.arc(0,-3.6,5.4,0.6,4.6); ctx.arc(0.6,-3.2,2.6,4.6,0.6,true); icStroke('#A3162C',1.1); ctx.beginPath(); ctx.arc(-2,-1,6.6,1.9,3.4); icStroke('#A3162C',1);
+    icHi(-4,-7.6,1.4,2.4,0.6); }),
+  duanwu:(c,s)=>icT(c,s,()=>{ feZongzi(-0.4,8.5,1.75,false); icHi(-4,-2,0.9,2.6,0.5); }),
+  midautumn:(c,s)=>icT(c,s,()=>{ for (let i=0;i<14;i++){ const a=i/14*Math.PI*2; disc(Math.cos(a)*10.6,Math.sin(a)*10.6,2.2,'#C98A2E'); }
+    disc(0,0,11,'#C98A2E'); disc(-0.4,-0.4,10,'#E9AE48'); ctx.beginPath(); ctx.arc(0,0,6.6,0,Math.PI*2); icStroke('#C98A2E',1.2);
+    for (let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4; ell(Math.cos(a)*2.6,Math.sin(a)*2.6,2,2,'#D99A3A'); } disc(0,0,1.4,'#C98A2E'); icHi(-5.6,-5.6,2.2,1.2,-0.8); }),
+  halloween:(c,s)=>icT(c,s,()=>{ for (const d of [-1,1]){ ctx.beginPath(); ctx.moveTo(d*6,0); ctx.lineTo(d*14,-6); ctx.lineTo(d*12,0); ctx.lineTo(d*14,6); ctx.closePath(); icFill(d<0?'#9B5BD6':'#7A3FB8'); }
+    ell(0,0,8,6.6,'#F0862A'); ctx.save(); ctx.beginPath(); ctx.ellipse(0,0,8,6.6,0,0,Math.PI*2); ctx.clip(); for (const x of [-6,0,6]){ ctx.beginPath(); ctx.moveTo(x-1.6,-8); ctx.lineTo(x+3.6,8); ctx.lineTo(x+1,8); ctx.lineTo(x-4.2,-8); ctx.closePath(); icFill('#7A3FB8'); } ctx.restore();
+    icHi(-3,-3,2,1.2,-0.4); }),
+  xmas:(c,s)=>icT(c,s,()=>{ const g=ctx.createLinearGradient(-9,0,9,0); g.addColorStop(0,'#FFE07A'); g.addColorStop(0.6,'#F2B632'); g.addColorStop(1,'#C98E10');
+    ctx.beginPath(); ctx.moveTo(-10,8); ctx.quadraticCurveTo(-8,6,-7.4,-1); ctx.bezierCurveTo(-7,-10,7,-10,7.4,-1); ctx.quadraticCurveTo(8,6,10,8); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+    ell(0,8,10,2.2,'#C98E10'); disc(0,10,2.6,'#B07A10'); disc(0,-9,2,'#C98E10');
+    for (const d of [-1,1]) ell(d*4,-10.5,4,2.4,'#D8263E'); disc(0,-10.5,1.8,'#B81E35'); icHi(-3.6,-3,1.2,3.4,0.25); }),
+  market:(c,s)=>icT(c,s,()=>{ icBody(()=>icRRp(-11,-11,22,22,5),'#D9443A',1.2,1.2,'#A82E26');
+    ctx.beginPath(); icRRp(-8.4,-8.4,16.8,16.8,3); icStroke('rgba(255,240,230,.85)',1.2);
+    ctx.fillStyle='#FFF4EA'; ctx.font='900 12px "Noto Serif SC","Songti SC",serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('集',0,0.8); }),
+  coin:(c,s)=>icT(c,s,()=>{ disc(0,0,11,'#C98E10'); disc(-0.6,-0.6,10,'#F4C542'); ctx.beginPath(); ctx.arc(-0.6,-0.6,6.6,0,Math.PI*2); icStroke('#C98E10',1.4); icHi(-4.6,-4.6,2,1.2,-0.8); }),
+};
+for (const k in EV_ICONS) ITEM_ICONS['ev_'+k]=EV_ICONS[k];
 const iconURLs = {};
 function iconURL(k, set){   // a collection icon as an image for the panels
   const key=(set?'s:':'i:')+k; if (iconURLs[key]) return iconURLs[key];
@@ -12298,6 +12815,7 @@ $('zin').onclick=()=>zoomAt(W/2,H/2,cam.z*1.25);
 $('zout').onclick=()=>zoomAt(W/2,H/2,cam.z/1.25);
 $('zhome').onclick=()=>centerOn(HOME_X,HOME_Y);
 $('zwheel').onclick=()=>openWheel();
+$('zev').onclick=()=>sheetKind==='event'?closeSheet():openSheet('event');
 $('zfb').onclick=()=>sheetKind==='feedback'?closeSheet():openSheet('feedback');
 $('zguide').onclick=()=>sheetKind==='guide'?closeSheet():openSheet('guide');
 
@@ -12361,6 +12879,7 @@ function drawSheet(){
   } else if (FACILITIES[sheetKind]){
     const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
     const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
+  } else if (sheetKind==='event'){ drawEvent(title,body,tabs);
   } else if (sheetKind==='lucky'){ drawLucky(title,body);
   } else if (sheetKind==='feedback'){ drawFeedback(title,body);
   } else if (sheetKind==='mats'){ drawMats(title,body);
@@ -12639,6 +13158,7 @@ function renderCard(){
     lines.push(`周围 ${DECOR_RADIUS} 格内的住宅和商店收入 <b>+${T.bonus}%</b>`);
     if (T.fest) lines.push(`${FESTIVALS[T.fest].name}节日装饰${feOn(T.fest)?' · 正当季':''}`);
     if (T.badge) lines.push('徽章册限定装饰：只能用徽章点兑换');
+    if (T.evt && FESTIVALS[T.evt]) lines.push(`${FESTIVALS[T.evt].name}活动大奖：只能在节日活动里用活动币兑换`);
   } else if (T.cat==='wild'){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
@@ -13201,7 +13721,7 @@ const NET = {
 // bak: why the town being replaced goes to the backup slot (false: no backup, e.g. a routine sync with nothing new here).
 function swapTown(ns,msg,bak){
   if (bak!==false) backupTown(S,bak||'被替换的小镇');
-  S=ns; clearModals(); closeSheet(); bootWorld(); dailyGifts(); resetNbDay(); wheelBadge(); save();
+  S=ns; clearModals(); closeSheet(); bootWorld(); dailyGifts(); resetNbDay(); wheelBadge(); fevSync(true); fevDot(); save();
   fitNote(S); if (msg) toast(msg); maybeWheel();
 }
 // A town the player loads here (save code, backup, a new start) keeps this device's account and cloud version, so it is
@@ -13296,6 +13816,8 @@ document.addEventListener('click',e=>{
   if (d.pave){ const [t,v]=d.pave.split(':'); paveSel={t:t==='path'?'path':'road', v:+v||0}; roadHover=null; renderModebar(); return; }
   if (d.gtab){ guideTab=d.gtab; renderSheet(); $('sheetBody').scrollTop=0; return; }
   if (d.ctab){ colTab=d.ctab; renderSheet(); $('sheetBody').scrollTop=0; return; }
+  if (d.etab){ fevTab=d.etab; renderSheet(); $('sheetBody').scrollTop=0; return; }
+  if (d.ev){ if (d.ev==='claim') fevClaim(); else if (d.ev==='buy') fevBuy(d.v); else if (d.ev==='open'){ closeModal(); fevTab='quest'; openSheet('event'); } return; }
   if (d.tab){ shopTab=d.tab; renderSheet(); return; }
   if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<priceOf(d.buy)){ toast(`金币不够：${T.name}要 ${fmtNum(priceOf(d.buy))} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
@@ -13463,7 +13985,7 @@ function frame(ts){
     else { updateCars(dt); updatePeds(dt); if (cartRun) cartTick(); render(ts/1000); }
     uiT+=dt; saveT+=dt; dayT+=dt;
     if (uiT>0.25){ uiT=0; updateHUD(); renderQuest(); if (!$('card').hidden) renderCardLive(); if (mode==='cart') cartRefresh(); }
-    if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); }
+    if (dayT>10){ dayT=0; dailyGifts(); resetNbDay(); wheelBadge(); fevTick(); }
     if ((badgeT+=dt)>2){ badgeT=0; badgeTick(); }   // 徽章册: throttled, never per frame
     if (uiT===0) tickEvents();
     if (saveT>4){ saveT=0; if (dirty){ dirty=false; save(); } }
@@ -13483,6 +14005,7 @@ function bootWorld(){
   HW=makeWorld(S.objs,homeOwned,true); VW=HW; for (const k in nbWorlds) delete nbWorlds[k];
   cars=[]; carWorld=null; peds=[]; pedWorld=null; EV.thief=null; EV.patient=null; mode='select'; placing=null; ghost=null; cartRun=null; chaseClose(); closeCard();
   centerOn(HOME_X,HOME_Y); hudCache.quest=null; renderVisit(); renderQuest(); renderModebar(); updateHUD(); colBadge(); evAway();
+  fevSaid=null; fevBtn=''; fevDot();   // 节日活动: the button follows this town
 }
 // Reads this browser's save and puts the town on screen. A save that cannot be read is kept aside (BROKEN_KEY), the game
 // starts a new town and shows the old save as a save code; a save from a newer version stops saving until updated.
@@ -13494,7 +14017,7 @@ function openTown(){
   S=migrate(d); if ((MIG.get(S)||{}).broken) bad=true;
   try { bootWorld(); } catch(e){ if (raw==null) throw e; console.warn('boot:', e); S=newState(); bootWorld(); bad=true; }
   if (bad){ keepBroken(raw); S.welcomed=true; }
-  dailyGifts(); resetNbDay(); wheelBadge();
+  dailyGifts(); resetNbDay(); wheelBadge(); fevSync(true); fevDot();
   const unk=unknownKeys(S); TOWN.stale=false; if (unk.length && !TOWN.tried(unk)) staleModal(unk);
   if (bad) brokenModal(raw); else fitNote(S);
 }
