@@ -4051,6 +4051,7 @@ function drawLot(T,x,y,A,seed){   // yard around the building: lawn, paving, hed
     line(P(px0+0.2,py0+0.4,0.8),P(px0+0.5,py0+0.35,0.8),'rgba(255,255,255,.7)',1);
   }
   if (yard==='parking'){ for (let i=0;i<4;i++){ const px=x+0.4+i*(w-0.8)/3; line(P(px,y+h-0.75,0.5),P(px,y+h-0.12,0.5),'rgba(255,255,255,.8)',1); } }
+  const D=ART_DECO[A.deco]; if (D && D.lot) D.lot(T,x,y,A,seed);
 }
 function drawYardFront(T,x,y,A,seed,x0,y0,x1,y1,doorU){   // things in front of the walls: bushes, flower beds, path, shop props
   const w=T.w, h=T.h, xm=doorU ?? (x0+x1)/2, yard=A.yard || (T.cat==='house'?'lawn':T.cat==='shop'?'paved':'plaza');
@@ -4079,6 +4080,7 @@ function drawYardFront(T,x,y,A,seed,x0,y0,x1,y1,doorU){   // things in front of 
   } else if (T.cat==='public'){
     drawBush(x+0.22,y+h-0.22,0.7); drawBush(x+w-0.22,y+h-0.22,0.7);
   }
+  const D=ART_DECO[A.deco]; if (D && D.yard) D.yard(T,x,y,A,seed,x0,y0,x1,y1,xm);
 }
 function drawWindow(face, fixed, u0, u1, z0, z1, A, lit, k, fbox){   // face 'L' = constant y (front-left), 'R' = constant x (front-right)
   const F=(a,b,za,zb)=> face==='L' ? faceY(a,b,fixed+0.004,za,zb) : faceX(a,b,fixed+0.004,za,zb);
@@ -4227,6 +4229,7 @@ function massing(T,A,x0,y0,x1,y1){
   }
   if (A.bay){ const by0=main.y0+(main.y1-main.y0)*0.3, by1=main.y0+(main.y1-main.y0)*0.72;
     vols.push({kind:'bay',x0:main.x1-0.02,y0:by0,x1:main.x1+0.13,y1:by1,z0:0,H:Math.min(3+fh*0.95,main.H-2),floors:1,roof:'hipS',rh:5}); }
+  const dc=ART_DECO[A.deco]; if (dc && dc.mass) dc.mass(vols,main,A,fh);
   return vols;
 }
 // roof face with tile courses parallel to its eave p0-p1 (q0===q1 for a hip triangle)
@@ -4399,6 +4402,7 @@ function drawVolume(V,A,seed,T){
   const L=faceY(x0,x1,y1,base,H), R=faceX(y0,y1,x1,base,H);
   gradPoly(L, shade(wall,0.1), shade(wall,-0.06)); gradPoly(R, coolShade(wall,-0.16), coolShade(wall,-0.3));
   if (!z0){ gradPoly(faceY(x0,x1,y1+0.002,base,base+4),'rgba(0,0,0,0)','rgba(40,30,20,.16)'); gradPoly(faceX(y0,y1,x1+0.002,base,base+4),'rgba(0,0,0,0)','rgba(20,20,40,.18)'); }
+  const D=ART_DECO[A.deco]; if (D && D.skin) D.skin(V,A,seed,T,base,fh);
   const tex=V.tex || A.tex || (A.wood?'wood':null);
   if (tex && tex!=='panel'){ const step=tex==='brick'?2.6:3.2, col=tex==='brick'?'rgba(90,40,25,.16)':'rgba(60,50,40,.12)';
     for (let z=base+step; z<H-0.5; z+=step){ line(P(x0,y1+0.002,z),P(x1,y1+0.002,z),col,0.7); line(P(x1+0.002,y1,z),P(x1+0.002,y0,z),col,0.7); }
@@ -4415,7 +4419,7 @@ function drawVolume(V,A,seed,T){
     const zb=base+f*fh, wz0=zb+fh*0.26, wz1=zb+fh*0.74, ground=f===0 && !z0, boxes=A.boxes && !A.glass && (f<3 || T.low);
     if (f>0){ line(P(x0,y1+0.004,zb),P(x1,y1+0.004,zb),shade(wall,0.25),1.4); line(P(x1+0.004,y1,zb),P(x1+0.004,y0,zb),shade(wall,0.05),1.4); }
     if (V.kind==='btower' && f===floors-1 && floors>2){ drawBelfry(V,A,zb,fh); continue; }
-    if (!((ground && (shop || A.garage)) || V.shopfront)){
+    if (!((ground && (shop || A.garage)) || V.shopfront || V.plain)){
       for (let i=0;i<nx;i++){
         const a=x0+(x1-x0)*(i+0.22)/nx, b=x0+(x1-x0)*(i+0.78)/nx;
         if (ground && hasDoor && a<doorU+0.24 && b>doorU-0.24) continue;
@@ -4427,14 +4431,14 @@ function drawVolume(V,A,seed,T){
       if (A.balcony==='wave' && f>0 && V.kind!=='bay') waveBalcony('L',V,A,zb,f);
       else if (A.balcony && f>0 && V.kind!=='bay'){ box(x0+0.08,y1,x1-0.08,y1+0.14,zb,zb+1.2,'#E9E4DA'); for (let u=x0+0.1;u<=x1-0.1;u+=0.12) line(P(u,y1+0.14,zb+1.2),P(u,y1+0.14,zb+5),'rgba(255,255,255,.9)',0.9); line(P(x0+0.08,y1+0.14,zb+5),P(x1-0.08,y1+0.14,zb+5),'#FFFFFF',1.2); }
     }
-    if (!V.shopfront) for (let i=0;i<ny;i++){ const a=y0+(y1-y0)*(i+0.22)/ny, b=y0+(y1-y0)*(i+0.78)/ny; if (ground && shop && i===0 && V.kind==='main') continue; drawWindow('R', x1, a, b, wz0, wz1, A, vr(seed,f+9,i)<0.15, -0.2, boxes && f>0 ? A.boxes+i+2 : 0); }
+    if (!V.shopfront && !V.plain) for (let i=0;i<ny;i++){ const a=y0+(y1-y0)*(i+0.22)/ny, b=y0+(y1-y0)*(i+0.78)/ny; if (ground && shop && i===0 && V.kind==='main') continue; drawWindow('R', x1, a, b, wz0, wz1, A, vr(seed,f+9,i)<0.15, -0.2, boxes && f>0 ? A.boxes+i+2 : 0); }
     if (!V.shopfront && f>0 && V.kind!=='bay'){ if (A.bays) drawBays('R',V,A,seed,f,zb,fh); if (A.balcony==='wave') waveBalcony('R',V,A,zb,f); if (A.forest) drawForest(V,A,seed,f,zb,fh); }
   }
   if (tex==='fins'){   // slim piers between the window columns, catching the light
     for (let i=1;i<nx;i++){ const u=x0+(x1-x0)*i/nx; poly(faceY(u-0.03,u+0.03,y1+0.007,base,H+1),shade(wall,0.22)); line(P(u+0.03,y1+0.008,base),P(u+0.03,y1+0.008,H+1),shade(wall,-0.22),0.9); }
     for (let i=1;i<ny;i++){ const u=y0+(y1-y0)*i/ny; poly(faceX(u-0.03,u+0.03,x1+0.007,base,H+1),coolShade(wall,-0.04)); line(P(x1+0.008,u-0.03,base),P(x1+0.008,u-0.03,H+1),coolShade(wall,-0.4),0.9); } }
   if (V.shopfront) drawPodiumFront(V,A,seed);
-  if (hasDoor) drawEntrance(V,A,doorU,fh,floors);
+  if (hasDoor && !V.ownDoor) drawEntrance(V,A,doorU,fh,floors);
   if (V.kind==='main') drawFacadeExtras(V,A,seed,T,fh);
   // corner lines: dark on the back edges, light on the front corner
   const ol='rgba(40,35,30,.26)';
@@ -4652,7 +4656,9 @@ function drawFacadeExtras(V,A,seed,T,fh){
       poly([P(x1+0.01,u-0.09,zt),P(x1+0.01,u+0.09,zt),P(x1+0.01,u+0.09,zb),P(x1+0.01,u,zb+3),P(x1+0.01,u-0.09,zb)],shade(col,-0.12));
       poly(faceX(u-0.09,u+0.09,x1+0.012,zt-2.4,zt-1.2),'#F4C443'); const c=P(x1+0.013,u,m); drawStar([c[0],c[1]],2.6,'#FFF4D6'); }); }
   if (A.cross){ const cz=H-10, cx=xm; poly(faceY(cx-0.06,cx+0.06,y1+0.006,cz-6,cz+6),'#E25555'); poly(faceY(cx-0.2,cx+0.2,y1+0.006,cz-2,cz+2),'#E25555'); }
-  if (shop) drawShopFront(V,A,seed,T,fh);
+  const D=ART_DECO[A.deco];
+  if (shop && !(D && D.front)) drawShopFront(V,A,seed,T,fh);
+  if (D && D.wall) D.wall(V,A,seed,T,fh);
 }
 // shop front: display windows with goods, glass door, awning, sign with the shop's logo; a false front on some variants
 function drawShopFront(V,A,seed,T,fh){
@@ -5044,7 +5050,9 @@ function drawAfterRoof(V,A,seed,T){
     poly(topQ(xm-0.13,y1+0.05,xm+0.13,y1+0.5,0.62),'#D23A3A'); line(P(xm-0.13,y1+0.05,0.64),P(xm-0.13,y1+0.5,0.64),'#F4B21F',0.8); line(P(xm+0.13,y1+0.05,0.64),P(xm+0.13,y1+0.5,0.64),'#F4B21F',0.8);
   }
   if (T.cat==='shop' && A.front==='false' && V.roof==='flat' && !A.roofProp) drawFalseFront(V,A,seed);
+  const D=ART_DECO[A.deco]; if (D && D.roof && V.kind==='main') D.roof(V,A,seed,T);
   if (A.roofProp && ROOF_PROPS[A.roofProp]) drawRoofProp(V,A);   // flat roofs: on a pad; pitched roofs: on the ridge
+  if (D && D.top && V.kind==='main') D.top(V,A,seed,T);
   if (A.dome) drawDome(V,A);
   if (A.pediment){ const {x0,x1,y1,H}=V, xm=(x0+x1)/2, y=y1+0.125, col=A.trimCol||'#F2EDE2';
     poly([P(x0-0.04,y,H+2),P(x1+0.04,y,H+2),P(xm,y,H+15)],col); poly([P(x0+0.12,y+0.003,H+3.5),P(x1-0.12,y+0.003,H+3.5),P(xm,y+0.003,H+12)],shade(col,-0.08));
@@ -5093,6 +5101,392 @@ function drawFalseFront(V,A,seed){   // decorative false front rising above a sh
     else { const a=P(x0,y,H+5), b=P(x1,y,H+5), c=P(xm,y,top+2); ctx.beginPath(); ctx.moveTo(...P(x0,y,H)); ctx.lineTo(...P(x1,y,H)); ctx.lineTo(b[0],b[1]); ctx.quadraticCurveTo(c[0],c[1]-8,a[0],a[1]); ctx.closePath(); ctx.fillStyle=col; ctx.fill(); ctx.strokeStyle=tr; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(b[0],b[1]); ctx.quadraticCurveTo(c[0],c[1]-8,a[0],a[1]); ctx.stroke(); }
     const sc=P(xm,y+0.004,H+7); disc(sc[0],sc[1],4.2,A.sign||A.awning||'#E0703E'); if (A.logo && LOGOS[A.logo]) LOGOS[A.logo](sc,0.55);
   }
+/* ---- refreshed looks for older buildings: TYPES[k].art.deco names an entry of ART_DECO. Every hook is optional and gets the
+   building's main volume V: mass(vols,main,A,fh) reshapes the volumes (set main.plain to leave out the standard windows,
+   main.ownDoor the standard door); skin(V,A,seed,T,base,fh) paints the walls before the windows; front:true replaces the
+   standard shop front; wall(V,A,seed,T,fh) draws on the facade; roof(V,A,seed,T) on the roof before the roof prop, top() after
+   it; lot(T,x,y,A,seed) on the ground before the building, yard(T,x,y,A,seed,x0,y0,x1,y1,doorU) in front of it. All of it is
+   static and cached with the sprite. Helpers are prefixed ad. ---- */
+const ART_DECO = {};
+const adF=(face,fx)=>face==='L'?(a,b,za,zb)=>faceY(a,b,fx,za,zb):(a,b,za,zb)=>faceX(a,b,fx,za,zb);   // quad on a wall face
+const adQ=(face,fx)=>face==='L'?(u,z)=>P(u,fx,z):(u,z)=>P(fx,u,z);   // point on a wall face
+const AD_GOODS=['rgba(232,81,62,.75)','rgba(244,178,31,.75)','rgba(76,158,68,.75)','rgba(63,127,168,.7)','rgba(240,108,155,.7)','rgba(255,255,255,.7)'];
+// shop glass on face 'L' (y=fx) or 'R' (x=fx) from u0 to u1: frame, glass, n panes, rows of goods on shelves behind it, a glint
+function adGlass(face,fx,u0,u1,z0,z1,n,frame,rows,seed){
+  const F=adF(face,fx+0.004), Q=adQ(face,fx+0.006), k=face==='L'?0:-0.18;
+  poly(F(u0-0.03,u1+0.03,z0-1,z1+1),shade(frame,k)); gradPoly(F(u0,u1,z0,z1),shade('#D3ECF7',k),shade('#93C4DB',k));
+  for (let r=0;r<(rows||0);r++){ const z=z0+1.2+r*(z1-z0-1.5)/rows, m=Math.round((u1-u0)*12);
+    poly(F(u0+0.02,u1-0.02,z-0.7,z),'rgba(255,255,255,.6)');
+    for (let i=0;i<m;i++){ const a=u0+0.03+(u1-u0-0.06)*i/m; poly(F(a,a+(u1-u0-0.06)/m*0.78,z,z+1.6+vr(seed,r,i)),AD_GOODS[Math.floor(vr(seed,i,r+5)*6)]); } }
+  const ms=[]; for (let i=1;i<n;i++){ const u=u0+(u1-u0)*i/n; ms.push([Q(u,z0),Q(u,z1)]); } strokeSegs(ms,shade(frame,k),1.1);
+  line(Q(u0+(u1-u0)*0.12,z1-1),Q(u0+(u1-u0)*0.3,z0+1),'rgba(255,255,255,.5)',1.2);
+}
+function adLights(p0,p1,n){   // a string of party bulbs (upgraded shops)
+  const lc=['#FFE27A','#FF9AB8','#9EE6FF','#FFFFFF']; line(p0,p1,'#6E5A44',0.7);
+  for (let i=0;i<=n;i++){ const k=i/n, c=[p0[0]+(p1[0]-p0[0])*k, p0[1]+(p1[1]-p0[1])*k+(i%2)*0.6]; disc(c[0],c[1],1.5,lc[i%4]); disc(c[0]-0.4,c[1]-0.4,0.5,'rgba(255,255,255,.9)'); }
+}
+function adTopiary(px,py){ box(px-0.06,py-0.06,px+0.06,py+0.06,0.5,4,'#C9A24A'); const c=P(px,py,4); line(c,[c[0],c[1]-3],'#7A5236',1.2); disc(c[0],c[1]-7,4,'#3E8F3A'); disc(c[0]-1,c[1]-8.5,1.6,'rgba(255,255,255,.25)'); }
+function adCar(px,py,col,ax){   // a small parked car on map point (px,py), its length along x (ax) or along y
+  const l=ax?0.25:0.14, w=ax?0.14:0.25, s=P(px,py,0), a=ax?0.55:0.85, b=ax?0.85:0.55;
+  ell(s[0]+2,s[1]+1.5,13,5.5,'rgba(30,40,30,.2)');
+  box(px-l,py-w,px+l,py+w,1.4,5,col);
+  for (const [u,v] of ax?[[px-l*0.6,py+w],[px+l*0.6,py+w]]:[[px+l,py-w*0.6],[px+l,py+w*0.6]]){ const c=P(u,v,1.9); disc(c[0],c[1],2.2,'#2B2B2E'); disc(c[0],c[1],0.8,'#A9B0B6'); }
+  box(px-l*a,py-w*b,px+l*(ax?0.35:a),py+w*(ax?b:0.35),5,7.8,'#A9D3E6'); poly(topQ(px-l*a+0.02,py-w*b+0.02,px+l*(ax?0.35:a)-0.02,py+w*(ax?b:0.35)-0.02,7.85),shade(col,0.12));
+  const hl=ax?P(px+l+0.003,py+w*0.55,3.6):P(px+l*0.55,py+w+0.003,3.6); disc(hl[0],hl[1],0.9,'#FFF4C8');
+}
+function adCart(c,col){   // shopping trolley in screen space, bottom centre c
+  ctx.beginPath(); ctx.moveTo(c[0]-4,c[1]-8); ctx.lineTo(c[0]+3,c[1]-8); ctx.lineTo(c[0]+2,c[1]-3.4); ctx.lineTo(c[0]-3,c[1]-3.4); ctx.closePath(); ctx.fillStyle='rgba(225,231,236,.55)'; ctx.fill(); ctx.strokeStyle='#B9C0C7'; ctx.lineWidth=0.9; ctx.stroke();
+  line([c[0]-3,c[1]-5.7],[c[0]+2.5,c[1]-5.7],'#B9C0C7',0.6); line([c[0]+3,c[1]-8],[c[0]+5,c[1]-10],col,1.6); line([c[0]-3,c[1]-3.4],[c[0]-3,c[1]-1],'#9AA3AA',0.8); disc(c[0]-3,c[1]-0.8,0.9,'#3A3A3A'); disc(c[0]+1.8,c[1]-0.8,0.9,'#3A3A3A');
+}
+const AD_CARS=['#E8513E','#3F7FA8','#F4F1EA','#F4B21F','#4C9E44','#2F3B44','#9AA6B0','#B0485A'];
+function adText(txt,c,px,col,face,font,glow){   // sign lettering on a wall face ('L', 'R') or facing the viewer; glow: neon halo colour
+  ctx.save(); ctx.setTransform(ctx.getTransform().multiply(new DOMMatrix([1,face==='R'?-0.5:face==='L'?0.5:0,0,1,c[0],c[1]])));
+  ctx.font=`900 ${px}px ${font||"Nunito,'Noto Sans SC',sans-serif"}`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  if (glow){ ctx.shadowColor=glow; ctx.shadowBlur=6; ctx.strokeStyle=glow; ctx.lineWidth=2; ctx.strokeText(txt,0,0); }
+  ctx.fillStyle=col; ctx.fillText(txt,0,0); ctx.restore();
+}
+/* 超市 supermarket: set back behind its car park; a long glass front with shelves of goods, sliding doors under a deep canopy
+   with the brand-colour fascia, round department badges, a loading bay with a roller door and a 'fresh produce' banner */
+ART_DECO.market = {
+  mass(vols,main){ main.y1-=0.55; },
+  front:true,
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1}=V, xm=(x0+x1)/2, red=A.sign||A.awning, zc=17, fr='#F2EFE8';
+    adGlass('L',y1,x0+0.1,xm-0.36,4,zc-1.5,3,fr,3,seed); adGlass('L',y1,xm+0.36,x1-0.1,4,zc-1.5,3,fr,3,seed+1);
+    poly(faceY(xm-0.32,xm+0.32,y1+0.003,3,zc),fr); gradPoly(faceY(xm-0.28,xm+0.28,y1+0.005,3,zc-2),'#A9D3E6','#6FA6C2');
+    line(P(xm,y1+0.006,3),P(xm,y1+0.006,zc-2),fr,1.4); poly(topQ(xm-0.3,y1+0.02,xm+0.3,y1+0.24,0.62),'#6F9A5E');
+    poly(faceY(x0+0.08,x1-0.08,y1+0.005,zc-1.6,zc),'rgba(40,40,40,.14)');
+    box(x0-0.04,y1,x1+0.04,y1+0.28,zc,zc+2,'#F4F2EC'); poly(faceY(x0-0.04,x1+0.04,y1+0.283,zc-0.6,zc+2.6),red);
+    line(P(x0-0.04,y1+0.285,zc+1),P(x1+0.04,y1+0.285,zc+1),'rgba(255,255,255,.7)',0.9);
+    [['fruit',x0+0.32],['fish',x1-0.32]].forEach(([k,u],i)=>{ const c=P(u,y1+0.01,zc+7); disc(c[0],c[1],5.6,'#FFFFFF'); disc(c[0],c[1],4.7,i?'#3F7FA8':'#4C9E44'); LOGOS[k](c,0.62); });
+    if (A.stars>1){ adLights(P(x0,y1+0.29,zc-1.2),P(x1,y1+0.29,zc-1.2),24); adTopiary(xm-0.45,y1+0.12); adTopiary(xm+0.45,y1+0.12); }
+    // side: roller door and dock at the back, a fresh-produce banner at the front
+    poly(faceX(y0+0.18,y0+0.88,x1+0.004,3,15),'#B4BAC0'); { const s=[]; for (let z=4.5;z<15;z+=1.5) s.push([P(x1+0.005,y0+0.18,z),P(x1+0.005,y0+0.88,z)]); strokeSegs(s,'#8C939A',0.7); }
+    poly(faceX(y0+0.14,y0+0.92,x1+0.005,14.6,16),'#6E757C'); box(x1,y0+0.12,x1+0.2,y0+0.94,0,3,'#A8A29A');
+    poly(faceX(y0+1.05,y1-0.12,x1+0.004,6,15),'#3E8F3A'); poly(faceX(y0+1.08,y1-0.15,x1+0.005,6.6,14.4),'#4FA548');
+    for (let i=0;i<4;i++){ const c=P(x1+0.006,y0+1.2+i*(y1-y0-1.42)/3,10.5); disc(c[0],c[1],2.6,['#E8513E','#F4B21F','#F06C9B','#E8513E'][i]); disc(c[0]-0.8,c[1]-0.8,0.8,'rgba(255,255,255,.6)'); }
+  },
+  top(V,A){   // the name board rising over the entrance: brand colour, a white rim, the cart and 超市
+    const {x1,y1,H}=V, xm=(V.x0+x1)/2, red=A.awning, a=xm-0.56, b=xm+0.56, y=y1+0.06, z0=19, zt=H+13;
+    box(a,y1-0.14,b,y,z0,zt,red); poly(faceY(a+0.05,b-0.05,y+0.003,z0+2,zt-1.6),'#FFFFFF'); poly(faceY(a+0.08,b-0.08,y+0.004,z0+2.8,zt-2.4),red);
+    LOGOS.cart(P(a+0.25,y+0.005,(z0+zt)/2+0.5),1.05); adText('超市',P(xm+0.16,y+0.005,(z0+zt)/2+0.4),10,'#FFFFFF','L');
+  },
+  yard(T,x,y,A,seed,x0,y0,x1,y1){
+    const by=y+T.h-0.38; [x+0.77,x+1.5,x+2.23].forEach((u,i)=>{ if (vr(seed,i,61)<0.62) adCar(u,by,AD_CARS[Math.floor(vr(seed,i,63)*8)],false); });
+    for (let i=0;i<3;i++) adCart(P(x1-0.62+i*0.07,y1+0.14,0.5),A.awning);
+  }
+};
+// a little picture on a screen or poster (F, Q from adF/adQ): blue sky and hills, a sunset over the sea, a starry night, a cartoon face
+function adPic(F,Q,u0,u1,z0,z1,k){
+  const du=u1-u0, dz=z1-z0, q=(a,b)=>Q(u0+du*a,z0+dz*b), r=Math.max(1,dz*0.16);
+  gradPoly(F(u0,u1,z0,z1),...[['#8FD3F4','#D8F3FC'],['#F28A5B','#FCD58C'],['#3F347E','#8C6FCF'],['#FFD35A','#FFF0B0']][k%4]);
+  clipPts(F(u0,u1,z0,z1),()=>{
+    if (k%4===0){ disc(...q(0.78,0.74),r,'#FFE27A'); poly([q(0,0),q(0,0.42),q(0.3,0.6),q(0.62,0.32),q(1,0.5),q(1,0)],'#5FB04A'); poly([q(0.25,0),q(0.6,0.22),q(1,0.14),q(1,0)],'#3E8F3A'); }
+    else if (k%4===1){ disc(...q(0.5,0.42),r*1.4,'#FFF1B0'); poly([q(0,0),q(0,0.36),q(1,0.36),q(1,0)],'#3A5A8C'); line(q(0.36,0.22),q(0.64,0.22),'rgba(255,241,176,.8)',0.8); }
+    else if (k%4===2){ for (let i=0;i<7;i++) disc(...q(0.1+0.13*i,0.35+0.5*((i*0.37)%1)),0.7,'#FFF6C8'); disc(...q(0.75,0.7),r,'#FFF3C4'); disc(...q(0.8,0.75),r*0.8,'#8C6FCF'); poly([q(0,0),q(0,0.2),q(0.5,0.3),q(1,0.18),q(1,0)],'#2A2458'); }
+    else { const c=q(0.5,0.45); disc(c[0],c[1],r*1.8,'#F06C9B'); disc(c[0]-r*0.6,c[1]-r*0.3,r*0.35,'#FFFFFF'); disc(c[0]+r*0.6,c[1]-r*0.3,r*0.35,'#FFFFFF'); disc(c[0]-r*0.6,c[1]-r*0.3,r*0.16,'#2E2E30'); disc(c[0]+r*0.6,c[1]-r*0.3,r*0.16,'#2E2E30'); }
+  });
+}
+function adVan(px,py,col,stripe){   // delivery van parked along x, cab towards +x
+  const l=0.34, w=0.15, s=P(px,py,0); ell(s[0]+2,s[1]+1.5,15,6,'rgba(30,40,30,.2)');
+  box(px-l,py-w,px+l*0.45,py+w,1.4,11,col); poly(faceY(px-l+0.02,px+l*0.45-0.02,py+w+0.003,5,7),stripe);
+  box(px+l*0.45,py-w,px+l,py+w,1.4,7.4,col); poly(faceX(py-w+0.03,py+w-0.03,px+l+0.003,4.4,7),'#9CCCE0'); poly(faceY(px+l*0.5,px+l-0.03,py+w+0.003,4.6,7),'#A9D6EA');
+  for (const u of [px-l*0.6,px+l*0.62]){ const c=P(u,py+w,1.9); disc(c[0],c[1],2.3,'#2B2B2E'); disc(c[0],c[1],0.8,'#A9B0B6'); }
+}
+/* 电器城 electronics store: a wall of TV screens behind the shop glass, a big video screen across the upper front, a light-box
+   name board on the parapet, ribbed metal cladding on the side; a satellite dish on the roof, a delivery van and boxes outside */
+ART_DECO.electro = {
+  mass(vols,main){ main.y1-=0.32; },
+  front:true,
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, bl=A.awning, dk='#2A3440', zg=16, F=adF('L',y1+0.004), Q=adQ('L',y1+0.006);
+    poly(F(x0+0.05,x1-0.05,3,zg+2),dk);
+    for (const [a,b] of [[x0+0.1,xm-0.3],[xm+0.3,x1-0.1]]){ gradPoly(F(a,b,4,zg),'#3C4C5C','#22303C');
+      const n=Math.round((b-a)*4.2); for (let r=0;r<2;r++) for (let i=0;i<n;i++){ const u=a+0.03+(b-a-0.06)*i/n, v=u+(b-a-0.06)/n-0.03, z=5+r*5.4;
+        poly(adF('L',y1+0.005)(u-0.01,v+0.01,z-0.5,z+4.3),'#15191E'); adPic(adF('L',y1+0.006),adQ('L',y1+0.007),u,v,z,z+3.8,i+r*3+seed); }
+      line(Q(a+(b-a)*0.1,zg-1),Q(a+(b-a)*0.3,5),'rgba(255,255,255,.3)',1.2); }
+    poly(F(xm-0.27,xm+0.27,3,zg),bl); gradPoly(adF('L',y1+0.005)(xm-0.23,xm+0.23,3,zg-1.5),'#B6DEEE','#7FB2CB'); line(adQ('L',y1+0.007)(xm,3),adQ('L',y1+0.007)(xm,zg-1.5),bl,1.2);
+    poly(F(x0+0.02,x1-0.02,zg+2,zg+3.4),bl); line(Q(x0+0.02,zg+3.4),Q(x1-0.02,zg+3.4),'#9EE6FF',1);
+    // video screen across the upper front
+    poly(F(x0+0.1,x1-0.1,zg+5,H-1),'#1E242B'); adPic(adF('L',y1+0.005),adQ('L',y1+0.006),x0+0.16,x1-0.16,zg+6,H-2,seed);
+    if (A.stars>1){ adLights(P(x0,y1+0.02,zg+4.2),P(x1,y1+0.02,zg+4.2),24); adTopiary(xm-0.42,y1+0.14); adTopiary(xm+0.42,y1+0.14); }
+    // ribbed metal cladding on the side, a service door
+    { const s=[]; for (let z=5; z<H-1; z+=2.2) s.push([P(x1+0.004,y1,z),P(x1+0.004,y0,z)]); strokeSegs(s,'rgba(255,255,255,.28)',0.8); }
+    poly(faceX(y0+0.3,y0+0.62,x1+0.005,3,15),'#7D8A96'); poly(faceX(y0+0.34,y0+0.58,x1+0.006,3,14),'#9AA6B0');
+    poly(faceX(y0+0.9,y1-0.2,x1+0.005,8,H-4),'#1E242B'); adPic(adF('R',x1+0.006),adQ('R',x1+0.007),y0+0.95,y1-0.25,9,H-5,seed+1);
+  },
+  roof(V){ const {x1,y0,H}=V, c=P(x1-0.42,y0+0.42,H+4);   // satellite dish
+    line(c,[c[0],c[1]-9],'#8A949C',1.6); ctx.save(); ctx.translate(c[0]+1,c[1]-13); ctx.rotate(-0.5); ell(0,0,8,4.6,'#DDE3E8'); ell(0.8,0.4,6.4,3.4,'#C4CCD3'); ctx.restore(); line([c[0]+1,c[1]-13],[c[0]-4,c[1]-19],'#8A949C',0.9); disc(c[0]-4,c[1]-19,1.2,'#5E6A73'); },
+  top(V,A){ const {x0,y1,H}=V, a=x0+0.08, b=x0+1.3, y=y1-0.04, z0=H+4, zt=H+14;   // light-box name board
+    for (const u of [a+0.2,b-0.2]) box(u-0.03,y-0.1,u+0.03,y-0.04,H+4,z0+2,'#6E7A84');
+    box(a,y-0.06,b,y,z0+1,zt,'#F4F7FA'); poly(faceY(a+0.04,b-0.04,y+0.003,z0+2,zt-1),A.awning);
+    const bz=P(a+0.16,y+0.004,(z0+zt)/2+0.5); poly([[bz[0]+1,bz[1]-6],[bz[0]-3,bz[1]+1],[bz[0],bz[1]+1],[bz[0]-1,bz[1]+6],[bz[0]+3.4,bz[1]-1.4],[bz[0]+0.4,bz[1]-1.4]],'#FFD84A');
+    adText('电器城',P((a+b)/2+0.08,y+0.004,(z0+zt)/2+0.3),8,'#FFFFFF','L');
+  },
+  yard(T,x,y,A,seed,x0,y0,x1,y1){
+    adVan(x0+0.55,y+T.h-0.3,'#F4F6F8',A.awning);
+    for (const [u,v,h] of [[x1-0.5,y1+0.14,5],[x1-0.3,y1+0.16,5],[x1-0.4,y1+0.16,10]]){ box(u-0.09,v-0.08,u+0.09,v+0.08,h-5,h,'#C9A27A'); line(P(u-0.09,v+0.081,h-2.5),P(u+0.09,v+0.081,h-2.5),'#A07A50',0.7); }
+  }
+};
+function adBulbs(p0,p1,n,col){ for (let i=0;i<=n;i++){ const k=i/n; disc(p0[0]+(p1[0]-p0[0])*k,p0[1]+(p1[1]-p0[1])*k,1,col||'#FFF3C4'); } }   // a row of small lamps
+/* 电影院 picture palace: gold-framed glass doors under a projecting marquee with a 'now showing' letter board and lamps, lit poster
+   cases either side, gold art-deco fins on the upper front with 影院 in gold, a blade sign 电影院 standing out from the corner,
+   velvet ropes at the door; film posters down the side */
+ART_DECO.cinema = {
+  mass(vols,main){ main.plain=true; },
+  front:true,
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, au=A.awning, F=adF('L',y1+0.004), Q=adQ('L',y1+0.006), zc=17;
+    // doors
+    poly(F(xm-0.5,xm+0.5,3,zc-1),au);
+    for (let i=0;i<3;i++){ const a=xm-0.46+i*0.31, b=a+0.29; gradPoly(adF('L',y1+0.005)(a,b,3,zc-2.5),'#3A2E3E','#1E1820'); line(adQ('L',y1+0.006)((a+b)/2,3),adQ('L',y1+0.006)((a+b)/2,zc-2.5),'#C9962A',0.9); disc(...adQ('L',y1+0.007)((a+b)/2+0.03,8),0.7,'#F4C443'); }
+    // poster cases
+    for (const [a,b,k] of [[x0+0.1,xm-0.62,seed],[xm+0.62,x1-0.1,seed+2]]){ poly(F(a-0.03,b+0.03,4,zc-0.5),au); poly(F(a,b,5,zc-1.5),'#FFF6D8'); adPic(adF('L',y1+0.005),adQ('L',y1+0.006),a+0.03,b-0.03,5.6,zc-2.1,k+1); }
+    // upper front: gold fins, 影院 in gold
+    for (const u of [x0+0.22,x0+0.62,x1-0.62,x1-0.22]){ poly(F(u-0.035,u+0.035,zc+6,H+1),shade(au,-0.1)); line(Q(u-0.035,zc+6),Q(u-0.035,H+1),shade(au,0.3),0.8); }
+    adText('影院',P(xm,y1+0.006,zc+13),12,'#F4C443','L',"'Noto Sans SC',sans-serif");
+    // marquee: a box out over the doors, a letter board on its front, lamps round it
+    const ma=xm-0.68, mb=xm+0.68, my=y1+0.3, z0=zc+0.5, z1=zc+6;
+    poly(faceY(ma,mb,y1+0.004,z0-2,z0),'rgba(0,0,0,.25)'); box(ma,y1,mb,my,z0,z1,shade(au,-0.05)); poly(faceY(ma+0.05,mb-0.05,my+0.003,z0+0.8,z1-0.8),'#FFFBF0');
+    { const s=[]; for (let r=0;r<2;r++) for (let i=0;i<7;i++){ const a=ma+0.12+i*0.17+((i*5+r*3+seed)%3)*0.01, z=z0+1.7+r*2; s.push([P(a,my+0.004,z),P(a+0.08+((i+r+seed)%3)*0.02,my+0.004,z)]); } strokeSegs(s,'#2E2A30',1.3); }
+    adBulbs(P(ma+0.03,my+0.005,z1-0.2),P(mb-0.03,my+0.005,z1-0.2),12); adBulbs(P(ma+0.03,my+0.005,z0+0.2),P(mb-0.03,my+0.005,z0+0.2),12);
+    if (A.stars>1){ adLights(P(x0,y1+0.02,zc+5),P(ma,y1+0.02,zc+5),6); adLights(P(mb,y1+0.02,zc+5),P(x1,y1+0.02,zc+5),6); adTopiary(x0+0.32,y1+0.14); adTopiary(x1-0.32,y1+0.14); }
+    // velvet ropes
+    for (const s of [-1,1]){ const u0=xm+s*0.42, u1=xm+s*0.62; for (const u of [u0,u1]){ const b=P(u,y1+0.2,0.5); line(b,[b[0],b[1]-6],'#C9962A',1.3); disc(b[0],b[1]-6.4,1.2,'#F4C443'); }
+      const a=P(u0,y1+0.2,5), b=P(u1,y1+0.2,5); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2+3,b[0],b[1]); ctx.strokeStyle='#B0283A'; ctx.lineWidth=1.3; ctx.stroke(); }
+    // side: film posters, an exit door
+    for (let i=0;i<2;i++){ const a=y0+0.85+i*0.72, b=a+0.5; poly(faceX(a-0.03,b+0.03,x1+0.004,6,25),au); adPic(adF('R',x1+0.005),adQ('R',x1+0.006),a,b,7,24,seed+i*3+1); }
+    poly(faceX(y0+0.2,y0+0.5,x1+0.005,3,15),'#2A2F44'); line(P(x1+0.006,y0+0.35,3),P(x1+0.006,y0+0.35,15),'#4A5068',0.8);
+  },
+  top(V,A){   // blade sign standing out from the front corner of the side wall
+    const {x1,y1,H}=V, a=x1-0.02, b=x1+0.26, y=y1-0.1, z0=14, zt=H+22, au=A.awning;
+    box(a,y-0.06,b,y,z0,zt,'#2A2240'); poly(faceY(a+0.02,b-0.02,y+0.003,z0+1,zt-1),au); poly(faceY(a+0.045,b-0.045,y+0.004,z0+2,zt-5),'#8E2236');
+    ['电','影','院'].forEach((ch,i)=>adText(ch,P((a+b)/2,y+0.005,zt-10-i*((zt-z0-12)/3)),7.5,'#FFF3C4','L',"'Noto Sans SC',sans-serif"));
+    const st=P((a+b)/2,y+0.004,zt+3); drawStar(st,4.2,'#F4C443'); adBulbs(P(a+0.03,y+0.005,zt-1),P(a+0.03,y+0.005,z0+1),9); adBulbs(P(b-0.03,y+0.005,zt-1),P(b-0.03,y+0.005,z0+1),9);
+  }
+};
+function adPixels(F,u0,z0,du,dz,rows,pal){   // pixel art on a wall: rows of characters from the top (z0) down, '.' = empty
+  rows.forEach((r,j)=>{ for (let i=0;i<r.length;i++){ const c=pal[r[i]]; if (c) poly(F(u0+i*du-0.002,u0+(i+1)*du+0.002,z0-(j+1)*dz-0.1,z0-j*dz+0.1),c); } });
+}
+const AD_SLIME=['..ggggg..','.ggggggg.','gwkgggwkg','ggggggggg','gpgggggpg','ggggggggg','g.g.g.g.g'], AD_HEART=['.rr.rr.','rrrrrrr','rrrrrrr','.rrrrr.','..rrr..','...r...'], AD_COIN=['.yyy.','yyoyy','yyoyy','yyoyy','.yyy.'];
+function adNeon(a,b,col,w){ line(a,b,col.replace(')',',.35)').replace('rgb','rgba'),(w||1.4)*3); line(a,b,'#FFFFFF',(w||1.4)*0.5+0.3); line(a,b,col,w||1.4); }   // glowing tube (col as rgb())
+/* 游乐中心 games arcade: a rainbow neon arch over the doors, claw machines full of prizes in the windows, a chequered plinth,
+   pixel-art characters on the walls, 游乐中心 on the lamp board; a coin-operated rocket ride outside */
+ART_DECO.arcade = {
+  mass(vols,main){ main.plain=true; },
+  front:true,
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, F=adF('L',y1+0.004), F2=adF('L',y1+0.006), Q=adQ('L',y1+0.008), R=adF('R',x1+0.005);
+    for (let u=x0,i=0; u<x1-0.01; u+=0.1,i++) poly(F(u,Math.min(x1,u+0.1),3,5),i%2?'#FFFFFF':'#2A2240');
+    for (let u=y0,i=0; u<y1-0.01; u+=0.1,i++) poly(R(u,Math.min(y1,u+0.1),3,5),i%2?'#D6D2E8':'#221C38');
+    // claw machines in the windows
+    [[x0+0.12,xm-0.52],[xm+0.52,x1-0.12]].forEach(([a,b],j)=>{ poly(F(a-0.04,b+0.04,5.5,23),j?'#3FB8D6':'#F06C9B'); gradPoly(F2(a,b,6.5,22),'#EAF8FF','#BFE2F2');
+      const n=Math.round((b-a)*14); for (let k=0;k<n;k++){ const u=a+0.04+(b-a-0.08)*k/(n-1), c=Q(u,8.4+(k%2)*2); disc(c[0],c[1],2.2,FLOWER_COLS[(k+j*2+seed)%6]); disc(c[0]-0.7,c[1]-0.7,0.7,'rgba(255,255,255,.7)'); }
+      const m=Q((a+b)/2+(j?-0.08:0.08),22), c=Q((a+b)/2+(j?-0.08:0.08),16); line(m,c,'#8A949C',0.9); line(c,[c[0]-2.2,c[1]+2.6],'#8A949C',1); line(c,[c[0]+2.2,c[1]+2.6],'#8A949C',1);
+      line(Q(a+0.06,21),Q(a+0.2,9),'rgba(255,255,255,.6)',1.1); });
+    // rainbow arch over the doors
+    [[0.44,26,'#F06C9B'],[0.39,24.6,'#F4B21F'],[0.34,23.2,'#6DD36F'],[0.29,21.8,'#3FB8D6'],[0.25,20.4,'#2A2240']].forEach(([r,z,c],i)=>rrArchF('L',y1+0.005+i*0.0006,xm,r,3,z,c));
+    gradPoly(F2(xm-0.19,xm+0.19,3,15),'#B9E4F4','#7FB8D0'); line(Q(xm,3),Q(xm,15),'#2A2240',1.1); for (const k of [-1,1]) drawStar(Q(xm+k*0.44,27.5),2.6,'#FFF3A0');
+    adPixels(F2,x0+0.16,H-2,0.06,1.9,AD_SLIME,{g:'#6DD36F',w:'#FFFFFF',k:'#2A2240',p:'#F79AC0'}); adPixels(F2,x1-0.6,H-3,0.06,1.9,AD_HEART,{r:'#F0506E'});
+    if (A.stars>1){ adLights(P(x0,y1+0.02,24),P(xm-0.46,y1+0.02,24),6); adLights(P(xm+0.46,y1+0.02,24),P(x1,y1+0.02,24),6); adTopiary(x0+0.3,y1+0.14); adTopiary(x1-0.3,y1+0.14); }
+    // side: a game screen of pixel art
+    poly(R(y0+0.25,y1-0.2,8,H-3),'#1C1836'); poly(R(y0+0.29,y1-0.24,9,H-4),'#2C2754');
+    adPixels(adF('R',x1+0.006),y0+0.5,H-9,0.06,1.9,AD_SLIME,{g:'#F4B21F',w:'#FFFFFF',k:'#2A2240',p:'#F06C9B'});
+    for (let i=0;i<3;i++) adPixels(adF('R',x1+0.006),y0+1.15+i*0.35,H-14+i*3,0.05,1.6,AD_COIN,{y:'#F4C443',o:'#C9962A'});
+    { const s=[]; for (let i=0;i<5;i++) s.push([P(x1+0.006,y0+0.35+i*0.33,11.5),P(x1+0.006,y0+0.55+i*0.33,11.5)]); strokeSegs(s,'#6DD36F',2); }
+  },
+  top(V,A){ adText('游乐中心',P((V.x0+V.x1)/2,V.y1-0.01,V.H+8.6),8.5,'#4A2F9A','L',"'ZCOOL KuaiLe','Noto Sans SC',sans-serif"); },
+  yard(T,x,y,A,seed,x0,y0,x1,y1){   // coin-operated rocket ride
+    const cx=x+T.w-0.2, cy=y1+0.12; snCyl(cx,cy,0.12,0.12,0,2.2,'#3FB8D6');
+    snCyl(cx,cy,0.06,0.06,2.2,13,'#F4F1EA',false); const t=P(cx,cy,13); poly([[t[0]-3.2,t[1]],[t[0]+3.2,t[1]],[t[0],t[1]-6]],'#E8513E');
+    disc(...P(cx,cy+0.05,9),1.6,'#9EE6FF'); poly([[t[0]-3.2,t[1]+9],[t[0]-6,t[1]+12.5],[t[0]-3.2,t[1]+11]],'#E8513E'); poly([[t[0]+3.2,t[1]+9],[t[0]+6,t[1]+12.5],[t[0]+3.2,t[1]+11]],'#C9302C');
+  }
+};
+/* KTV karaoke house: round windows glowing in party colours (some with a singer), pink and cyan neon along the edges, KTV in neon
+   on the upper front, a neon note on the side */
+ART_DECO.ktv = {
+  mass(vols,main){ main.plain=true; },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, cols=['#FF7AB8','#5FE0F0','#B98CFF','#FFD45A'], z2=3+fh;
+    const win=(face,fx,u,z,i)=>{ const c=adQ(face,fx)(u,z), k=face==='L'?1:0.82, r=fh*0.26, gl=cols[(i+seed)%4];
+      ell(c[0],c[1],r*0.62*k+1.4,r+1.4,'#E8E4F4'); ell(c[0],c[1],r*0.62*k,r,gl); ell(c[0]-r*0.15,c[1]-r*0.25,r*0.3*k,r*0.4,'rgba(255,255,255,.45)');
+      if ((i+seed)%3===0){ disc(c[0],c[1]-r*0.05,r*0.22,'rgba(40,20,60,.75)'); ell(c[0],c[1]+r*0.55,r*0.3,r*0.4,'rgba(40,20,60,.75)'); line([c[0]+r*0.15,c[1]+r*0.15],[c[0]+r*0.38,c[1]-r*0.1],'rgba(40,20,60,.8)',1); } };
+    [x0+0.32,x1-0.32].forEach((u,i)=>win('L',y1+0.006,u,z2+fh*0.5,i));
+    [0.22,0.5,0.78].forEach((k,i)=>{ win('R',x1+0.006,y0+(y1-y0)*k,z2+fh*0.5,i+2); if (i<2) win('R',x1+0.006,y0+(y1-y0)*k,3+fh*0.52,i+5); });
+    adText('KTV',P((x0+x1)/2,y1+0.008,z2+fh*0.5),15,'#FFE3F2','L',"Nunito,sans-serif",'#FF4FA0');
+    const nP=(a,b)=>adNeon(a,b,'rgb(255,92,170)',1.3), nC=(a,b)=>adNeon(a,b,'rgb(80,220,240)',1.1);
+    nP(P(x0,y1+0.01,H-1),P(x1,y1+0.01,H-1)); nP(P(x1+0.01,y1,H-1),P(x1+0.01,y0,H-1)); nC(P(x0,y1+0.01,z2),P(x1,y1+0.01,z2)); nC(P(x1+0.01,y1,z2),P(x1+0.01,y0,z2));
+    nP(P(x1+0.01,y1+0.01,3),P(x1+0.01,y1+0.01,H-1));
+    const n=adQ('R',x1+0.008)(y0+(y1-y0)*0.36,3+fh*0.5+fh*0.05); ctx.save(); ctx.shadowColor='#5FE0F0'; ctx.shadowBlur=5; adText('♪',n,13,'#C8F6FF','R'); ctx.restore();
+  }
+};
+function adFlag(b,col,col2){ line(b,[b[0],b[1]-30],'#9AA3AA',1.3); disc(b[0],b[1]-30.6,1,'#F4C443'); poly([[b[0],b[1]-29],[b[0]+10,b[1]-27.6],[b[0]+10.4,b[1]-22],[b[0],b[1]-23.4]],col); if (col2) poly([[b[0],b[1]-27],[b[0]+10.2,b[1]-25.6],[b[0]+10.3,b[1]-24],[b[0],b[1]-25.4]],col2); }   // still flag on a pole at screen point b
+/* 大酒店 grand hotel: a gold-framed glass lobby with a revolving door, a porte-cochère on gold columns with five stars on its
+   fascia, a gold cornice over the lobby, the name board 大酒店 lit on the roof; flags, a luggage trolley and bay trees outside */
+ART_DECO.hotel = {
+  front:true,
+  skin(V,A,seed,T,base,fh){ if (V.kind!=='main') return; const {x0,y0,x1,y1}=V, st=shade(A.roof,0.18), zt=base+fh;   // dark stone lobby storey
+    gradPoly(faceY(x0,x1,y1+0.001,base,zt),shade(st,0.06),shade(st,-0.08)); gradPoly(faceX(y0,y1,x1+0.001,base,zt),coolShade(st,-0.14),coolShade(st,-0.28));
+    const s=[]; for (let z=base+2.6; z<zt; z+=2.6) s.push([P(x0,y1+0.002,z),P(x1,y1+0.002,z)],[P(x1+0.002,y1,z),P(x1+0.002,y0,z)]); strokeSegs(s,'rgba(30,20,10,.18)',0.6); },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, au='#C9A24A', br=A.roof, zl=fh+3, F=adF('L',y1+0.004);
+    // corner piers and a gold cornice up top
+    for (const [a,b] of [[x0-0.01,x0+0.1],[x1-0.1,x1+0.01]]) poly(F(a,b,zl,H),shade(A.wall,0.12)); poly(faceX(y0-0.01,y0+0.1,x1+0.004,zl,H),coolShade(A.wall,-0.06)); poly(faceX(y1-0.1,y1+0.01,x1+0.004,zl,H),coolShade(A.wall,-0.02));
+    poly(F(x0-0.03,x1+0.03,H-2.6,H),au); poly(faceX(y0-0.03,y1+0.03,x1+0.006,H-2.6,H),shade(au,-0.22)); { const s=[]; for (let u=x0+0.04;u<x1;u+=0.08) s.push([P(u,y1+0.008,H-2.6),P(u,y1+0.008,H-1.4)]); strokeSegs(s,shade(au,-0.3),0.7); }
+    adGlass('L',y1,x0+0.08,xm-0.3,4,zl-2,3,au,0,seed); adGlass('L',y1,xm+0.3,x1-0.08,4,zl-2,3,au,0,seed);
+    poly(F(xm-0.27,xm+0.27,3,zl-1),shade(br,-0.2)); snCyl(xm,y1+0.06,0.16,0.16,3,zl-3.4,'#9CCDE2',false); line(P(xm,y1+0.22,3),P(xm,y1+0.22,zl-3.4),au,1.2); line(P(xm-0.11,y1+0.17,3),P(xm-0.11,y1+0.17,zl-3.4),'rgba(255,255,255,.6)',0.9);
+    snCyl(xm,y1+0.06,0.18,0.18,zl-3.4,zl-2,au,shade(au,0.2));
+    poly(F(x0-0.02,x1+0.02,zl-1,zl+1.2),au); poly(faceX(y0-0.02,y1+0.02,x1+0.004,zl-1,zl+1.2),shade(au,-0.2));
+    // porte-cochère
+    const ca=xm-0.62, cb=xm+0.62, cy=y1+0.33, cz=zl-3;
+    for (const u of [ca+0.06,cb-0.06]){ box(u-0.03,cy-0.06,u+0.03,cy,0,cz,au); const b=P(u,cy-0.03,0); ell(b[0],b[1],2.6,1.2,shade(au,-0.3)); }
+    box(ca,y1,cb,cy,cz,cz+2.6,shade(br,0.1)); poly(faceY(ca,cb,cy+0.003,cz-0.4,cz+3),br); line(P(ca,cy+0.004,cz+3),P(cb,cy+0.004,cz+3),au,1.2); line(P(ca,cy+0.004,cz-0.4),P(cb,cy+0.004,cz-0.4),au,1);
+    for (let i=0;i<5;i++) drawStar(P(ca+0.32+i*0.15,cy+0.005,cz+1.3),2,'#F4C443');
+    if (A.stars>1) adLights(P(ca,cy+0.01,cz-0.8),P(cb,cy+0.01,cz-0.8),12);
+  },
+  top(V,A){   // name board on legs at the front of the roof
+    const {x0,x1,y1,H}=V, xm=(x0+x1)/2, a=xm-0.62, b=xm+0.62, y=y1-0.12, z0=H+7, zt=H+20, au='#C9A24A';
+    for (const u of [a+0.18,xm,b-0.18]) box(u-0.025,y-0.06,u+0.025,y-0.01,H+4,z0,'#6E6458');
+    box(a,y-0.05,b,y,z0,zt,au); poly(faceY(a+0.04,b-0.04,y+0.003,z0+1,zt-1),A.roof);
+    adText('大酒店',P(xm,y+0.004,(z0+zt)/2+0.3),9.5,'#FFE9A8','L',"'Noto Serif SC','Songti SC',serif");
+  },
+  yard(T,x,y,A,seed,x0,y0,x1,y1){
+    const fc=[['#D23A3A','#FFFFFF'],['#2F5FA8',null],['#F4B21F','#2F4F7F'],['#3E8F3A','#FFFFFF']];
+    for (let i=0;i<3;i++){ const f=fc[(i+seed)%4]; adFlag(P(x+T.w-0.17,y1-0.25-i*0.32,0.5),f[0],f[1]); }
+    adTopiary((x0+x1)/2-0.78,y1+0.16); adTopiary((x0+x1)/2+0.78,y1+0.16);
+    const c=P(x0+0.32,y1+0.18,0.5); line([c[0]-4,c[1]],[c[0]-4,c[1]-14],'#C9A24A',1.2); line([c[0]+4,c[1]],[c[0]+4,c[1]-14],'#C9A24A',1.2); ctx.beginPath(); ctx.arc(c[0],c[1]-14,4,Math.PI,0); ctx.strokeStyle='#C9A24A'; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.fillStyle='#8E2236'; ctx.fillRect(c[0]-3.4,c[1]-6,6.8,5); ctx.fillStyle='#2F4F7F'; ctx.fillRect(c[0]-2.6,c[1]-10,5.2,4); ctx.fillStyle='#E8B25A'; ctx.fillRect(c[0]-1.8,c[1]-12.6,3.6,2.6); line([c[0]-4.6,c[1]],[c[0]+4.6,c[1]],'#9A8A60',1.4);
+  }
+};
+/* 小旅馆 country inn: a stone ground floor, flower-decked balconies, a wrought-iron arm with a swinging sign by the corner, a
+   chimney and a dormer; a bench and a bicycle by the door */
+ART_DECO.inn = {
+  skin(V,A,seed,T,base,fh){ if (V.kind!=='main') return; const {x0,y0,x1,y1}=V, st='#C9BBA4', zt=base+fh;
+    gradPoly(faceY(x0,x1,y1+0.001,base,zt),shade(st,0.08),shade(st,-0.06)); gradPoly(faceX(y0,y1,x1+0.001,base,zt),coolShade(st,-0.14),coolShade(st,-0.28));
+    const s=[]; let r=0; for (let z=base+3; z<zt; z+=3, r++){ s.push([P(x0,y1+0.002,z),P(x1,y1+0.002,z)],[P(x1+0.002,y1,z),P(x1+0.002,y0,z)]);
+      for (let u=x0+(r%2?0.11:0.22); u<x1; u+=0.22) s.push([P(u,y1+0.002,z-3),P(u,y1+0.002,z)]); for (let v=y0+(r%2?0.11:0.22); v<y1; v+=0.22) s.push([P(x1+0.002,v,z-3),P(x1+0.002,v,z)]); }
+    strokeSegs(s,'rgba(90,75,55,.28)',0.6); poly(faceY(x0,x1,y1+0.002,zt-1,zt+0.6),shade(st,-0.2)); poly(faceX(y0,y1,x1+0.002,zt-1,zt+0.6),coolShade(st,-0.4)); },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, floors=V.floors||1;
+    for (let f=1; f<floors; f++){ const zb=3+f*fh; for (let u=x0+0.14,i=0; u<x1-0.1; u+=0.12,i++){ const c=P(u,y1+0.14,zb+5.6); disc(c[0],c[1],1.7,'#4E9A3E'); disc(c[0]+0.3,c[1]-0.9,1.2,FLOWER_COLS[(i+f+seed)%6]); } }
+    // iron arm and swinging sign at the front corner of the side wall
+    const z=3+fh*1.55, a=P(x1,y1-0.14,z), b=P(x1+0.36,y1-0.14,z); line(a,b,'#2E2A28',1.4); line(P(x1,y1-0.14,z-5),[(a[0]+b[0])/2,(a[1]+b[1])/2],'#2E2A28',1);
+    ctx.beginPath(); ctx.arc(a[0]+5,a[1]-1,2.4,0,Math.PI*2); ctx.strokeStyle='#2E2A28'; ctx.lineWidth=0.8; ctx.stroke();
+    const u0=x1+0.05, u1=x1+0.33, y=y1-0.14; line(P(u0+0.02,y,z),P(u0+0.02,y,z-2.5),'#2E2A28',0.8); line(P(u1-0.02,y,z),P(u1-0.02,y,z-2.5),'#2E2A28',0.8);
+    poly(faceY(u0,u1,y,z-12.5,z-2.5),'#6B4A33'); poly(faceY(u0+0.025,u1-0.025,y+0.002,z-11.5,z-3.5),A.awning); LOGOS[A.logo||'bed'](P((u0+u1)/2,y+0.003,z-7.3),0.62);
+  },
+  yard(T,x,y,A,seed,x0,y0,x1,y1){
+    const c=x0+0.22, fy=y1+0.17; box(c,fy-0.05,c+0.42,fy+0.05,3,4,'#9A6A43'); box(c,fy-0.06,c+0.42,fy-0.04,4,7.4,'#9A6A43'); for (const u of [c+0.04,c+0.38]) box(u-0.02,fy-0.02,u+0.02,fy+0.04,0.5,3,'#4A4038');
+    hpBike(x1-0.3,y1+0.2,['#E8513E','#3F9FD6','#4C9E44'][seed%3]);
+  }
+};
+const AD_CLOTH=['#F06C9B','#3F9FD6','#FFFFFF','#F4B21F','#4C9E44','#E8513E','#7A5BD6'];
+/* 公寓楼 walk-up apartments: a tiled ground floor, washing hung out on the balconies, potted plants, air-conditioner units on
+   the side wall, solar water heaters and a stair hut on the roof, bicycles by the door */
+ART_DECO.apartment = {
+  skin(V,A,seed,T,base,fh){ if (V.kind!=='main') return; const {x0,y0,x1,y1}=V, t=shade(A.wall,-0.28), zt=base+fh*0.92;
+    gradPoly(faceY(x0,x1,y1+0.001,base,zt),shade(t,0.08),shade(t,-0.04)); gradPoly(faceX(y0,y1,x1+0.001,base,zt),coolShade(t,-0.12),coolShade(t,-0.26));
+    const s=[]; for (let z=base+2.4; z<zt; z+=2.4) s.push([P(x0,y1+0.002,z),P(x1,y1+0.002,z)],[P(x1+0.002,y1,z),P(x1+0.002,y0,z)]); for (let u=x0+0.12; u<x1; u+=0.12) s.push([P(u,y1+0.002,base),P(u,y1+0.002,zt)]); strokeSegs(s,'rgba(255,255,255,.16)',0.6); },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1}=V, floors=V.floors||1, W=x1-x0, D=y1-y0, ny=Math.max(1,Math.round(D*1.7));
+    for (let f=1; f<floors; f++){ const zb=3+f*fh;
+      if (vr(seed,f,71)<0.6){ const a=x0+0.12+vr(seed,f,72)*(W-0.75), b=a+0.5, z=zb+fh*0.78, y=y1+0.12; line(P(a-0.04,y,z),P(b+0.04,y,z),'#9AA3AA',0.9);
+        for (let i=0;i<4;i++){ const u=a+0.03+i*0.12, c=AD_CLOTH[Math.floor(vr(seed,f*5+i,73)*7)], k=vr(seed,f*5+i,74); const q=(uu,zz)=>P(uu,y+0.002,zz);
+          if (k<0.4) poly([q(u,z),q(u+0.09,z),q(u+0.08,z-5.5),q(u+0.01,z-5.5)],c); else if (k<0.7) poly([q(u-0.01,z),q(u+0.1,z),q(u+0.1,z-1.6),q(u+0.075,z-1.4),q(u+0.075,z-5),q(u+0.015,z-5),q(u+0.015,z-1.4),q(u-0.01,z-1.6)],c);
+          else { poly([q(u,z),q(u+0.09,z),q(u+0.09,z-6.5),q(u+0.055,z-6.5),q(u+0.045,z-3),q(u+0.035,z-6.5),q(u,z-6.5)],c); } } }
+      for (let i=0;i<2;i++) if (vr(seed,f*3+i,75)<0.5){ const c=P(x0+0.2+i*(W-0.4),y1+0.1,zb+1.2); ctx.fillStyle='#B36A3E'; ctx.fillRect(c[0]-1.8,c[1]-2.6,3.6,2.6); disc(c[0],c[1]-4.2,2.6,'#4E9A3E'); disc(c[0]-0.8,c[1]-5,1.2,'#6DB858'); }
+      for (let i=0;i<ny;i++) if (vr(seed,f*7+i,76)<0.45){ const v=y0+D*(i+0.5)/ny, zw=zb+fh*0.26-2.6; box(x1,v-0.09,x1+0.1,v+0.09,zw-4.6,zw,'#ECEEF0'); const c=P(x1+0.101,v,zw-2.3); ell(c[0],c[1],1.5,2.1,'#9AA3AA'); } }
+  },
+  roof(V,A,seed){ const {x0,y0,x1,y1,H}=V, z=H+3.6;
+    box(x0+0.12,y0+0.12,x0+0.62,y0+0.55,z,z+10,shade(A.wall,-0.04)); poly(faceY(x0+0.3,x0+0.46,y0+0.552,z,z+7),'#6E5A48'); box(x0+0.08,y0+0.08,x0+0.66,y0+0.59,z+10,z+11.2,shade(A.roof||A.wall,-0.1));
+    const n=seed%3===2?1:2; for (let i=0;i<n;i++){ const px=x1-0.62-i*0.5, py=y0+0.5+i*0.1;
+      line(P(px+0.05,py+0.3,z),P(px+0.05,py,z+6),'#9AA3AA',0.9); line(P(px+0.38,py+0.3,z),P(px+0.38,py,z+6),'#9AA3AA',0.9);
+      poly([P(px,py+0.32,z+1),P(px+0.42,py+0.32,z+1),P(px+0.42,py,z+6.5),P(px,py,z+6.5)],'#2F4F7F'); { const s=[]; for (let k=1;k<5;k++) s.push([P(px+k*0.084,py+0.32,z+1),P(px+k*0.084,py,z+6.5)]); strokeSegs(s,'#6C8DB8',0.6); }
+      box(px-0.02,py-0.1,px+0.44,py,z+6.5,z+9.5,'#E9ECEF'); } },
+  yard(T,x,y,A,seed,x0,y0,x1,y1,du){ hpBike(du+0.42,y1+0.14,['#E8513E','#3F9FD6','#4C9E44','#F4B21F'][seed%4]); if (seed%2) hpBike(du-0.5,y1+0.18,['#7A5BD6','#2F3B44'][seed%4>1?1:0]); }
+};
+/* 红砖排楼 brownstone: a stoop with iron railings up to a raised front door under a hood, cream stone lintels over the windows,
+   a heavy bracketed cornice under the mansard, a black iron fire escape down the side */
+ART_DECO.brownstone = {
+  mass(vols,main){ main.ownDoor=true; main.doorU=main.x0+(main.x1-main.x0)*0.833; },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, floors=V.floors||1, W=x1-x0, D=y1-y0, nx=Math.max(1,Math.round(W*1.7)), ny=Math.max(1,Math.round(D*1.7)), du=V.doorU, st=A.trim||'#F7EFE3', iron='#2B2B2E';
+    for (let f=0; f<floors; f++){ const z=3+f*fh+fh*0.74+1.4;
+      for (let i=0;i<nx;i++){ const a=x0+W*(i+0.22)/nx, b=x0+W*(i+0.78)/nx; if (f===0 && a<du+0.24 && b>du-0.24) continue; poly(faceY(a-0.06,b+0.06,y1+0.005,z,z+2.2),st); poly(faceY(a-0.06,b+0.06,y1+0.006,z+1.6,z+2.2),shade(st,0.3)); }
+      for (let i=0;i<ny;i++){ const a=y0+D*(i+0.22)/ny, b=y0+D*(i+0.78)/ny; poly(faceX(a-0.06,b+0.06,x1+0.005,z,z+2.2),coolShade(st,-0.2)); } }
+    // cornice with brackets
+    const cc=seed%3===1?st:shade(A.roof,-0.15); box(x0-0.05,y0-0.05,x1+0.05,y1+0.06,H-3.2,H,cc);
+    { const s=[], r=[]; for (let u=x0+0.08; u<x1; u+=0.16) s.push([P(u,y1+0.062,H-5.4),P(u,y1+0.062,H-3.2)]); for (let v=y0+0.08; v<y1; v+=0.16) r.push([P(x1+0.052,v,H-5.4),P(x1+0.052,v,H-3.2)]); strokeSegs(s,shade(cc,-0.2),2); strokeSegs(r,shade(cc,-0.35),2); }
+    // stoop: steps up to a door on the parlour floor, iron railings, a hood over the door
+    const zd=7, sy=y1+0.36, dc=A.door||'#2F4F3F';
+    poly(faceY(du-0.17,du+0.17,y1+0.004,zd,zd+fh+1.5),st); gradPoly(faceY(du-0.12,du+0.12,y1+0.006,zd,zd+fh-2.5),shade(dc,0.12),shade(dc,-0.12));
+    poly(faceY(du-0.1,du+0.1,y1+0.007,zd+fh-2,zd+fh),'#A9D6EA'); disc(...P(du+0.07,y1+0.008,zd+5),0.8,'#F4D27A');
+    box(du-0.21,y1,du+0.21,y1+0.08,zd+fh,zd+fh+1.8,st);
+    for (let i=0;i<6;i++){ const a=y1+(sy-y1)*i/6, b=y1+(sy-y1)*(i+1)/6; box(du-0.16,a,du+0.16,b,0,zd*(1-i/6),'#B9A48C'); }
+    for (const u of [du-0.17,du+0.17]){ line(P(u,sy,6),P(u,y1,zd+6),iron,1.1); line(P(u,sy,0),P(u,sy,6),iron,1.2); const s=[]; for (let k=1;k<6;k++){ const v=sy+(y1-sy)*k/6; s.push([P(u,v,zd*k/6),P(u,v,zd*k/6+6)]); } strokeSegs(s,iron,0.6); disc(...P(u,sy,6.4),1,iron); }
+    // fire escape down the side
+    const ya=y0+D*0.2, yb=y0+D*0.62;
+    for (let f=1; f<floors; f++){ const zb=3+f*fh; box(x1,ya,x1+0.2,yb,zb-0.6,zb,iron);
+      const s=[]; for (let v=ya; v<=yb+0.001; v+=0.07) s.push([P(x1+0.2,v,zb),P(x1+0.2,v,zb+4.6)]); s.push([P(x1+0.2,ya,zb+4.6),P(x1+0.2,yb,zb+4.6)],[P(x1,ya,zb+4.6),P(x1+0.2,ya,zb+4.6)]);
+      if (f<floors-1) s.push([P(x1+0.12,yb-0.04,zb),P(x1+0.12,ya+0.1,zb+fh)],[P(x1+0.17,yb-0.04,zb),P(x1+0.17,ya+0.1,zb+fh)]); strokeSegs(s,iron,0.8); }
+  },
+  yard(T,x,y,A,seed,x0,y0,x1,y1,du){ const c=P(x0+0.2,y1+0.16,0.5); box(x0+0.08,y1+0.08,x0+0.32,y1+0.24,0.5,4,'#4A4A4E'); disc(c[0],c[1]-7,3.4,'#4E9A3E'); disc(c[0]-1,c[1]-8,1.5,FLOWER_COLS[seed%6]); }
+};
+/* 阶梯公寓 stepped condominium: three tiers stepping in all round, each step a planted terrace behind a glass railing with
+   trees, a roof garden and a glass pavilion on top */
+ART_DECO.condo = {
+  mass(vols,main,A,fh){ const F=A.floors, f1=Math.round(F*0.56); main.tiers=[[f1,0],[Math.round(F*0.8),0.24],[F,0.46]];
+    main.floors=f1-(main.z0?1:0); main.H=3+fh*f1; main.roofTop='terrace'; },
+  top(V,A,seed,T){
+    const fh=(A.H-3)/A.floors, rail=(t,s)=>{ const {x0,y0,x1,y1}=t, z=t.H+4, g='rgba(196,232,246,.55)';
+        const tree=c=>{ line([c[0],c[1]],[c[0]+0.4,c[1]-8],'#7A5236',1.1); disc(c[0]+0.4,c[1]-9,3.6,'#4E9A3E'); disc(c[0]-0.6,c[1]-10.4,2,'#6DB858'); };
+        for (let v=y0+0.2;v<y1-0.2;v+=0.4) tree(P(x1-0.12,v,z)); for (let u=x0+0.15;u<x1-0.1;u+=0.36) tree(P(u,y1-0.12,z));
+        poly([P(x0,y1+0.02,z),P(x1+0.02,y1+0.02,z),P(x1+0.02,y1+0.02,z+5),P(x0,y1+0.02,z+5)],g); poly([P(x1+0.02,y1+0.02,z),P(x1+0.02,y0,z),P(x1+0.02,y0,z+5),P(x1+0.02,y1+0.02,z+5)],'rgba(170,212,232,.5)');
+        line(P(x0,y1+0.02,z+5),P(x1+0.02,y1+0.02,z+5),'#FFFFFF',1.1); line(P(x1+0.02,y1+0.02,z+5),P(x1+0.02,y0,z+5),'#EEF4F7',1.1); },
+      T0=V.tiers; let prev=V;
+    for (let k=1;k<T0.length;k++){ const s=T0[k][1], zb=prev.H, t={kind:'tier',x0:V.x0+s,y0:V.y0+s,x1:V.x1-s,y1:V.y1-s,z0:zb,H:3+fh*T0[k][0],floors:T0[k][0]-T0[k-1][0],roof:'flat',roofTop:k<T0.length-1?'terrace':'garden'};
+      drawVolume(t,A,seed,T); rail(prev,s); prev=t; }
+  }
+};
+// a pitched house without its side wing (the deco draws its own front): the wing's depth goes back to the main block
+function adNoWing(vols,main){ for (const k of ['wing','porch']){ const i=vols.findIndex(v=>v.kind===k); if (i>=0){ main.y1=Math.max(main.y1,vols[i].y1); vols.splice(i,1); } } if (main.roof==='gableF') main.roof='gable'; }
+function adDoor(u,y,w,h,col,tr){   // front door with a frame and a fanlight on face 'L' at y
+  poly(faceY(u-w/2-0.03,u+w/2+0.03,y+0.004,3,3+h+2.6),tr); gradPoly(faceY(u-w/2,u+w/2,y+0.006,3,3+h),shade(col,0.12),shade(col,-0.14));
+  poly(faceY(u-w/2,u+w/2,y+0.006,3+h+0.5,3+h+2),'#A9D6EA'); disc(...P(u+w*0.3,y+0.008,3+h*0.45),0.8,'#F4D27A'); box(u-w/2-0.05,y,u+w/2+0.05,y+0.12,0,3,'#D9D2C4');
+}
+/* 双拼小楼 semi-detached pair: one house split down the middle, each half painted by its own owner, a white party-wall pilaster,
+   twin front doors under twin hoods in the middle, a chimney at each end, a mailbox each */
+ART_DECO.duplex = {
+  mass(vols,main){ adNoWing(vols,main); main.ownDoor=true; },
+  skin(V,A,seed){ if (V.kind!=='main') return; const {x0,y0,x1,y1,H}=V, xm=(x0+x1)/2, c2=AD_PAIR[(seed*3+1)%AD_PAIR.length];
+    gradPoly(faceY(xm,x1,y1+0.001,3,H),shade(c2,0.1),shade(c2,-0.06)); gradPoly(faceX(y0,y1,x1+0.001,3,H),coolShade(c2,-0.16),coolShade(c2,-0.3)); },
+  wall(V,A,seed,T,fh){
+    const {x0,y1,H}=V, xm=(x0+V.x1)/2, tr=A.trim||'#FFFFFF', dc=['#7A3B2E','#2F4F3F','#2F4F7F','#B0485A','#F4B21F','#4C9E44'];
+    poly(faceY(xm-0.035,xm+0.035,y1+0.004,3,H+0.5),tr);
+    for (const s of [-1,1]){ const u=xm+s*0.15; adDoor(u,y1,0.17,Math.min(13,fh*0.78),dc[(seed+(s>0?3:0))%6],tr);
+      const z=3+Math.min(13,fh*0.78)+3; poly([P(u-0.15,y1,z),P(u+0.15,y1,z),P(u+0.15,y1+0.2,z-2.6),P(u-0.15,y1+0.2,z-2.6)],shade(A.roof,0.05)); poly([P(u-0.15,y1+0.2,z-2.6),P(u+0.15,y1+0.2,z-2.6),P(u+0.15,y1+0.2,z-3.6),P(u-0.15,y1+0.2,z-3.6)],shade(A.roof,-0.25)); }
+  },
+  roof(V,A){ if (!A.chimney) return; const c=chimneyAt(V,A); chimney(V.x0+V.x1-c.x,c.y,c.z0,c.z1); },
+  yard(T,x,y,A,seed,x0,y0,x1,y1,du){ for (const s of [-1,1]){ const u=du+s*0.32, c=P(u,y+T.h-0.18,0.5); line(c,[c[0],c[1]-7],'#6E5A48',1.2); ctx.fillStyle=s<0?'#2F5FA8':'#D23A3A'; ctx.fillRect(c[0]-2.4,c[1]-10.6,4.8,3.6); disc(c[0],c[1]-10.6,2.4,ctx.fillStyle); } }
+};
+const AD_PAIR=['#F4C9A8','#B9D7EE','#F2BCC6','#C3E2B4','#F7DC8E','#D3C3EE','#F6B9A4','#A9D8D2'];
+/* 联排小楼 terrace of three narrow town houses: each its own pastel colour and door, white pilasters at the party walls, a stone
+   step at each door, chimney stacks on the ridge over the party walls */
+ART_DECO.row = {
+  mass(vols,main){ adNoWing(vols,main); main.plain=true; main.ownDoor=true; },
+  skin(V,A,seed){ if (V.kind!=='main') return; const {x0,y0,x1,y1,H}=V, w=(x1-x0)/3;
+    for (let k=0;k<3;k++){ const c=AD_PAIR[(seed*2+k*3)%AD_PAIR.length]; gradPoly(faceY(x0+w*k,x0+w*(k+1),y1+0.001,3,H),shade(c,0.1),shade(c,-0.06)); if (k===2) gradPoly(faceX(y0,y1,x1+0.001,3,H),coolShade(c,-0.16),coolShade(c,-0.3)); } },
+  wall(V,A,seed,T,fh){
+    const {x0,y0,x1,y1,H}=V, w=(x1-x0)/3, D=y1-y0, floors=V.floors||1, tr=A.trim||'#FFFFFF', dc=['#2F4F3F','#B0485A','#2F4F7F','#F4B21F','#7A3B2E','#4C9E44','#2B2B2E'], ny=Math.max(1,Math.round(D*1.7));
+    for (let k=0;k<3;k++){ const um=x0+w*(k+0.5), left=(k+seed)%2===0, du=um+(left?-0.1:0.1), wu=um+(left?0.12:-0.12);
+      adDoor(du,y1,0.14,Math.min(12,fh*0.75),dc[(seed+k*3)%7],tr); drawWindow('L',y1,wu-0.07,wu+0.07,3+fh*0.28,3+fh*0.74,A,false,0,0);
+      for (let f=1; f<floors; f++) drawWindow('L',y1,um-0.12,um+0.12,3+f*fh+fh*0.22,3+f*fh+fh*0.76,A,vr(seed,f*3+k,51)<0.2,0,(k+seed+f)%3===0?k+2:0);
+      if (k) poly(faceY(x0+w*k-0.03,x0+w*k+0.03,y1+0.004,3,H+0.4),tr); }
+    for (let f=0; f<floors; f++){ if (f) line(P(x1+0.004,y1,3+f*fh),P(x1+0.004,y0,3+f*fh),shade(A.wall,0.05),1.4); for (let i=0;i<ny;i++){ const a=y0+D*(i+0.22)/ny, b=y0+D*(i+0.78)/ny; drawWindow('R',x1,a,b,3+f*fh+fh*0.26,3+f*fh+fh*0.74,A,vr(seed,f+9,i)<0.15,-0.2,0); } }
+  },
+  roof(V,A){ if (V.roof!=='gable' && V.roof!=='hip') return; const w=(V.x1-V.x0)/3, ym=(V.y0+V.y1)/2, z=V.H+(V.rh||12);
+    for (const k of [1,2]){ const u=V.x0+w*k; box(u-0.1,ym-0.12,u+0.1,ym+0.08,z-6,z+5,'#9A5E46'); box(u-0.12,ym-0.14,u+0.12,ym+0.1,z+5,z+6.4,'#6E4636'); for (const d of [-0.05,0.05]){ const c=P(u+d,ym-0.02,z+6.4); ctx.fillStyle='#B36A3E'; ctx.fillRect(c[0]-1,c[1]-3,2,3); } } }
+};
 /* ---- house painters: TYPES[k].art.paint names one of these. st(T,A,x,y,x0,y0,x1,y1,seed) draws the static building on its
    lot (it is cached as a sprite like any art building) and returns {x0,y0,x1,y1,doorU} for the yard in front, or null when it
    draws its own; lv(T,A,x,y,x0,y0,x1,y1,t,seed) draws the moving bits every frame. A is the lot's art (colours already picked
@@ -5547,6 +5941,117 @@ HOUSE_ART.curvetower = {
     return null;
   },
   lv(T,A,x,y,x0,y0,x1,y1,t,seed){ if (!reduceMotion && Math.floor(t*1.3)%2) return; const G=this.geo(T,A,x,y,seed), c=P(G.cx,G.cy,G.top+7); disc(c[0],c[1]-31,2.1,'#FF5A4A'); disc(c[0],c[1]-31,4,'rgba(255,90,74,.25)'); }
+};
+function adPalm(px,py,s,lean){   // palm: a curved ringed trunk, a crown of drooping fronds, coconuts
+  const b=P(px,py,0), h=34*s, top=[b[0]+lean*s,b[1]-h]; ell(b[0]+3,b[1]+1,9*s,3.5*s,'rgba(40,70,30,.18)');
+  ctx.beginPath(); ctx.moveTo(b[0]-2.2*s,b[1]); ctx.quadraticCurveTo(b[0]-1.5*s+lean*0.1*s,b[1]-h*0.55,top[0]-1.2*s,top[1]); ctx.lineTo(top[0]+1.2*s,top[1]); ctx.quadraticCurveTo(b[0]+1.5*s+lean*0.1*s,b[1]-h*0.55,b[0]+2.2*s,b[1]); ctx.fillStyle='#A0805A'; ctx.fill();
+  for (let k=1;k<8;k++){ const q=k/8, cx=b[0]+(top[0]-b[0])*q*q, cy=b[1]-h*q; line([cx-1.8*s,cy],[cx+1.8*s,cy+0.6*s],'#7E6040',0.7*s); }
+  for (let i=0;i<8;i++){ const a=-Math.PI+i*Math.PI/7+(i%2)*0.15, L=(15+(i%3)*3)*s, e=[top[0]+Math.cos(a)*L,top[1]+Math.sin(a)*L*0.45+8*s], m=[top[0]+Math.cos(a)*L*0.55,top[1]-6*s];
+    ctx.beginPath(); ctx.moveTo(top[0],top[1]); ctx.quadraticCurveTo(m[0],m[1]-2*s,e[0],e[1]); ctx.quadraticCurveTo(m[0],m[1]+3*s,top[0],top[1]+1.5*s); ctx.fillStyle=i%2?'#4E9A3E':'#5FAE4A'; ctx.fill(); }
+  disc(top[0]-1.4*s,top[1]+2*s,1.6*s,'#7A5236'); disc(top[0]+1.4*s,top[1]+2.4*s,1.6*s,'#6A4630');
+}
+function adCypress(px,py,s){ const b=P(px,py,0); ell(b[0]+3,b[1]+1,6*s,2.6*s,'rgba(40,70,30,.18)');
+  ctx.beginPath(); ctx.moveTo(b[0],b[1]-1); ctx.quadraticCurveTo(b[0]-8*s,b[1]-14*s,b[0],b[1]-40*s); ctx.quadraticCurveTo(b[0]+8*s,b[1]-14*s,b[0],b[1]-1); ctx.fillStyle='#2F6B3A'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(b[0],b[1]-3); ctx.quadraticCurveTo(b[0]-6.5*s,b[1]-14*s,b[0],b[1]-38*s); ctx.quadraticCurveTo(b[0]-1.5*s,b[1]-16*s,b[0],b[1]-3); ctx.fillStyle='#43884A'; ctx.fill(); }
+function adBalustrade(face,fx,u0,u1,z,h,col){   // white balusters under a rail along a wall face
+  const Q=adQ(face,fx), s=[]; for (let u=u0+0.04;u<u1-0.02;u+=0.06) s.push([Q(u,z),Q(u,z+h)]); strokeSegs(s,col,1.3); line(Q(u0,z+h),Q(u1,z+h),col,1.8); line(Q(u0,z+0.3),Q(u1,z+0.3),shade(col,-0.1),1.2);
+}
+/* 花园别墅 Mediterranean garden villa: a two-storey stucco house under a terracotta hip roof, an arcade of arches on the ground
+   floor, a balustraded balcony and shuttered windows upstairs; a one-storey wing with a roof terrace and a vine pergola; a pool
+   with loungers and a parasol, palms and cypresses */
+HOUSE_ART.villa = {
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const wall=A.wall, Rf=A.roof, tr=A.trim||'#FFFFFF', H=A.H, fh=(H-2)/2, n=seed%3===2?4:3, wa={...A,shutters:['#2F6B5A','#3F6FB5','#7A3B2E','#4F6E58','#2F5E7A'][seed%5]};
+    const mx0=x+0.42, my0=y+0.34, mx1=x+2.12, my1=y+1.62, xm=(mx0+mx1)/2, a0=mx0+0.14, aw=(mx1-mx0-0.28)/n, door=Math.floor(n/2), du=a0+aw*(door+0.5);
+    adCypress(x+0.22,y+0.42,0.9); if (seed%2) adCypress(x+0.5,y+0.2,0.75);
+    // main block
+    box(mx0-0.04,my0-0.04,mx1+0.04,my1+0.04,0,2,'#D9CDB6');
+    gradPoly(faceY(mx0,mx1,my1,2,H),shade(wall,0.06),shade(wall,-0.05)); gradPoly(faceX(my0,my1,mx1,2,H),coolShade(wall,-0.12),coolShade(wall,-0.26));
+    line(P(mx1,my1,2),P(mx1,my1,H),'rgba(255,255,255,.55)',1); line(P(mx0,my1,2),P(mx0,my1,H),'rgba(40,35,30,.2)',1);
+    poly(faceY(mx0,mx1,my1+0.003,2+fh-0.6,2+fh+0.8),shade(wall,-0.06)); poly(faceX(my0,my1,mx1+0.003,2+fh-0.6,2+fh+0.8),coolShade(wall,-0.3));
+    // arcade: arches open into a shaded loggia; the door in the middle one, french windows in the others
+    for (let i=0;i<n;i++){ const uc=a0+aw*(i+0.5), rw=aw*0.36, zt=2+fh*0.84; rrArchF('L',my1+0.003,uc,rw+0.035,2,zt+1.2,tr); rrArchF('L',my1+0.005,uc,rw,2,zt,shade(wall,-0.42));
+      if (i===door){ gradPoly(faceY(uc-rw*0.62,uc+rw*0.62,my1+0.006,2,2+fh*0.6),'#8A5A36','#5E3C22'); disc(...P(uc+rw*0.4,my1+0.007,2+fh*0.3),0.8,'#F4D27A'); }
+      else { gradPoly(faceY(uc-rw*0.6,uc+rw*0.6,my1+0.006,2,2+fh*0.62),vr(seed,i,31)<0.3?'#FFE7A6':'#A9D6EA','#7FB2CB'); line(P(uc,my1+0.007,2),P(uc,my1+0.007,2+fh*0.62),tr,0.8); } }
+    for (const k of [0.25,0.75]){ const v=my0+(my1-my0)*k; rrWinF('R',mx1+0.003,v,0.13,4,2+fh*0.78,'#9CC8DC',shade(tr,-0.15)); drawWindow('R',mx1,v-0.12,v+0.12,2+fh*1.24,2+fh*1.76,wa,vr(seed,k*10,33)<0.2,-0.2,0); }
+    // upstairs: shuttered windows, a balcony with a balustrade and pots of geraniums in the middle
+    for (let i=0;i<n;i++){ const uc=a0+aw*(i+0.5); drawWindow('L',my1,uc-aw*0.2,uc+aw*0.2,2+fh*1.22,2+fh*1.8,wa,vr(seed,i,35)<0.2,0,0); }
+    const ba=du-aw*0.48, bb=du+aw*0.48, zb=2+fh; box(ba,my1,bb,my1+0.2,zb-1,zb+0.6,'#F2EEE6'); adBalustrade('L',my1+0.2,ba,bb,zb+0.6,5,'#FFFFFF');
+    for (const u of [ba+0.06,bb-0.06]){ const c=P(u,my1+0.12,zb+0.6); ctx.fillStyle='#B36A3E'; ctx.fillRect(c[0]-1.8,c[1]-2.6,3.6,2.6); hpBlooms(c[0],c[1]-4.4,3,1.6,5,seed+(u>du?1:0),['#E8313E','#F06C9B']); }
+    // cornice and terracotta hip roof, a chimney
+    box(mx0-0.07,my0-0.07,mx1+0.07,my1+0.07,H-1.4,H,'#F4EFE6');
+    hipRoof(mx0-0.02,my0-0.02,mx1+0.02,my1+0.02,H,A.roofH||17,Rf,0.12,0.75); chimney(mx0+0.42,my0+0.42,H+8,H+19);
+    // wing: one storey, a big arched window, a roof terrace with a balustrade and a vine pergola
+    const wx0=mx1, wx1=x+2.8, wy0=y+0.62, wy1=y+1.48, wH=21;
+    box(wx0,wy0-0.02,wx1+0.02,wy1+0.02,0,2,'#D9CDB6'); gradPoly(faceY(wx0,wx1,wy1,2,wH),shade(wall,0.06),shade(wall,-0.05)); gradPoly(faceX(wy0,wy1,wx1,2,wH),coolShade(wall,-0.12),coolShade(wall,-0.26));
+    rrWinF('L',wy1+0.003,(wx0+wx1)/2,0.17,3,16,'#9CC8DC',tr); rrWinF('R',wx1+0.003,(wy0+wy1)/2,0.2,3,16,'#9CC8DC',shade(tr,-0.15));
+    box(wx0-0.02,wy0-0.04,wx1+0.04,wy1+0.04,wH,wH+1.2,'#F4EFE6');
+    if (seed%2) hipRoof(wx0-0.02,wy0-0.02,wx1+0.02,wy1+0.02,wH+1.2,10,Rf,0.08,1); else { poly(topQ(wx0,wy0,wx1,wy1,wH+1.25),'#E3D6C2');
+    for (const [u,v] of [[wx0+0.08,wy0+0.08],[wx1-0.08,wy0+0.08],[wx1-0.08,wy1-0.08],[wx0+0.08,wy1-0.08]]) box(u-0.025,v-0.025,u+0.025,v+0.025,wH+1.2,wH+13,'#8A6A4A');
+    { const s=[]; for (let u=wx0+0.04;u<wx1;u+=0.09) s.push([P(u,wy0+0.04,wH+13),P(u,wy1-0.04,wH+13)]); strokeSegs(s,'#9A7A55',1.1); line(P(wx0+0.04,wy1-0.08,wH+13),P(wx1-0.04,wy1-0.08,wH+13),'#7A5A3A',1.4); line(P(wx1-0.08,wy0+0.04,wH+13),P(wx1-0.08,wy1-0.04,wH+13),'#7A5A3A',1.4); }
+    hpBlooms(...P(wx1-0.1,(wy0+wy1)/2,wH+13),10,4,14,seed,['#6DB858','#4E9A3E','#9C5BB8']); hpBlooms(...P((wx0+wx1)/2,wy1-0.1,wH+13),10,4,12,seed+2,['#6DB858','#4E9A3E','#9C5BB8']);
+    adBalustrade('L',wy1+0.03,wx0,wx1+0.03,wH+1.2,4.4,'#FFFFFF'); adBalustrade('R',wx1+0.03,wy0,wy1+0.03,wH+1.2,4.4,'#F2F2F2'); }
+    // pool, deck, loungers, parasol
+    const p0=x+1.62, p1=x+2.66, q0=y+1.96, q1=y+2.62;
+    poly(topQ(p0-0.14,q0-0.1,p1+0.08,q1+0.08,0.55),'#EDE5D4'); poly(topQ(p0,q0,p1,q1,0.6),'#4FA9D6'); poly(topQ(p0+0.03,q0+0.03,p1-0.03,q1-0.03,0.62),'#6CC3E8');
+    line(P(p0+0.2,q0+0.25,0.65),P(p0+0.5,q0+0.2,0.65),'rgba(255,255,255,.75)',1); line(P(p0+0.55,q0+0.45,0.65),P(p0+0.8,q0+0.4,0.65),'rgba(255,255,255,.6)',1);
+    for (const v of [q0+0.12,q0+0.42]){ const u=p0-0.1; box(u-0.05,v-0.08,u+0.05,v+0.08,0.6,1.8,'#FFFFFF'); poly([P(u-0.05,v-0.08,1.8),P(u+0.05,v-0.08,1.8),P(u+0.05,v-0.04,5),P(u-0.05,v-0.04,5)],'#F4F1EA'); }
+    { const c=P(p0-0.14,q1-0.02,0.6), pc=['#E8513E','#3F7FA8','#F4B21F','#4C9E44'][seed%4]; line(c,[c[0],c[1]-16],'#8C7B66',1.1); ell(c[0],c[1]-16,10,4,pc); ell(c[0],c[1]-16.8,10,3.2,'#FFFFFF'); ell(c[0],c[1]-17.2,10,2.6,pc); }
+    adPalm(x+0.3,y+2.4,0.95,5); if (seed%3===0) adPalm(x+2.86,y+1.7,0.8,-4);
+    return {x0:mx0,y0:my0,x1:mx1,y1:my1,doorU:du};
+  }
+};
+/* 庄园大宅 country manor: a symmetrical two-storey house with a columned portico and pediment over the door, shuttered windows,
+   dormers and a chimney at each end of the hip roof, low wings either side; a gravel sweep round a fountain, clipped yews, hedges */
+HOUSE_ART.mansion = {
+  st(T,A,x,y,x0,y0,x1,y1,seed){
+    const wall=A.wall, Rf=A.roof, tr=A.trim||'#FFFFFF', H=A.H, fh=(H-2)/2, wa={...A,shutters:A.shutters}, col='#F7F3EA', gable=seed%3===1;
+    const mx0=x+0.62, mx1=x+2.38, my0=y+0.42, my1=y+1.5, xm=(mx0+mx1)/2;
+    const walls=(a,b,c,d,z0,z1)=>{ gradPoly(faceY(a,b,d,z0,z1),shade(wall,0.06),shade(wall,-0.05)); gradPoly(faceX(c,d,b,z0,z1),coolShade(wall,-0.12),coolShade(wall,-0.26)); line(P(b,d,z0),P(b,d,z1),'rgba(255,255,255,.5)',1); };
+    // gravel sweep and fountain
+    { const g=[]; for (let i=0;i<24;i++){ const a=i/24*Math.PI*2; g.push(P(xm+Math.cos(a)*0.72,y+2.36+Math.sin(a)*0.46,0.5)); } poly(g,'#E4D9C3'); }
+    poly(topQ(xm-0.28,my1,xm+0.28,y+2.0,0.52),'#E4D9C3');
+    drawTree(x+0.3,y+0.3,0.85,'#4E8F3E','#6DAE52');
+    // wings (left one first), then the main block
+    const wing=(a,b)=>{ const c=y+0.62, d=y+1.36, h=26; box(a,c-0.02,b,d+0.02,0,2,'#CFC3AE'); walls(a,b,c,d,2,h); drawWindow('L',d,(a+b)/2-0.09,(a+b)/2+0.09,7,18,wa,false,0,seed%2?3:0); drawWindow('R',b,(c+d)/2-0.1,(c+d)/2+0.1,7,18,wa,false,-0.2,0); box(a-0.03,c-0.03,b+0.03,d+0.03,h-1.2,h,'#F4EFE6'); hipRoof(a,c,b,d,h,11,Rf,0.08,1); };
+    wing(x+0.24,mx0);
+    box(mx0-0.04,my0-0.04,mx1+0.04,my1+0.04,0,2,'#CFC3AE'); walls(mx0,mx1,my0,my1,2,H);
+    poly(faceY(mx0,mx1,my1+0.003,2+fh-0.6,2+fh+0.8),shade(wall,-0.07)); poly(faceX(my0,my1,mx1+0.003,2+fh-0.6,2+fh+0.8),coolShade(wall,-0.3));
+    for (const [a,b] of [[mx0-0.01,mx0+0.08],[mx1-0.08,mx1+0.01]]) poly(faceY(a,b,my1+0.004,2,H),shade(wall,0.14));
+    const us=[mx0+0.24,mx0+0.56,mx1-0.56,mx1-0.24];
+    for (let f=0;f<2;f++){ const zb=2+fh*f; for (const u of us) drawWindow('L',my1,u-0.1,u+0.1,zb+fh*(f?0.22:0.16),zb+fh*0.8,wa,vr(seed,f*5+u*9,41)<0.18,0,f&&seed%2?2:0);
+      for (const k of [0.25,0.5,0.75]) drawWindow('R',mx1,my0+(my1-my0)*k-0.09,my0+(my1-my0)*k+0.09,zb+fh*0.2,zb+fh*0.8,wa,vr(seed,f*7+k*9,43)<0.18,-0.2,0); }
+    // door with a fanlight, steps
+    poly(faceY(xm-0.17,xm+0.17,my1+0.004,2,2+fh*0.82),tr); gradPoly(faceY(xm-0.12,xm+0.12,my1+0.006,2,2+fh*0.62),shade(A.door||'#2F4F3F',0.1),shade(A.door||'#2F4F3F',-0.12));
+    rrArchF('L',my1+0.006,xm,0.12,2+fh*0.62,2+fh*0.78,'#A9D6EA');
+    box(xm-0.56,my1,xm+0.56,my1+0.46,0,1.2,'#E2DACB'); box(xm-0.5,my1,xm+0.5,my1+0.34,1.2,2.2,'#ECE6DA');
+    // eaves, roof, dormers, chimneys
+    box(mx0-0.07,my0-0.07,mx1+0.07,my1+0.07,H-1.6,H,'#F4EFE6');
+    if (gable){ const rh=18, ym=(my0+my1)/2; poly([P(mx0-0.08,my0-0.08,H),P(mx1+0.08,my0-0.08,H),P(mx1+0.08,ym,H+rh),P(mx0-0.08,ym,H+rh)],shade(Rf,0.22)); poly([P(mx1,my0,H),P(mx1,my1,H),P(mx1,ym,H+rh)],coolShade(wall,-0.24));
+      line(P(mx1+0.004,my0,H),P(mx1+0.004,ym,H+rh),tr,1.3); line(P(mx1+0.004,my1,H),P(mx1+0.004,ym,H+rh),tr,1.3); disc(...P(mx1+0.006,ym,H+rh*0.42),2.2,'#A9DCEF');
+      roofFace(P(mx0-0.08,my1+0.08,H),P(mx1+0.08,my1+0.08,H),P(mx1+0.08,ym,H+rh),P(mx0-0.08,ym,H+rh),shade(Rf,0.06),shade(Rf,-0.1),shade(Rf,-0.2),5); line(P(mx0-0.08,ym,H+rh),P(mx1+0.08,ym,H+rh),shade(Rf,0.4),2); }
+    else hipRoof(mx0,my0,mx1,my1,H,19,Rf,0.08,0.7);
+    for (const u of [mx0+0.42,mx1-0.42]) dormer(u,my1-0.24,H+8,wall,Rf,'L');
+    chimney(mx0+0.18,(my0+my1)/2,H+6,H+26); chimney(mx1-0.18,(my0+my1)/2,H+6,H+26);
+    wing(mx1,x+2.78);
+    // portico: four columns, an entablature and a pediment
+    const pa=xm-0.46, pb=xm+0.46, py=my1+0.3, ze=H-5;
+    for (let i=0;i<4;i++){ const u=pa+0.06+i*(pb-pa-0.12)/3; box(u-0.05,py-0.07,u+0.05,py+0.03,2.2,3.4,col); snCyl(u,py-0.02,0.04,0.035,3.4,ze-1,col,false); box(u-0.05,py-0.07,u+0.05,py+0.03,ze-1.4,ze,col); }
+    box(pa-0.04,my1,pb+0.04,py+0.04,ze,ze+3.4,col); line(P(pa-0.04,py+0.042,ze+3.4),P(pb+0.04,py+0.042,ze+3.4),'#FFFFFF',1);
+    poly([P(pa-0.06,py+0.04,ze+3.4),P(pb+0.06,py+0.04,ze+3.4),P(xm,py+0.04,ze+15)],col); poly([P(pa+0.08,py+0.042,ze+4.6),P(pb-0.08,py+0.042,ze+4.6),P(xm,py+0.042,ze+12.6)],shade(col,-0.08));
+    disc(...P(xm,py+0.044,ze+7.8),2.2,shade(col,-0.18));
+    poly([P(pb+0.06,py+0.04,ze+3.4),P(pb+0.06,my1,ze+3.4),P(xm,my1,ze+15),P(xm,py+0.04,ze+15)],shade(Rf,-0.1));
+    // fountain, clipped yews, hedges along the front edges
+    const fc=[xm,y+2.36]; snCyl(fc[0],fc[1],0.3,0.3,0.5,3.2,'#CFC9BC',false); ell(...P(fc[0],fc[1],3.2),0.3*SN_K,0.15*SN_K,'#DDD8CC');
+    if (seed%4===3){ ell(...P(fc[0],fc[1],3.3),0.26*SN_K,0.13*SN_K,'#5E8F3E'); { const q=P(fc[0],fc[1],3.3); for (let i=0;i<14;i++){ const a=i/14*Math.PI*2; disc(q[0]+Math.cos(a)*7,q[1]+Math.sin(a)*3.4,1.5,FLOWER_COLS[i%6]); } } const q=P(fc[0],fc[1],3.3); line(q,[q[0],q[1]-6],'#7A5236',1.4); disc(q[0],q[1]-11,6,'#3E8A48'); disc(q[0]-2,q[1]-13,2.6,'#5FAE4A'); }
+    else { ell(...P(fc[0],fc[1],3.3),0.25*SN_K,0.125*SN_K,'#6FB7DC');
+    snCyl(fc[0],fc[1],0.04,0.04,3.3,10,'#CFC9BC',false); ell(...P(fc[0],fc[1],10),5,2.2,'#DDD8CC'); { const c=P(fc[0],fc[1],10); for (const d of [-1,1]){ ctx.beginPath(); ctx.moveTo(c[0],c[1]-2); ctx.quadraticCurveTo(c[0]+d*5,c[1]-8,c[0]+d*8,c[1]+7); ctx.strokeStyle='rgba(200,234,250,.9)'; ctx.lineWidth=1.2; ctx.stroke(); } } }
+    for (const u of [xm-0.62,xm+0.62]){ const c=P(u,my1+0.3,0.5); box(u-0.06,my1+0.24,u+0.06,my1+0.36,0.5,3.4,'#B36A3E'); poly([[c[0]-4,c[1]-3],[c[0]+4,c[1]-3],[c[0],c[1]-18]],'#2F6B3A'); poly([[c[0]-4,c[1]-3],[c[0],c[1]-3],[c[0],c[1]-18]],'#3E8A48'); }
+    const hedge=(a,b,c,d)=>{ box(a,c,b,d,0.5,4.6,'#3F8A3F'); poly(topQ(a,c,b,d,4.7),'#5FA84A'); };
+    hedge(x+0.08,xm-0.5,y+2.82,y+2.94); hedge(xm+0.5,x+2.92,y+2.82,y+2.94); hedge(x+2.8,x+2.92,y+1.6,y+2.82);
+    drawBush(x+0.3,y+1.85,0.8); drawBush(x+2.7,y+1.55,0.7);
+    return null;
+  }
 };
 function drawArt(T0, x, y, t, seed, live, stars){
   const T=T0.art && (seed || stars>1) ? {...T0, art:artVariant(T0,seed,stars)} : T0, A=T.art, m=A.m ?? 0.17;
