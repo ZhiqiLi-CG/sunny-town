@@ -19,7 +19,7 @@ await serveGame(port(8862), { hook: HOOK });
 const browser = await launch();
 const pg = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage();
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:${port(8862)}/'); await pg.waitForFunction(() => window.__v);
+await pg.goto(`http://localhost:${port(8862)}/`); await pg.waitForFunction(() => window.__v);
 const only = process.argv.slice(2);
 const groups = await pg.evaluate((only) => {
   const T = __v.TYPES, out = {};

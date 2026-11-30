@@ -249,6 +249,9 @@ h3{font-family:var(--f-display);font-weight:400;font-size:18px;margin:14px 0 8px
 .fbk button.on{background:var(--leaf);color:#fff}
 .fbt{width:100%;min-height:120px;resize:vertical;border:2px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:14px;background:#fff;color:var(--ink)}
 .fbc{width:100%;margin:8px 0}
+.reg{width:100%;text-align:left;background:var(--panel2);border-radius:16px;padding:12px 12px 8px;display:grid;gap:6px}
+.reg b{font-size:15px;color:var(--leaf-d)} .reg p{margin:0;font-size:13px;color:var(--muted);line-height:1.5}
+.reg .frm{display:flex;gap:6px} .reg .inp{flex:1;min-width:0} .reg .lnk{justify-self:start;padding:2px 0}
 .npc{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:8px;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:800;vertical-align:1px}
 </style>
 </head>
@@ -6477,7 +6480,8 @@ function addXP(n){
 function onLevelUp(l){
   const bonus=50*l; S.coins+=bonus; S.tickets++; S.energy=Math.max(S.energy,maxEnergy());
   const un=[...Object.values(TYPES).filter(T=>T.lv===l).map(T=>T.name), ...Object.values(CROPS).filter(C=>C.lv===l).map(C=>C.name)];
-  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币和 1 张抽奖券，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}<button class="btn" data-act="closeModal">继续经营</button>`);
+  const remind=regRemind(l); if (remind) S.regAsk=(S.regAsk||0)+1;
+  showModal(`<div class="lvb">${l}</div><div class="big">升级啦</div><p>奖励 <b>${bonus}</b> 金币和 1 张抽奖券，体力已回满。</p>${un.length?`<p>新解锁：<b>${un.join('、')}</b></p>`:''}${remind?regBlock():''}<button class="btn${remind?' soft':''}" data-act="closeModal">继续经营</button>`);
   burst();
 }
 function addEnergy(n){ S.energy = Math.max(S.energy, Math.min(S.energy+n, maxEnergy()*2)); }
@@ -7272,6 +7276,36 @@ function statLine(k){
 function encodeSave(){ const b=new TextEncoder().encode(JSON.stringify(S)); let s=''; for (let i=0;i<b.length;i+=8192) s+=String.fromCharCode.apply(null,b.subarray(i,i+8192)); return btoa(s); }
 function decodeSave(txt){ const bin=atob(txt.trim()); return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin,c=>c.charCodeAt(0)))); }
 
+/* ================= welcome and sign-up ================= */
+// The first visit offers to register (bind an email to the guest account), to log in to a town made elsewhere,
+// or to just start playing; guests who skip are reminded once at level 5 and once at level 10 (inside the level-up window).
+function welcomeModal(){
+  const reg = NET.configured() ? `<div class="reg"><b>注册一下，小镇不会丢</b><p>不注册也能玩，但进度只存在这台设备上。留个邮箱，换手机、清理浏览器都能找回小镇和好友。</p>
+    <div class="frm"><input class="inp" id="regEmail" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="regBind">注册</button></div>
+    <button class="lnk" data-act="regLogin">在别的设备上注册过？用邮箱登录</button></div>` : '';
+  showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。跟着左上角的任务一步步来就好。</p>${reg}
+    <div class="gpick"><button class="btn${reg?' soft':''}" data-act="closeModal">${reg?'先玩一会儿':'开始经营'}</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div>`);
+}
+function loginModal(){
+  showModal(`<div class="big">用邮箱登录</div><p>输入注册时用的邮箱，我们会发一封登录邮件。在这台设备上点开邮件里的链接，就能接着玩那座小镇。</p>
+    <div class="frm"><input class="inp" id="regEmail" type="email" placeholder="注册过的邮箱" autocomplete="email"><button class="btn" data-act="regSendLogin">发送登录邮件</button></div>
+    <div class="gpick"><button class="btn soft" data-act="regBack">返回</button><button class="btn soft" data-act="closeModal">先玩新小镇</button></div>`);
+}
+const regBlock = () => `<div class="reg"><b>注册一下，小镇不会丢</b><p>你的小镇已经 ${S.level} 级了，现在还是游客身份。留个邮箱，换手机也能找回它。</p>
+  <div class="frm"><input class="inp" id="regEmail" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="regBind">注册</button></div></div>`;
+const regRemind = l => (l===5 || l===10) && NET.isGuest() && !(NET.user && NET.user.new_email) && (S.regAsk||0)<2;
+async function regAct(kind, btn){
+  const el=$('regEmail'), email=el?el.value:'';
+  if (btn){ btn.disabled=true; }
+  const ok = kind==='bind' ? await NET.bindEmail(email) : await NET.emailLogin(email);
+  if (btn && btn.isConnected) btn.disabled=false;
+  if (!ok) return;
+  const em=esc(String(email).trim());
+  showModal(kind==='bind'
+    ? `<div class="big">快好了</div><p>确认邮件已发到 <b>${em}</b>。点开邮件里的链接，注册就完成了。</p><p class="note">没收到的话看看垃圾邮件，也可以之后在「设置」里重发。</p><button class="btn" data-act="closeModal">开始经营</button>`
+    : `<div class="big">去收邮件吧</div><p>登录邮件已发到 <b>${em}</b>。在这台设备上点开邮件里的链接，就会读取你的小镇。</p><button class="btn soft" data-act="closeModal">好的</button>`);
+}
+
 /* ================= feedback ================= */
 const FB_KEY='sunnytown.feedback', FB_KINDS=[['idea','玩法建议'],['bug','遇到问题'],['art','画面'],['other','其他']];
 const FB_HINT={idea:'比如：想要一种……的建筑；某个玩法太慢或太难了', bug:'在哪里、做了什么、结果怎样？比如：点码头卸货以后货物没有增加', art:'哪座建筑或哪个界面看着别扭？哪里可以更好看？', other:'想说什么都可以'};
@@ -7684,16 +7718,22 @@ const NET = {
     catch(e){ toast(this.errText(e)); }
   },
   redirect(){ return location.origin+location.pathname; },
+  // a guest = signed in anonymously, no email bound yet (or the confirmation mail not clicked)
+  isGuest(){ return this.on && !!this.user && !this.user.email; },
+  async ready(ms){ const t=Date.now()+(ms||10000); if (this.configured() && !this.on && this.state!=='connecting') this.boot();
+    while (!this.on && this.configured() && Date.now()<t) await new Promise(r=>setTimeout(r,200)); return this.on; },
   async bindEmail(email){
-    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return; }
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return false; }
+    if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
     const {error}=await this.sb.auth.updateUser({email},{emailRedirectTo:this.redirect()});
-    if (error){ toast(/already|registered|exists/i.test(error.message)?'这个邮箱已经绑定过别的小镇了':'发送失败，稍后再试'); return; }
-    toast('确认邮件已发出，点邮件里的链接就绑定好了'); this.refresh();
+    if (error){ toast(/already|registered|exists/i.test(error.message)?'这个邮箱已经注册过别的小镇了，可以用它登录':'发送失败，稍后再试'); return false; }
+    toast('确认邮件已发出，点邮件里的链接就注册好了'); this.refresh(); return true;
   },
   async emailLogin(email){
-    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return; }
+    email=String(email||'').trim(); if (!/^\S+@\S+\.\S+$/.test(email)){ toast('邮箱格式不对'); return false; }
+    if (!await this.ready()){ toast('联机服务还没连上，稍后再试'); return false; }
     const {error}=await this.sb.auth.signInWithOtp({email, options:{shouldCreateUser:false, emailRedirectTo:this.redirect()}});
-    toast(error?'这个邮箱还没有绑定过小镇':'登录链接已发到邮箱，请在这台设备上打开它');
+    toast(error?'这个邮箱还没有注册过小镇':'登录链接已发到邮箱，请在这台设备上打开它'); return !error;
   },
 
   statusHTML(){
@@ -7731,7 +7771,7 @@ const NET = {
     if (u.email) h+=`<p class="note">已绑定邮箱 ${esc(u.email)}。在别的设备上用这个邮箱登录，就能接着玩这座小镇。</p>`;
     else {
       h+=u.new_email ? `<p class="note">确认邮件已发到 ${esc(u.new_email)}，点邮件里的链接完成绑定。</p>`
-        : `<p class="note">现在是游客身份，账号只存在这个浏览器里。绑定邮箱后，换设备、清理浏览器都能找回小镇和好友。</p>`;
+        : `<p class="note">现在是游客身份，账号只存在这个浏览器里。用邮箱注册后，换设备、清理浏览器都能找回小镇和好友。</p>`;
       h+=`<div class="frm"><input class="inp" id="emBind" type="email" placeholder="你的邮箱" autocomplete="email"><button class="btn" data-act="bindEmail">绑定邮箱</button></div>
         <p class="note">在别的设备上绑定过邮箱？用它登录：</p><div class="frm"><input class="inp" id="emLogin" type="email" placeholder="绑定过的邮箱" autocomplete="email"><button class="btn soft" data-act="emailLogin">发送登录链接</button></div>`;
     }
@@ -7772,6 +7812,10 @@ document.addEventListener('click',e=>{
     case 'closeModal': return closeModal();
     case 'redeem': return redeemSet(d.v);
     case 'luckyDraw': return luckyDraw(d.v);
+    case 'regBind': return regAct('bind', b);
+    case 'regSendLogin': return regAct('login', b);
+    case 'regLogin': return loginModal();
+    case 'regBack': return welcomeModal();
     case 'fbKind': fbKind=d.v; return renderSheet();
     case 'sendFb': return sendFeedback(b);
     case 'openFb': closeModal(); return openSheet('feedback');
@@ -7864,7 +7908,7 @@ function start(){
   S = migrate(load());
   resize(); cam.z = W<600 ? 0.72 : 1;
   bootWorld(); dailyGifts(); resetNbDay(); wheelBadge();
-  if (!S.welcomed){ S.welcomed=true; touch(); showModal(`<div class="big">晴天小镇</div><p>你是这座小镇的新镇长。修路、盖房、种地、开店，把它建成五星小镇。</p><p>跟着左上角的任务一步步来就好。不会玩的话，右下角的「玩法」按钮随时能打开指南。</p><div class="gpick"><button class="btn" data-act="closeModal">开始经营</button><button class="btn soft" data-act="openGuide">先看看怎么玩</button></div>`); }
+  if (!S.welcomed){ S.welcomed=true; touch(); welcomeModal(); }
   else if (wheelReady() && S.wheel.shown!==dayKey()) setTimeout(()=>{ if ($('modal').hidden && wheelReady()) openWheel(); }, 900);   // the day's first visit
   window.addEventListener('resize',resize);
   if (window.ResizeObserver) new ResizeObserver(()=>document.documentElement.style.setProperty('--hud-h',$('hud').offsetHeight+'px')).observe($('hud'));

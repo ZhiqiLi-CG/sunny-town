@@ -163,6 +163,30 @@ await dock(M.pg,'friends'); await M.pg.waitForTimeout(300);
 ok(await ev(M.pg, () => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#sheetBody .row')].every(r => r.scrollWidth <= r.clientWidth + 1)), 'mobile: no horizontal overflow');
 await M.pg.screenshot({ path: SHOT + '/e2e_mobile.png' });
 
+// first visit: the welcome window offers to register, to log in, or to play as a guest first
+const G = await player('G');
+ok(await G.pg.isVisible('#modal #regEmail') && await G.pg.isVisible('#modal [data-act=regLogin]') && await G.pg.isVisible('#modal [data-act=closeModal]'), 'welcome offers register / log in / play first');
+await G.pg.screenshot({ path: SHOT + '/e2e_welcome.png' });
+await G.pg.fill('#regEmail', 'not-an-email'); await G.pg.click('[data-act=regBind]');
+ok((await lastToast(G.pg)).includes('邮箱格式不对') && await G.pg.isVisible('#modal #regEmail'), 'a bad email is refused, the window stays');
+await G.pg.fill('#regEmail', 'g@example.com'); await G.pg.click('[data-act=regBind]');
+await G.pg.waitForFunction(() => document.querySelector('#modal').textContent.includes('确认邮件已发到'));
+ok(JSON.stringify(await ev(G.pg, () => window.__lastAuth)) === '["updateUser","g@example.com"]', 'register binds the email to the guest account');
+await G.pg.click('#modal [data-act=closeModal]');
+await ev(G.pg, () => { __d.S.welcomed = false; }); await G.pg.reload(); await G.pg.waitForFunction(() => window.__d && __d.NET.on);
+await G.pg.click('#modal [data-act=regLogin]');
+ok(await G.pg.isVisible('#modal [data-act=regSendLogin]'), 'log-in view');
+await G.pg.fill('#regEmail', 'old@example.com'); await G.pg.click('[data-act=regSendLogin]');
+await G.pg.waitForFunction(() => document.querySelector('#modal').textContent.includes('登录邮件已发到'));
+ok(JSON.stringify(await ev(G.pg, () => window.__lastAuth)) === '["otp","old@example.com"]', 'log in sends a magic link');
+await G.pg.click('#modal [data-act=closeModal]');
+// a guest who skipped is reminded inside the level-5 window, once
+const lv5 = await ev(G.pg, () => { const S = __d.S; S.level = 4; S.xp = 0; __d.addXP(__d.xpNeed(4)); return { lv: S.level, reg: !!document.querySelector('#modal .reg #regEmail'), asked: S.regAsk }; });
+ok(lv5.lv === 5 && lv5.reg && lv5.asked === 1, 'level 5 reminds a guest to register: ' + JSON.stringify(lv5));
+const lv6 = await ev(G.pg, () => { __d.closeModal(); __d.addXP(__d.xpNeed(5)); return !!document.querySelector('#modal .reg'); });
+ok(!lv6, 'no reminder at level 6');
+await G.ctx.close();
+
 // ---------- shipped build: no config, service worker, offline ----------
 const R = await player('R', { url: base + '/real/', noWait: true });
 await R.pg.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller || false, null, { timeout: 15000 }).catch(() => {});

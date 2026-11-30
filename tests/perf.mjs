@@ -8,7 +8,7 @@ await serveGame(port(8870), { hook: HOOK });
 const browser = await launch(); const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const day0 = new Date(2026, 11, 1).getTime();
 await ctx.addInitScript(`(()=>{ const rn=Date.now.bind(Date); let off=0; Date.now=()=>rn()+off; window.__setTime=t=>{ off=t-rn(); }; })();`);
-const pg = await ctx.newPage(); await pg.goto('http://localhost:${port(8870)}/'); await pg.waitForFunction(() => window.__g && __g.S);
+const pg = await ctx.newPage(); await pg.goto(`http://localhost:${port(8870)}/`); await pg.waitForFunction(() => window.__g && __g.S);
 await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
 const sessions = [8, 10, 12, 14, 16, 18, 20, 22].map(h => [h * 60, 15]);
 for (let d = 0; d < DAYS; d++) for (let i = 0; i < sessions.length; i++) {

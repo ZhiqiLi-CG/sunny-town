@@ -25,7 +25,7 @@ await ctx.addInitScript(`(()=>{ let vt=${day0 + 8 * 3600000 - 60000}, pt=0, manu
     const c=cbs; cbs=[]; for (const f of c) f(pt); };
 })();`);
 const pg = await ctx.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:${port(8880)}/'); await pg.waitForFunction(() => window.__g && __g.S);
+await pg.goto(`http://localhost:${port(8880)}/`); await pg.waitForFunction(() => window.__g && __g.S);
 await pg.evaluate(() => __g.closeModal()); await pg.addScriptTag({ path: new URL('./playtest/bot.js', import.meta.url).pathname });
 const ev = (f, a) => pg.evaluate(f, a);
 

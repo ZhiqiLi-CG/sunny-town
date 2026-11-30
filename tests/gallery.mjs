@@ -8,7 +8,7 @@ await serveGame(port(8860), { hook: HOOK });
 const browser = await launch();
 const pg = await (await browser.newContext({ viewport: { width: 1400, height: 860 } })).newPage();
 const errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('http://localhost:${port(8860)}/'); await pg.waitForFunction(() => window.__g && __g.S);
+await pg.goto(`http://localhost:${port(8860)}/`); await pg.waitForFunction(() => window.__g && __g.S);
 const groups = await pg.evaluate(() => {
   __g.closeModal(); const S = __g.S, T = __g.TYPES;
   S.owned = S.owned.map(() => true); S.level = 30;
