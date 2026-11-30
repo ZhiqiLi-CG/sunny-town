@@ -346,6 +346,21 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
 .ava.alert{position:relative}
 .ava.alert::after{content:'!';position:absolute;right:-3px;top:-3px;width:17px;height:17px;border-radius:50%;background:var(--brick);border:2px solid #fff;color:#fff;font:900 11px/13px var(--f-body);text-align:center}
 .hlpc{color:#E8513E;font-weight:900;margin-right:3px}
+/* 探险营地 expeditions: one card per region (its colour on the left edge), the 5 items, the three trips */
+.exr{background:var(--panel2);border-radius:16px;padding:10px 12px;margin:0 0 10px;display:grid;gap:8px;border-left:6px solid var(--rc)}
+.exr.locked{opacity:.62} .exr.ready{box-shadow:0 0 0 3px #F4B21F inset}
+.exh{display:flex;align-items:center;gap:8px}.exh img{width:34px;height:34px;flex:none}.exh div{display:grid;line-height:1.3}.exh small{color:var(--muted);font-size:12px}
+.exn{margin-left:auto;font-weight:900;color:var(--muted);font-size:13px}
+.exi{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.exi span{position:relative;display:grid;justify-items:center;gap:1px;font-size:11px;font-weight:700;text-align:center;line-height:1.2}
+.exi img{width:38px;height:38px;border-radius:50%;background:#fff}.exi .rr img{box-shadow:0 0 0 2px #B07CE0}.exi .tr img{box-shadow:0 0 0 2px #F4B21F}
+.exi .miss img{filter:grayscale(1);opacity:.35}.exi .miss i{color:var(--muted)}.exi i{font-style:normal}.exi em{display:block;font-style:normal;font-size:10px;color:#8A5CC2}.exi .tr em{color:#B07A0C}
+.exi u{position:absolute;top:0;left:calc(50% + 10px);text-decoration:none;font-size:10px;font-weight:900;background:#7A4FC2;color:#fff;border-radius:8px;padding:0 4px}
+.exb{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.exgo{flex-direction:column;gap:1px;padding:6px 4px;justify-content:center;white-space:normal}.exgo b{font-size:13px}.exgo small{font-size:11px;font-weight:800;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 3px}.exgo small .ic{width:13px;height:13px}
+.exp{font-size:11px;font-weight:700;color:var(--muted);line-height:1.4}
+h3 .exw{font-family:var(--f-body);font-size:12px;font-weight:700;color:var(--brick);margin-left:8px}
+.exodds .ic{display:inline-block;width:14px;height:14px;vertical-align:-2px}
 </style>
 </head>
 <body>
@@ -436,6 +451,7 @@ function strHash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math
 /* ================= content (content.js) ================= */
 const {CAT, TYPES, CROPS, NEIGHBORS, QUESTS, GUIDE, TRAIN_BUY, SHIP_BUY, ROUTES, TRADES, OIL_JOBS, OIL_UP, SHOP_STARS, COLLECTIONS, LUCKY, WHEEL, DOCK_SHIPS, DOCK_BUY, MATERIALS, CASES} = window.SUNNY_CONTENT;
 const {BADGE_GROUPS={}, BADGES=[], BADGE_SHOP=[], BADGE_TITLES={}} = window.SUNNY_CONTENT;   // 徽章册 (empty with an older cached content.js)
+const {EXPEDITION:EXPD={regions:{}, trips:{}, supplies:[], common:10, pity:24, camp:[{teams:1}]}} = window.SUNNY_CONTENT;   // 探险 (empty with an older cached content.js)
 const STAR_POP = [0, 120, 350, 800, 1600];
 const DECOR_RADIUS = 2, DECOR_CAP = 60;
 const MAX_LEVEL = 30, WITHER_MIN = 7200;
@@ -606,6 +622,7 @@ function readSave(d,info){
       if (o.c && o.fs==null && typeof o.p!=='number') o.p=Date.now();
     }
     if (T.cat==='fixed') fixFacility(o,unkx);
+    if (T.expd) fixCamp(o,unkx);   // the expedition camp: level, upgrade, teams
   }
   // land: a cut-off save still owns the blocks under its own buildings
   const owned = sh ? upgradeOwned(Array.isArray(d.owned)?d.owned:[], sh) : Array.from({length:NB*NB}, (_,i)=>!!(Array.isArray(d.owned) && d.owned[i]));
@@ -618,6 +635,7 @@ function readSave(d,info){
   const L=isObj(d.lucky)?d.lucky:{}; out.lucky={d:dayVal(L.d), n:Math.max(0,num(L.n,0)), pity:Math.max(0,Math.floor(num(L.pity,0)))};
   const W=isObj(d.wheel)?d.wheel:{}; out.wheel={d:dayVal(W.d), s:clamp(Math.floor(num(W.s,0)),0,7), shown:dayVal(W.shown)};
   out.giftDay=dayVal(d.giftDay); out.matDay=dayVal(d.matDay);
+  out.expd={p:counts(isObj(d.expd)?d.expd.p:null)};   // expeditions: hours explored per region since the last new item (saves from before have none)
   const NBd=isObj(d.nb)&&isObj(d.nb.d)?d.nb.d:{}, nbd={};
   for (const k in NBd){ const h=NBd[k]; if (isObj(h) && typeof h.left==='number' && Array.isArray(h.targets) && Array.isArray(h.done)) nbd[k]=h; }
   out.nb={day:dayVal(isObj(d.nb)?d.nb.day:0), d:nbd};
@@ -9411,6 +9429,626 @@ function makeBubble(kind){
   MAKE_ICONS[kind]();
   if (kind.endsWith('!')){ disc(8.6,-8.6,4.8,'#F08A24'); ctx.fillStyle='#FFFFFF'; ctx.font="900 7px 'Noto Sans SC', sans-serif"; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('满',8.6,-8.3); }
 }
+/* ================= 探险 expeditions =================
+   The camp (TYPES.camp, expd:true, one per town) sends survey teams to the regions of EXPD.regions on one of EXPD.trips.
+   A team comes back with supplies (coins, energy, materials, lucky tickets) and items of the region's own set in
+   COLLECTIONS (from:'explore', same key as the region). Camp object: o.lv camp level (1 when absent), o.cu construction
+   steps of an upgrade in progress (absent when none), o.tm the teams: null at the camp, or {r region, d trip, at back at,
+   t0 left at} (ms, Date.now() like the other timers). A team that is back waits for the player; nothing spoils.
+   S.expd.p[region]: hours explored there since the last new item (the pity counter, see EXPEDITION.pity in content.js).
+   Painters: the camp is a cached sprite per level and team look (parked, out, back) with a tiny live layer (the tower flag,
+   the campfire, a pennant in the region's colour over the empty bay of a team that is out); the rare buildings of the
+   regions are EXR[k] = {st, lv} like the festival pieces. */
+const campLv = o => clamp(Math.floor(o.lv)||1, 1, EXPD.camp.length);
+const campTeamN = o => EXPD.camp[campLv(o)-1].teams || 1;
+const teamState = (m,t) => !m ? 'idle' : (t||Date.now())<m.at ? 'out' : 'back';
+const expdSt = () => isObj(S.expd) && isObj(S.expd.p) ? S.expd : (S.expd={p:{}});
+const TEAM_COL = ['#E0703E','#2F8F86'];
+function campTeams(o){ if (!Array.isArray(o.tm)) o.tm=[]; while (o.tm.length<campTeamN(o)) o.tm.push(null); return o.tm; }
+function regionLock(o,r){ const R=EXPD.regions[r]; if (!R) return '去不了'; const a=S.level<R.lv, b=campLv(o)<R.camp; return a||b ? `${a?`${R.lv} 级`:''}${a&&b?'、':''}${b?`营地 ${R.camp} 级`:''}开放` : ''; }
+// readSave: a camp's level, upgrade and teams as this version understands them; a newer version's regions or trips count as unknown
+function fixCamp(o,unkx){
+  o.lv=campLv(o);
+  if (o.cu!=null){ if (typeof o.cu==='number' && o.cu>=0 && o.lv<EXPD.camp.length) o.cu=Math.floor(o.cu); else delete o.cu; }
+  const tm=Array.isArray(o.tm)?o.tm:[];
+  o.tm=tm.slice(0,campTeamN(o)).map(m=>{ if (m==null) return null;
+    if (isObj(m) && own(EXPD.regions,m.r) && own(EXPD.trips,m.d) && typeof m.at==='number' && isFinite(m.at)) return {r:m.r, d:m.d, at:m.at, t0:num(m.t0,m.at)};
+    if (isObj(m) && (typeof m.r==='string' || typeof m.d==='string')) unkx.push('expd:'+m.r+'/'+m.d); return null; });
+  campTeams(o);
+}
+// the bubble over the camp: a compass when a team is back, the hammer while an upgrade is being built
+function expdBubble(o,t){ for (const m of o.tm||[]) if (m && t>=m.at) return 'expd'; return o.cu!=null ? 'hammer' : null; }
+function expdIcon(){   // compass, in bubble space
+  disc(0,0,8.6,'#C98E10'); disc(0,0,7.1,'#FFF8E2');
+  ctx.beginPath(); for (let i=0;i<8;i++){ const a=i*Math.PI/4, r=i%2?5.2:6.4; ctx.moveTo(Math.cos(a)*r,Math.sin(a)*r); ctx.lineTo(Math.cos(a)*(r-1.4),Math.sin(a)*(r-1.4)); } rrStroke('#C9A55A',0.9);
+  ctx.beginPath(); ctx.moveTo(0,-6.4); ctx.lineTo(2.3,0); ctx.lineTo(-2.3,0); ctx.closePath(); rrFill('#E0392B');
+  ctx.beginPath(); ctx.moveTo(0,6.4); ctx.lineTo(2.3,0); ctx.lineTo(-2.3,0); ctx.closePath(); rrFill('#3F5566'); disc(0,0,1.3,'#C98E10');
+}
+// tapping the camp: take in the teams that are back, else build the upgrade a step (with energy), else open the camp
+function campTap(o){
+  if ((o.tm||[]).some(m=>teamState(m)==='back')) return collectTeams(o);
+  if (o.cu!=null && S.energy>=1) return campStep(o);
+  openCamp(o);
+}
+function openCamp(o){ closeCard(); sheetTarget=o.id; openSheet('expd'); }
+function sendTeam(o,r,d){
+  const R=EXPD.regions[r], D=EXPD.trips[d]; if (!R || !D || !isBuilt(o)) return;
+  const lock=regionLock(o,r); if (lock){ toast(`${R.name}${lock}`); return; }
+  const tm=campTeams(o), i=tm.indexOf(null); if (i<0){ toast('探险队都出发了，等他们回来再派'); return; }
+  if (S.energy<(D.energy||0)){ toast(`体力不够：${D.name}要 ${D.energy} 点体力`); return; }
+  if (S.coins<(D.coins||0)){ toast(`金币不够：${D.name}的路费要 ${fmtNum(D.coins)} 金币`); return; }
+  if (S.goods<(D.goods||0)){ toast(`货物不够：${D.name}要带 ${D.goods} 货物当干粮`); return; }
+  S.energy-=D.energy||0; S.coins-=D.coins||0; S.goods-=D.goods||0;
+  const now=Date.now(); tm[i]={r, d, at:now+D.t*1000, t0:now};
+  if (D.energy) float(o,`-${D.energy} 体力`,COL.energy); if (D.coins) float(o,`-${fmtNum(D.coins)}`,COL.bad); if (D.goods) float(o,`-${D.goods} 货物`,COL.goods,-18);
+  toast(`${i+1} 号探险队出发去${R.name}了，${fmtTime(D.t)}后回来`);
+  touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+// materials still needed somewhere: the harbour while it is not rebuilt, and the camp's upgrades still ahead (less what is in store)
+function expdMatsNeed(){
+  const need={}, add=m=>{ for (const k in m||{}) need[k]=(need[k]||0)+m[k]; };
+  for (const o of S.objs){ const T=TYPES[o.t];
+    if (T.need && T.need.mats && !o.open) add(T.need.mats);
+    if (T.expd) for (let l=campLv(o)+(o.cu!=null?1:0); l<EXPD.camp.length; l++) add(EXPD.camp[l].mats); }
+  for (const k in need) if (!own(MATERIALS,k) || need[k]<=(S.mats[k]||0)) delete need[k];
+  return need;
+}
+// friends' gifts bring what the camp's next upgrade still lacks, from two levels before it opens (like the harbour's)
+function campMatsWanted(){ const out=[];
+  for (const o of S.objs){ if (!TYPES[o.t].expd || !isBuilt(o) || o.cu!=null) continue; const U=EXPD.camp[campLv(o)];
+    if (U && S.level>=U.lv-2) for (const k in U.mats||{}) if ((S.mats[k]||0)<U.mats[k]) out.push(k); }
+  return out; }
+// what one team brings back: supplies, and items of the region's set. Each item: one of the three common ones (weight
+// EXPD.common each), the rare 4th or the treasure 5th (the trip's odds); a missing item weighs 3 times as much. Pity: once
+// EXPD.pity hours explored in a region bring no new item, this trip brings the rarest one still missing.
+function tripHaul(o,m){
+  const D=EXPD.trips[m.d], L=EXPD.camp[campLv(o)-1], h={coins:0, energy:0, ticket:0, mats:{}, items:[], forced:false};
+  for (let i=0;i<D.rolls+(L.extra||0);i++){
+    const p=EXPD.supplies[pickW(EXPD.supplies)], n=typeof p.n==='function'?p.n(S.level):p.n;
+    if (p.k==='mat'){ const need=expdMatsNeed(); for (const k in h.mats) if (need[k]!=null && need[k]-h.mats[k]<=(S.mats[k]||0)) delete need[k];
+      const ks=Object.keys(need); if (ks.length){ const k=pickOne(ks); h.mats[k]=(h.mats[k]||0)+n; } else h.coins+=MATERIALS[pickOne(Object.keys(MATERIALS))].coins*n; }   // nothing needs them: sold for their price
+    else h[p.k]=(h[p.k]||0)+n;
+  }
+  const C=COLLECTIONS[m.r]; if (!C) return h;
+  const st=expdSt(), ks=Object.keys(C.items), has=it=>(S.col[it]||0)>0, n=Math.floor(D.find)+(Math.random()<D.find%1?1:0);
+  for (let i=0;i<n;i++){ const w=ks.map((it,j)=>(j<3?EXPD.common:(D.odds||[])[j-3]||1)*(has(it)||h.items.includes(it)?1:3));
+    let r=Math.random()*w.reduce((a,b)=>a+b,0), it=ks[ks.length-1]; for (let j=0;j<ks.length;j++){ r-=w[j]; if (r<0){ it=ks[j]; break; } } h.items.push(it); }
+  const hours=(st.p[m.r]||0)+D.t/3600;
+  if (h.items.some(it=>!has(it)) || ks.every(has)) st.p[m.r]=0;
+  else if (hours>=EXPD.pity){ for (let j=ks.length-1;j>=0;j--) if (!has(ks[j])){ h.items.push(ks[j]); h.forced=true; break; } st.p[m.r]=0; }
+  else st.p[m.r]=hours;
+  return h;
+}
+function collectTeams(o){
+  const t=Date.now(), tm=campTeams(o); let n=0, done=false;
+  for (let i=0;i<tm.length;i++){ const m=tm[i]; if (teamState(m,t)!=='back') continue;
+    const R=EXPD.regions[m.r], D=EXPD.trips[m.d], C=COLLECTIONS[m.r], h=tripHaul(o,m), parts=[], top=objTop(o), side=i?34:-34;
+    let dy=-20*n;
+    const fl=(text,col)=>{ floats.push({x:top[0],y:top[1]+dy,text,col,t0:t,dur:2200}); dy-=17; };
+    if (h.coins){ S.coins+=h.coins; parts.push(`金币 +${fmtNum(h.coins)}`); fl(`+${fmtNum(h.coins)}`,COL.coin); }
+    if (h.energy){ addEnergy(h.energy); parts.push(`体力 +${h.energy}`); fl(`+${h.energy} 体力`,COL.energy); }
+    for (const k in h.mats){ S.mats[k]=(S.mats[k]||0)+h.mats[k]; parts.push(`${MATERIALS[k].name} ×${h.mats[k]}`); fl(`${MATERIALS[k].name} ×${h.mats[k]}`,COL.goods); }
+    if (h.ticket){ S.tickets+=h.ticket; parts.push(`抽奖券 +${h.ticket}`); fl(`抽奖券 +${h.ticket}`,'#D6488A'); }
+    h.items.forEach((it,j)=>{ const was=colReady(m.r); S.col[it]=(S.col[it]||0)+1;
+      floats.push({x:top[0]+side*(j+1),y:top[1]-22-j*8,text:C.items[it],col:'#7A4FC2',icon:it,t0:t,dur:2600});
+      const have=Object.keys(C.items).filter(k=>S.col[k]>0).length, ready=!was && colReady(m.r); if (ready) done=true;
+      parts.push(`收藏品「${C.items[it]}」（${C.name} ${have}/5${ready?`，集齐了！在营地里兑换${TYPES[C.reward].name}`:''}）`); });
+    tm[i]=null; S.stats.expd=(S.stats.expd||0)+1; addXP(D.xp||0); n++;   // quest counter: trips brought home
+    toast(`${i+1} 号探险队从${R.name}回来了：${parts.join('、')||'空手而归'}${h.forced?' · 保底':''}`);
+  }
+  if (!n) return; puff(o); if (done) burst(); colBadge(); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+// camp levels: EXPD.camp[l] is what level l+1 asks (town level, coins, materials, construction steps) and gives
+function campUpgrade(o){
+  const L=campLv(o), U=EXPD.camp[L]; if (!U || o.cu!=null || !isBuilt(o)) return;
+  if (S.level<U.lv){ toast(`${U.lv} 级才能把营地升到 ${L+1} 级`); return; }
+  const miss=matsMissing(U); if (miss){ toast(`建材还差：${miss}`); return; }
+  if (S.coins<U.coins){ toast(`金币不够：升级要 ${fmtNum(U.coins)} 金币`); return; }
+  S.coins-=U.coins; for (const k in U.mats||{}) S.mats[k]-=U.mats[k]; o.cu=0; float(o,`-${fmtNum(U.coins)}`,COL.bad); puff(o);
+  if (!U.steps) return campDone(o);
+  toast(`探险营地开始升级：点它施工 ${U.steps} 次（每次 1 体力），探险队照常出发`); touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function campStep(o){
+  const U=EXPD.camp[campLv(o)]; if (!U || o.cu==null){ delete o.cu; return; }
+  if (!spendEnergy(o)) return;
+  o.cu++; addXP(1); puff(o);
+  if (o.cu>=U.steps) campDone(o); else float(o,`升级施工 ${o.cu}/${U.steps}`,COL.xp);
+  touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+function campDone(o){
+  delete o.cu; o.lv=campLv(o)+1; campTeams(o); const L=EXPD.camp[o.lv-1];
+  addXP(L.xp||0); puff(o); burst(); float(o,`${o.lv} 级营地`,'#2F5FA8',-20);
+  const opened=Object.values(EXPD.regions).filter(R=>R.camp===o.lv).map(R=>R.name);
+  toast(`探险营地升到 ${o.lv} 级！${L.teams>EXPD.camp[o.lv-2].teams?`多了一支探险队，`:''}${opened.length?`开放了${opened.join('、')}`:''}${L.extra?`，每趟多带回 ${L.extra} 份补给`:''}`);
+  touch(); refreshCard(); if (sheetKind) renderSheet();
+}
+// panel and card buttons: <button data-ex="send" data-r="region" data-v="trip">, take, up, step, open
+function expdAct(a,d){
+  const o=S.objs.find(q=>TYPES[q.t].expd && isBuilt(q)); if (!o) return;
+  if (a==='send') return sendTeam(o,d.r,d.v);
+  if (a==='take') return collectTeams(o);
+  if (a==='up') return campUpgrade(o);
+  if (a==='step') return campStep(o);
+  if (a==='open') return openCamp(o);
+}
+function teamText(m,t){ const s=teamState(m,t), R=m&&EXPD.regions[m.r], D=m&&EXPD.trips[m.d];
+  return s==='idle' ? '在营地待命' : s==='out' ? `在${R.name}${D.name}，<span data-exat="${m.at}">${fmtTime((m.at-t)/1000)}</span>后回来` : `从${R.name}回来了，带着满满的收获`; }
+function campCard(o,t,lines,acts){
+  const L=campLv(o), tm=campTeams(o);
+  lines.push(`${L} 级营地 · ${tm.length} 支探险队 · 人口上限 +${TYPES[o.t].cap}`);
+  tm.forEach((m,i)=>lines.push(`${i+1} 号探险队：${teamText(m,t)}`));
+  if (o.cu!=null){ const U=EXPD.camp[L]; lines.push(`升到 ${L+1} 级：施工 <b>${o.cu}/${U.steps}</b>，每次 1 体力`); acts.push(`<button class="btn" data-ex="step">${boltIc}升级施工</button>`); }
+  if (tm.some(m=>teamState(m,t)==='back')) acts.push(`<button class="btn sun" data-ex="take">收下</button>`);
+  acts.push(`<button class="btn" data-ex="open">打开营地</button>`);
+}
+// what a trip promises, for the panel: supplies, the chance of an item and, for one item, how likely the rare and treasure ones are
+function tripOdds(D){ const [a,b]=D.odds||[1,1], s=EXPD.common*3+a+b, pc=x=>Math.round(x*100)+'%';
+  const f=D.find>=1 ? `${Math.floor(D.find)} 件${D.find%1?`，${pc(D.find%1)} 再多 1 件`:''}` : `${pc(D.find)} 带回 1 件`;
+  return {f, rare:pc(a/s), top:pc(b/s)}; }
+let expdTimer=0;
+function drawExpd(title,body){
+  const o=HW.byId.get(sheetTarget); if (!o || !TYPES[o.t].expd || !isBuilt(o)){ closeSheet(); return; }
+  const t=Date.now(), L=campLv(o), tm=campTeams(o), idle=tm.includes(null), st=expdSt(), U=EXPD.camp[L], extra=EXPD.camp[L-1].extra||0;
+  title.textContent=`探险营地 · ${L} 级`;
+  const teams=tm.map((m,i)=>{ const s=teamState(m,t); return sheetRow(i+1,TEAM_COL[i%TEAM_COL.length],`${i+1} 号探险队`,teamText(m,t),s==='back'?`<button class="btn sun" data-ex="take">收下</button>`:''); }).join('');
+  const cost=D=>`${D.energy?`${boltIc}${D.energy}`:''}${D.coins?`${coinIc}${fmtNum(D.coins)}`:''}${D.goods?`${goodsIc}${D.goods}`:''}`;
+  const region=r=>{ const R=EXPD.regions[r], C=COLLECTIONS[r], lock=regionLock(o,r), ks=C?Object.keys(C.items):[], have=ks.filter(it=>S.col[it]>0).length, ready=C&&colReady(r), RW=C&&TYPES[C.reward];
+    const trip=([d,D])=>`<button class="btn exgo${d==='h8'?' sun':' soft'}" data-ex="send" data-r="${r}" data-v="${d}" ${!lock&&idle&&S.energy>=(D.energy||0)&&S.coins>=(D.coins||0)&&S.goods>=(D.goods||0)?'':'disabled'}><b>${fmtTime(D.t)}</b><small>${cost(D)}</small></button>`;
+    return `<div class="exr${lock?' locked':''}${ready?' ready':''}" style="--rc:${R.col}"><div class="exh"><img alt="" src="${iconURL(r,true)}"><div><b>${R.name}</b><small>${lock?`<span class="warn">${lock}</span> · `:''}${R.desc}</small></div><span class="exn">${have}/${ks.length}</span></div>
+      ${C?`<div class="exi">${ks.map((it,j)=>`<span class="${S.col[it]?'':'miss'}${j===3?' rr':j===4?' tr':''}"><img alt="" src="${iconURL(it)}"><i>${C.items[it]}${j===3?'<em>稀有</em>':j===4?'<em>珍品</em>':''}</i>${S.col[it]>1?`<u>×${S.col[it]}</u>`:''}</span>`).join('')}</div>`:''}
+      ${ready&&RW?`<div class="crw"><img alt="" src="${preview(C.reward)}"><div><small>集齐了，可以兑换</small><b>${RW.name}</b><small>周围收入 +${RW.bonus}%${S.colDone[r]?` · 已换 ${S.colDone[r]} 座`:''}</small></div><button class="btn sun" data-act="redeem" data-v="${r}">兑换</button></div>`:''}
+      ${lock?'':`<div class="exb">${Object.entries(EXPD.trips).map(trip).join('')}</div><div class="exp">保底：在这里累计探险 ${Math.floor(st.p[r]||0)}/${EXPD.pity} 小时没带回新收藏，下一趟一定带回还缺的最稀有的一件</div>`}</div>`; };
+  let up='';
+  if (o.cu!=null) up=sheetRow('↑','#8C97A1',`升到 ${L+1} 级：施工 ${o.cu}/${U.steps}`,'每次施工 1 点体力，施工时探险队照常出发',`<button class="btn" data-ex="step" ${S.energy>=1?'':'disabled'}>${boltIc}施工</button>`);
+  else if (U){ const okL=S.level>=U.lv, miss=matsMissing(U), okC=S.coins>=U.coins, opens=Object.values(EXPD.regions).filter(R=>R.camp===L+1).map(R=>R.name);
+    const what=[U.teams>EXPD.camp[L-1].teams?'多一支探险队':'', opens.length?`开放${opens.join('、')}`:'', U.extra?`每趟多带回 ${U.extra} 份补给`:''].filter(Boolean).join('，');
+    up=`<p class="note">升到 <b>${L+1} 级</b>：${what}。<span class="${okL?'':'warn'}">${U.lv} 级可升</span> · <span class="${okC?'':'warn'}">${fmtNum(U.coins)} 金币</span> · 施工 ${U.steps} 次。建材探险时会带回来，好友也会寄，急用就在这里买。</p>
+      <div class="mats">${Object.entries(U.mats||{}).map(([k,n])=>{ const hv=S.mats[k]||0, M=MATERIALS[k];
+        return `<div class="mtile${hv>=n?' ok':''}">${matIc(k)}<b>${M.name}</b><span>${Math.min(hv,n)}/${n}</span>${hv>=n?'<i>齐了</i>':`<button class="btn soft" data-act="matBuy" data-v="${k}" ${S.coins>=M.coins?'':'disabled'}>${coinIc}${M.coins}</button>`}</div>`; }).join('')}</div>
+      <button class="btn sun" data-ex="up" ${okL&&!miss&&okC?'':'disabled'}>${coinIc}${fmtNum(U.coins)} 升到 ${L+1} 级</button>`; }
+  else up=`<p class="note">营地已经是最高级：${tm.length} 支探险队，五个地区都能去${extra?`，每趟多带回 ${extra} 份补给`:''}。</p>`;
+  const odds=Object.values(EXPD.trips).map(D=>{ const q=tripOdds(D); return `<li><b>${fmtTime(D.t)} · ${D.name}</b>：路费 ${cost(D)}，带回 ${D.rolls+extra} 份补给；收藏 ${q.f}，每件是稀有的机会 ${q.rare}、珍品 ${q.top}</li>`; }).join('');
+  body.innerHTML=`<p class="note">派探险队去一个地区，到点回来时带着补给（金币、体力、建材、抽奖券）和那里的收藏品。走得越久带回的越多，稀有收藏也越容易出；集齐一个地区的 5 件，就能换一座只有那里才有的稀有建筑。</p>
+    <div class="list">${teams}</div>
+    <h3>去哪儿${idle?'':'<small class="exw">探险队都出发了，回来后再派</small>'}</h3>${Object.keys(EXPD.regions).map(region).join('')}
+    <h3>升级营地</h3>${up}
+    <h3>行程</h3><ul class="help exodds">${odds}<li>还缺的那几件收藏更容易出，机会是已有的 3 倍。</li><li>补给每份是其中一样：金币、体力 +5、一件建材（码头或营地升级还缺的，都不缺就换成金币）、抽奖券。</li></ul>`;
+  if (!expdTimer) expdTimer=setInterval(expdTick,1000);
+}
+// while the camp panel is open: the countdowns tick, and the panel redraws when a team gets back
+function expdTick(){
+  if (sheetKind!=='expd'){ clearInterval(expdTimer); expdTimer=0; return; }
+  const t=Date.now(); let back=false;
+  for (const el of document.querySelectorAll('#sheetBody [data-exat]')){ const at=+el.dataset.exat; if (t>=at) back=true; else { const s=fmtTime((at-t)/1000); if (el.textContent!==s) el.textContent=s; } }
+  if (back) renderSheet();
+}
+// ---- painters: a sprite per key (st is the static part at the footprint's top-left tile), the live layer drawn on top ----
+function exSprite(o,key,st){
+  if (!o.id || o.pv){ st(o.x,o.y); return; }   // ghost and previews: draw directly
+  const T=TYPES[o.t], S=Math.min(4,Math.max(0.5,Math.round(cam.z*dpr*4)/4)), k=key+'|'+S;
+  let sp=SPRITES.get(k);
+  if (!sp){
+    if (SPRITES.size>900) SPRITES.clear();
+    const l=-T.h*TW/2-30, r=T.w*TW/2+30, tp=-(T.hz+44), bt=(T.w+T.h)*TH/2+16;
+    const c=document.createElement('canvas'); c.width=Math.ceil((r-l)*S); c.height=Math.ceil((bt-tp)*S);
+    const keep=ctx; ctx=c.getContext('2d'); ctx.setTransform(S,0,0,S,-l*S,-tp*S); ctx.lineJoin='round';
+    st(0,0); ctx=keep; sp={c,l,tp,w:r-l,h:bt-tp}; SPRITES.set(k,sp);
+  }
+  const [ox,oy]=P(o.x,o.y); ctx.drawImage(sp.c,ox+sp.l,oy+sp.tp,sp.w,sp.h);
+}
+// the camp: the look is the level and, per bay, i (jeep parked), o (out: empty bay), b (back: jeep loaded with finds), - (no bay yet)
+const CAMP_BAY = [[2.32,1.36],[2.32,2.2]];
+function drawCamp(o,t){
+  const lv=campLv(o), tm=o.tm||[], now=Date.now(), n=EXPD.camp[lv-1].teams||1, look=[0,1].map(i=>i>=n?'-':teamState(tm[i],now)[0]).join('');
+  exSprite(o,'ex|'+lv+'|'+look,(x,y)=>campStatic(x,y,lv,look));
+  const x=o.x, y=o.y;
+  { const p=P(x+2.42,y+0.52,0); rrFlag(p[0]+0.7,p[1]-84,14,8,lv>=3?'#F4C443':'#E8513E',t,0.4); }   // the lookout's flag
+  { const c=P(x+1.3,y+2.04,1.5), k=reduceMotion?1:1+0.14*Math.sin(t*9.3)+0.08*Math.sin(t*14.1);   // campfire
+    ctx.beginPath(); ctx.moveTo(c[0]-3.4,c[1]); ctx.quadraticCurveTo(c[0]-3.8,c[1]-5*k,c[0]+0.4*rrOsc(t,7),c[1]-10.5*k); ctx.quadraticCurveTo(c[0]+3.8,c[1]-5*k,c[0]+3.4,c[1]); ctx.closePath(); rrFill('#F08A24');
+    ctx.beginPath(); ctx.moveTo(c[0]-1.8,c[1]); ctx.quadraticCurveTo(c[0]-2,c[1]-3.4*k,c[0],c[1]-6.4*k); ctx.quadraticCurveTo(c[0]+2,c[1]-3.4*k,c[0]+1.8,c[1]); ctx.closePath(); rrFill('#FFD45C'); }
+  for (let i=0;i<n;i++){ const m=tm[i]; if (teamState(m,now)!=='out') continue;   // a pennant in the region's colour over the bay of a team that is out
+    const R=EXPD.regions[m.r], b=P(x+CAMP_BAY[i][0],y+CAMP_BAY[i][1],0); line(b,[b[0],b[1]-24],'#7A5236',1.3); disc(b[0],b[1]-24.4,1,'#F4C443'); rrFlag(b[0]+0.6,b[1]-23.4,12,7,R?R.col:'#8C97A1',t,i*1.9+1); }
+}
+function exJeep(u,v,col,load){   // a little expedition jeep at map point (u,v), nose towards +x; load: crates and a rolled tent on the rack
+  const a=0.36, b=0.17, X0=u-a, X1=u+a, Y0=v-b, Y1=v+b, cab=u+0.03, wheel=(q,f)=>{ const p=P(q,f,3.5); ctx.beginPath(); ctx.ellipse(p[0],p[1],3.9,3.5,0.46,0,Math.PI*2); rrFill('#2B2B2B'); disc(p[0]+0.4,p[1]+0.1,1.5,'#A9B2B8'); };
+  poly(topQ(X0+0.02,Y0+0.06,X1+0.14,Y1+0.1,0),'rgba(40,50,30,.22)');
+  for (const q of [X0+0.14,X1-0.13]){ const p=P(q,Y0+0.03,3.5); ell(p[0],p[1],3.4,3.1,'#2B2B2B'); }
+  box(X0,Y0,X1,Y1,2.6,8.8,col);
+  poly(faceY(X0,X1,Y1+0.004,5,6.2),shade(col,-0.3));
+  box(X0+0.02,Y0+0.02,cab,Y1-0.02,8.8,15.4,shade(col,0.08));
+  poly(faceY(X0+0.08,cab-0.05,Y1-0.016,10,14),'#A9D6EA'); line(P((X0+cab)/2,Y1-0.014,10),P((X0+cab)/2,Y1-0.014,14),shade(col,0.08),1.4);
+  poly(faceX(Y0+0.05,Y1-0.05,cab+0.004,9.8,14.6),'#C7E8F5'); line(P(cab+0.006,Y1-0.1,10.4),P(cab+0.006,Y1-0.04,13.6),'rgba(255,255,255,.8)',1);
+  poly(faceX(Y0+0.05,Y1-0.05,X1+0.004,3.6,7.6),shade(col,-0.42));
+  ctx.beginPath(); for (let k=1;k<5;k++){ const w=Y0+0.05+(Y1-Y0-0.1)*k/5, p=P(X1+0.006,w,3.9), q=P(X1+0.006,w,7.3); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } rrStroke('rgba(255,255,255,.35)',0.6);
+  for (const w of [Y0+0.06,Y1-0.06]){ const p=P(X1+0.006,w,6.4); disc(p[0],p[1],1.4,'#FFF3B0'); }
+  box(X1,Y0+0.02,X1+0.04,Y1-0.02,2.2,3.6,'#5A5F63');
+  for (const q of [X0+0.14,X1-0.13]) wheel(q,Y1+0.005);
+  box(X0+0.04,Y0+0.04,cab-0.02,Y1-0.04,15.4,16.2,'#5A4A3A');
+  if (load){ box(X0+0.05,Y0+0.05,X0+0.22,Y1-0.05,16.2,21.4,'#C99A5E'); line(P(X0+0.05,Y1-0.05,18.8),P(X0+0.22,Y1-0.05,18.8),'#8B5A2F',0.8);
+    box(X0+0.25,Y0+0.06,cab-0.05,Y0+0.17,16.2,20.2,'#4E8A3A'); box(X0+0.25,Y1-0.15,cab-0.05,Y1-0.05,16.2,19,'#E2B13C');
+    const p=P(X0+0.33,Y1-0.1,19); line(p,[p[0],p[1]-9],'#555',0.8); poly([[p[0],p[1]-9],[p[0]+6,p[1]-7.4],[p[0],p[1]-5.8]],'#E8513E'); }
+}
+function exTent(u0,v0,u1,v1,H,col){   // ridge tent, ridge along y, the door at the front (v1) end
+  const um=(u0+u1)/2;
+  poly(topQ(u0+0.02,v0+0.06,u1+0.16,v1+0.1,0),'rgba(40,50,30,.18)');
+  poly([P(u0,v0,0),P(um,v0,H),P(um,v1,H),P(u0,v1,0)],shade(col,0.16));
+  poly([P(um,v0,H),P(u1,v0,0),P(u1,v1,0),P(um,v1,H)],shade(col,-0.16));
+  poly([P(u0,v1,0),P(u1,v1,0),P(um,v1,H)],col);
+  poly([P(um-0.1,v1+0.004,0),P(um+0.1,v1+0.004,0),P(um,v1+0.004,H*0.66)],'#4A3426');
+  poly([P(um,v1+0.006,H*0.66),P(um+0.1,v1+0.006,0),P(um+0.22,v1+0.006,1.5)],shade(col,0.26));
+  line(P(um,v0-0.05,H+0.4),P(um,v1+0.07,H+0.6),'#7A5236',1.3);
+  for (const [a,b] of [[P(um,v1+0.07,H),P(um+0.05,v1+0.34,0)],[P(u1,v1,H*0.35),P(u1+0.2,v1+0.12,0)]]) line(a,b,'rgba(90,70,50,.6)',0.7);
+}
+function exPost(sx,sy,h){ poly([[sx-1.3,sy],[sx+1.3,sy],[sx+1,sy-h],[sx-1,sy-h]],'#8A5B36'); }
+function campStatic(x,y,lv,look){
+  const W='#B9824F', WD='#8B5A2F', LX0=x+0.28, LX1=x+1.56, LY0=y+0.3, LY1=y+1.18, LH=22;
+  rnPatch(x+0.07,y+0.07,x+2.93,y+2.93,'#DCCB9F');
+  rnDots(x+0.2,y+0.2,2.6,2.6,46,7,['#C9B78B','#E8DAB6','#BFAE86'],0.8);
+  rnTufts(x+0.1,y+0.1,2.8,2.8,16,31);
+  for (let i=0;i<2;i++){ if (look[i]==='-') continue; const [u,v]=CAMP_BAY[i];   // gravel bays with painted corners
+    poly(topQ(x+u-0.5,y+v-0.29,x+u+0.5,y+v+0.29,0.3),'#C8BCA2'); for (const s of [-1,1]) line(P(x+u-0.5,y+v+s*0.29,0.4),P(x+u+0.5,y+v+s*0.29,0.4),'rgba(255,255,255,.75)',1.2);
+    const p=P(x+u+0.52,y+v+0.3,0); box(x+u+0.48,y+v+0.24,x+u+0.56,y+v+0.32,0,4,'#E8513E'); feText(String(i+1),p[0]+3,p[1]-6,6,'#FFFFFF'); }
+  // the lodge: a log cabin, a green roof, the route map on its side, a radio mast (a dish from level 3)
+  box(LX0-0.05,LY0-0.05,LX1+0.05,LY1+0.05,0,2.2,'#9A9080');
+  box(LX0,LY0,LX1,LY1,2.2,LH,W);
+  ctx.beginPath(); for (let z=5;z<LH;z+=3.2){ for (const [a,b] of [[P(LX0,LY1+0.004,z),P(LX1,LY1+0.004,z)],[P(LX1+0.004,LY1,z),P(LX1+0.004,LY0,z)]]){ ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } } rrStroke('rgba(90,50,20,.35)',0.8);
+  for (let z=4;z<LH;z+=3.2){ const p=P(LX1+0.02,LY1+0.02,z); ell(p[0],p[1],1.7,1.4,'#D4A26C'); }
+  poly(faceY(LX0+0.46,LX0+0.72,LY1+0.006,2.2,15),'#F4EEE0'); poly(faceY(LX0+0.49,LX0+0.69,LY1+0.008,2.2,13.6),'#6E4128');
+  { const p=P(LX0+0.66,LY1+0.01,8); disc(p[0],p[1],0.8,'#F4C443'); }
+  rnWin('L',LY1,LX0+0.2,8,0.2,7,'#F4EEE0'); rnWin('L',LY1,LX1-0.22,8,0.2,7,'#F4EEE0');
+  poly([P(LX0+0.36,LY1,16.5),P(LX0+0.84,LY1,16.5),P(LX0+0.9,LY1+0.3,12.6),P(LX0+0.3,LY1+0.3,12.6)],'#5E8F4F');   // porch canvas
+  for (let i=0;i<4;i++){ const a=LX0+0.3+0.15*i, b=a+0.075; poly([P(a+0.012*i,LY1,16.5),P(b+0.012*i,LY1,16.5),P(b,LY1+0.3,12.6),P(a,LY1+0.3,12.6)],'#EAE2CF'); }
+  for (const u of [LX0+0.32,LX0+0.88]){ const p=P(u,LY1+0.3,0); line(p,[p[0],p[1]-12.6],'#7A5236',1.2); }
+  { const F=faceX(LY0+0.14,LY1-0.14,LX1+0.006,7,17); poly(F,'#7A5236'); const G=faceX(LY0+0.18,LY1-0.18,LX1+0.01,8,16); poly(G,'#F2E3BE');   // the route map
+    const q=(v,z)=>P(LX1+0.012,LY0+0.18+(LY1-LY0-0.36)*v,8+8*z); ctx.beginPath(); const pts=[[0.1,0.2],[0.35,0.55],[0.6,0.3],[0.85,0.75]]; ctx.moveTo(...q(...pts[0])); for (const p of pts.slice(1)) ctx.lineTo(...q(...p)); ctx.setLineDash([1.4,1.2]); rrStroke('#C0392B',0.8); ctx.setLineDash([]);
+    pts.forEach((p,i)=>{ const c=q(...p); disc(c[0],c[1],1.2,['#5F9FD6','#3E9B4F','#E09A3A','#2BA3C4'][i]); }); }
+  rnRoof(LX0,LY0,LX1,LY1,LH,12,'gable','#557F4C',W,'#F4EEE0');
+  { const p=P(LX0+0.25,(LY0+LY1)/2,LH+10); line(p,[p[0],p[1]-22],'#6E7A82',1.1); line([p[0]-3,p[1]-16],[p[0]+3,p[1]-16],'#6E7A82',0.8); disc(p[0],p[1]-22.5,1.1,'#E8513E');
+    if (lv>=3){ const d=P(LX1-0.3,(LY0+LY1)/2,LH+9); line(d,[d[0],d[1]-5],'#8C97A1',1.2); ctx.save(); ctx.translate(d[0]-1,d[1]-9); ctx.rotate(-0.5); ell(0,0,5.6,4,'#E9EEF1'); ell(0.6,0.3,4.2,2.8,'#C9D2D8'); ctx.restore(); line([d[0]-1,d[1]-9],[d[0]+3,d[1]-12],'#8C97A1',0.8); } }
+  rnCrate(LX1+0.18,LY0+0.2,null); rnCrate(LX1+0.16,LY0+0.46,['#E2B13C','#C98E10'],1.3); snCyl(LX0-0.02,LY1+0.32,0.07,0.07,0,7,'#3F7FA8','#5F9FC8');
+  // the lookout tower
+  { const c=[x+2.42,y+0.52], r0=0.24, r1=0.17, Z=50, pt=(s,t,z)=>{ const r=r0+(r1-r0)*z/Z; return P(c[0]+s*r,c[1]+t*r,z); };
+    for (const [s,t] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ const a=pt(s,t,0), b=pt(s,t,Z); poly([[a[0]-1.4,a[1]],[a[0]+1.4,a[1]],[b[0]+1.1,b[1]],[b[0]-1.1,b[1]]],s+t>1?WD:'#9C6B43'); }
+    ctx.beginPath(); for (const z of [0,16,32]){ for (const [p,q] of [[pt(-1,1,z),pt(1,1,z+16)],[pt(1,1,z),pt(-1,1,z+16)],[pt(1,1,z),pt(1,-1,z+16)],[pt(1,-1,z),pt(1,1,z+16)]]){ ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } } rrStroke('#7A5236',1);
+    for (let z=4;z<Z;z+=5){ const a=pt(-0.2,1,z), b=pt(0.2,1,z); line(a,b,'#6E4A2E',1); }   // ladder rungs
+    box(c[0]-0.27,c[1]-0.27,c[0]+0.27,c[1]+0.27,Z,Z+2.5,'#9C6B43');
+    box(c[0]-0.25,c[1]-0.25,c[0]+0.25,c[1]+0.25,Z+2.5,Z+7.5,'#C99A5E'); poly(faceY(c[0]-0.21,c[0]+0.21,c[1]+0.252,Z+3.5,Z+7),'rgba(90,50,20,.3)');
+    for (const [s,t] of [[-1,1],[1,1],[1,-1]]){ const a=P(c[0]+s*0.22,c[1]+t*0.22,Z+7.5); line(a,[a[0],a[1]-10],'#7A5236',1.2); }
+    const top=P(c[0],c[1],Z+26); poly([P(c[0]-0.3,c[1]+0.3,Z+17),P(c[0]+0.3,c[1]+0.3,Z+17),top],'#C9563A'); poly([P(c[0]+0.3,c[1]+0.3,Z+17),P(c[0]+0.3,c[1]-0.3,Z+17),top],'#9C3E28');
+    line(top,[top[0],top[1]-8],'#5A5F63',1.2);
+    if (lv>=3){ const a=P(c[0]-0.25,c[1]+0.25,Z+7.5), b=P(LX1-0.05,LY1,LH+3); ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2+10,b[0],b[1]); rrStroke('rgba(90,70,50,.7)',0.7);   // bunting
+      for (let i=1;i<8;i++){ const q=i/8, px=(1-q)*(1-q)*a[0]+2*q*(1-q)*(a[0]+b[0])/2+q*q*b[0], py=(1-q)*(1-q)*a[1]+2*q*(1-q)*((a[1]+b[1])/2+10)+q*q*b[1]; poly([[px-2.2,py],[px+2.2,py],[px,py+4.4]],['#E8513E','#F4C443','#3F9FD6','#4C9E44'][i%4]); } } }
+  // tents: one at level 1, a second from level 2
+  exTent(x+0.2,y+1.48,x+0.96,y+2.38,15,'#E0703E');
+  if (lv>=2) exTent(x+0.28,y+2.46,x+0.9,y+2.9,11,'#4E8A6A'); else { rnBale(x+0.6,y+2.66); }
+  // campfire ring, logs to sit on (the flame is live)
+  { const c=P(x+1.3,y+2.04,0); ell(c[0],c[1]+0.5,8,3.6,'#7E7468'); for (let i=0;i<9;i++){ const a=i/9*Math.PI*2; ell(c[0]+Math.cos(a)*7,c[1]+Math.sin(a)*3.2,1.9,1.4,i%2?'#A39C92':'#8C857B'); }
+    ell(c[0],c[1],4.6,2,'#3A2A22'); line([c[0]-4,c[1]+1],[c[0]+4,c[1]-1.4],'#6E4A2E',1.8); line([c[0]-4,c[1]-1.2],[c[0]+4,c[1]+1],'#7E5636',1.8);
+    for (const [u,v] of [[1.0,2.34],[1.7,1.78]]){ const p=P(x+u,y+v,0); ctx.save(); ctx.translate(p[0],p[1]-2); ctx.rotate(u<1.3?0.46:-0.46); ell(0,0,8,2.4,'#8A5B36'); ell(6.6,0,1.6,2.2,'#D4A26C'); ctx.restore(); } }
+  // the jeeps in their bays (an empty bay when that team is out)
+  for (let i=0;i<2;i++){ const s=look[i]; if (s==='-' || s==='o') continue; exJeep(x+CAMP_BAY[i][0],y+CAMP_BAY[i][1],TEAM_COL[i],s==='b'); }
+  if (look[1]==='-'){ rnCrate(x+2.18,y+2.3,null); rnCrate(x+2.42,y+2.38,['#3E9B4F','#5FAE4A'],1.2); snCyl(x+2.66,y+2.1,0.08,0.08,0,8,'#C98E10','#E2B13C'); }
+  // signpost: an arrow for every region, in its colour
+  { const b=P(x+1.64,y+2.8,0); exPost(b[0],b[1],34); disc(b[0],b[1]-34.6,1.6,'#9C6B43');
+    Object.values(EXPD.regions).forEach((R,i)=>{ const d=i%2?-1:1, yy=b[1]-31+i*5.4, l=12; ctx.beginPath(); ctx.moveTo(b[0],yy); ctx.lineTo(b[0]+d*l,yy+d*1.2); ctx.lineTo(b[0]+d*(l+3),yy+1.9+d*1.2); ctx.lineTo(b[0]+d*l,yy+3.8+d*1.2); ctx.lineTo(b[0],yy+3.8); ctx.closePath(); rrFill(R.col); rrStroke('rgba(60,40,20,.45)',0.6); }); }
+}
+DRAW.camp=drawCamp;
+
+/* ---- the regions' rare buildings: EXR[k] = {st(x,y), lv(x,y,t)}; st is cached per type and zoom step, lv draws the few
+   moving bits (it stands still under reduceMotion; the sundial's shadow keeps telling the time) ---- */
+const EXR = {};
+function exCrag(x0,y0,x1,y1,h,col,seed){   // a mass of rock with a jagged top and strata, footprint x0..x1 × y0..y1, about h high
+  const n=6, L=[], R=[]; for (let i=0;i<=n;i++){ L.push([x0+(x1-x0)*i/n, h*(0.8+0.2*hash2(seed,i))]); R.push([y1-(y1-y0)*i/n, h*(0.8+0.2*hash2(seed+7,i))]); }
+  R[0][1]=L[n][1];
+  poly([P(x0,y0,h*0.86),P(x1,y0,h*0.9),...R.slice().reverse().map(([v,z])=>P(x1,v,z)),...L.slice().reverse().map(([u,z])=>P(u,y1,z))],shade(col,0.16));
+  poly([P(x0,y1,0),P(x1,y1,0),...L.slice().reverse().map(([u,z])=>P(u,y1,z))],shade(col,-0.02));
+  poly([P(x1,y1,0),P(x1,y0,0),...R.slice().reverse().map(([v,z])=>P(x1,v,z))],shade(col,-0.24));
+  ctx.beginPath(); for (let k=1;k<4;k++){ const z=h*k/4.4; let p=P(x0,y1+0.005,z+2*hash2(seed,k)); ctx.moveTo(p[0],p[1]);
+    for (let i=1;i<=4;i++){ p=P(x0+(x1-x0)*i/4,y1+0.005,z+2.4*hash2(seed+k,i)); ctx.lineTo(p[0],p[1]); } for (let i=1;i<=3;i++){ p=P(x1+0.005,y1-(y1-y0)*i/3,z+2.4*hash2(seed+k,i+9)); ctx.lineTo(p[0],p[1]); } }
+  rrStroke('rgba(60,50,40,.22)',0.9);
+}
+function exCone(cx,cy,r,z0,h,col){   // cone standing on map point (cx,cy) at z0, base radius r tiles
+  const b=P(cx,cy,z0), a=r*SN_K, tp=[b[0],b[1]-h];
+  ctx.beginPath(); ctx.moveTo(b[0]-a,b[1]); ctx.lineTo(tp[0],tp[1]); ctx.lineTo(b[0]+a,b[1]); ctx.ellipse(b[0],b[1],a,a/2,0,0,Math.PI); ctx.closePath(); ctx.fillStyle=snHGrad(b[0],a,col); ctx.fill();
+}
+function exSnowPine(px,py,s){ const b=P(px,py,0); ell(b[0]+3,b[1]+1,8*s,3*s,'rgba(60,90,120,.18)'); ctx.fillStyle='#6B4A30'; ctx.fillRect(b[0]-1.3*s,b[1]-6*s,2.6*s,6*s);
+  for (let k=0;k<3;k++){ const yb=b[1]-5*s-k*8*s, w=(10-k*2.6)*s; poly([[b[0]-w,yb],[b[0]+w,yb],[b[0],yb-13*s]],k%2?'#3E7A55':'#356D4B'); poly([[b[0]-w*0.7,yb-3*s],[b[0]-w*0.1,yb-1*s],[b[0],yb-13*s]],'#FFFFFF'); } }
+EXR.icepalace = {
+  st(x,y){
+    const I='#CFEAF8', cx=x+1.5, cy=y+1.5, K0=x+0.98, K1=x+2.02, KH=42;
+    rnPatch(x+0.06,y+0.06,x+2.94,y+2.94,'#EEF6FB'); rnDots(x+0.2,y+0.2,2.6,2.6,30,5,['#DDEBF4','#FFFFFF'],1.4);
+    exSnowPine(x+0.32,y+0.42,0.95); exSnowPine(x+2.62,y+0.34,0.85); exSnowPine(x+0.3,y+1.4,0.8);
+    box(x+0.5,y+0.5,x+2.5,y+2.5,0,7,'#E3F2FB'); line(P(x+0.5,y+2.5,7),P(x+2.5,y+2.5,7),'#FFFFFF',1.6); line(P(x+2.5,y+2.5,7),P(x+2.5,y+0.5,7),'#FFFFFF',1.4);
+    for (let i=0;i<4;i++){ const a=x+1.28+i*0.12; box(a,y+2.5,a+0.44-i*0.12,y+2.5+0.12*(4-i)*0.5,0,7-i*1.8,'#EAF6FC'); }   // steps
+    box(K0,y+0.98,K1,y+2.02,7,KH,I);
+    for (const [F,c0,c1] of [[faceY(K0,K1,y+2.024,7,KH),'#E6F6FE','#B8DDF1'],[faceX(y+0.98,y+2.02,K1+0.004,7,KH),'#A9D3EC','#8BC0E2']]) gradPoly(F,c0,c1);
+    ctx.beginPath(); for (const [a,b] of [[P(K0+0.1,y+2.03,12),P(K0+0.42,y+2.03,36)],[P(K0+0.62,y+2.03,10),P(K1-0.1,y+2.03,30)],[P(K1+0.005,y+1.9,14),P(K1+0.005,y+1.3,38)]]){ ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(255,255,255,.7)',1.2);
+    poly(pbArch('L',y+2.026,cx,0.17,7,27),'#5B8FBF'); poly(pbArch('L',y+2.028,cx,0.12,7,24),'#3F6E9E');
+    for (const u of [K0+0.18,K1-0.18]) poly(pbArch('L',y+2.026,u,0.08,22,33),'#7FB6DC');
+    poly(pbArch('R',K1+0.006,y+1.5,0.1,20,33),'#6FA6CF');
+    for (let i=0;i<6;i++){ const u=K0+0.06+i*0.18; box(u,y+1.92,u+0.1,y+2.02,KH,KH+5,'#F2FAFE'); }   // crenels
+    for (let i=0;i<5;i++){ const v=y+1.02+i*0.2; box(K1-0.1,v,K1,v+0.1,KH,KH+5,'#E2F1FA'); }
+    { const t=[]; for (let u=K0+0.05;u<K1;u+=0.09) t.push(u); ctx.beginPath(); for (const u of t){ const a=P(u,y+2.026,KH-0.5), l=3+5*hash2(u*40,3); ctx.moveTo(a[0]-1.4,a[1]); ctx.lineTo(a[0]+1.4,a[1]+0.7); ctx.lineTo(a[0]+0.2,a[1]+l); ctx.closePath(); } rrFill('#F7FCFF'); }   // icicles
+    for (const [u,v] of [[K0,y+0.98],[K1,y+0.98],[K0,y+2.02],[K1,y+2.02]]){ snCyl(u,v,0.17,0.15,7,54,'#D7EEFA','#F2FAFE'); const b=P(u,v,54); ell(b[0],b[1],5.6,2.8,'#FFFFFF'); exCone(u,v,0.19,54,28,'#9FD3F2');
+      const w=P(u+0.06,v+0.12,38); poly([[w[0]-1.4,w[1]-6],[w[0]+1.4,w[1]-5],[w[0]+1.4,w[1]+1],[w[0]-1.4,w[1]]],'#5B8FBF'); }
+    // the great crystal spire
+    { const b=[P(cx-0.24,cy,KH),P(cx,cy+0.24,KH),P(cx+0.24,cy,KH)], tip=P(cx,cy,KH+80), mid=P(cx,cy+0.18,KH+44);
+      poly([b[0],b[1],mid,tip],'#E8F7FF'); poly([b[1],b[2],tip,mid],'#8EC6EA'); line(b[1],mid,'#FFFFFF',1); line(mid,tip,'rgba(255,255,255,.8)',1);
+      const s2=[P(cx+0.3,cy+0.2,KH),P(cx+0.42,cy+0.3,KH),P(cx+0.46,cy+0.12,KH)], t2=P(cx+0.36,cy+0.2,KH+34); poly([s2[0],s2[1],t2],'#DDF2FF'); poly([s2[1],s2[2],t2],'#7DB8E2');
+      const s3=[P(cx-0.42,cy+0.16,KH),P(cx-0.3,cy+0.3,KH),P(cx-0.22,cy+0.2,KH)], t3=P(cx-0.34,cy+0.22,KH+26); poly([s3[0],s3[1],t3],'#EAF8FF'); poly([s3[1],s3[2],t3],'#93C9EC'); }
+    // a snowman by the steps
+    { const p=P(x+0.72,y+2.62,0); ell(p[0]+3,p[1]+1,7,2.6,'rgba(60,90,120,.2)'); disc(p[0],p[1]-5,6,'#FFFFFF'); disc(p[0],p[1]-14,4.4,'#FFFFFF'); disc(p[0]-1.4,p[1]-15,0.6,'#2B2B2B'); disc(p[0]+1.2,p[1]-15,0.6,'#2B2B2B');
+      poly([[p[0],p[1]-13.6],[p[0]+4.4,p[1]-13],[p[0],p[1]-12.6]],'#F08A24'); ctx.fillStyle='#E8513E'; ctx.fillRect(p[0]-4,p[1]-11,8,1.8); ctx.fillStyle='#3F5566'; ctx.fillRect(p[0]-3.6,p[1]-20.5,7.2,2); ctx.fillRect(p[0]-2.4,p[1]-24,4.8,3.6); }
+  },
+  lv(x,y,t){ const c=P(x+1.5,y+1.5,122); rrTwinkle(c[0],c[1],5,t,0.1); const a=P(x+0.98,y+2.02,82); rrTwinkle(a[0],a[1],3.4,t,0.5); const b=P(x+2.02,y+0.98,82); rrTwinkle(b[0],b[1],3,t,0.8);
+    feSnow(c[0],c[1]+4,150,110,t,9,7); }
+};
+EXR.cascade = {
+  st(x,y){
+    const RK='#8F8878';
+    rnPatch(x+0.05,y+0.05,x+2.95,y+2.95,'#76B55E'); rnTufts(x+0.1,y+1.3,2.8,1.6,20,11);
+    exCrag(x+0.12,y+0.12,x+1.18,y+1.22,48,'#958C7C',3); exCrag(x+1.86,y+0.12,x+2.88,y+1.16,42,'#8C8474',9);
+    exCrag(x+1.08,y+0.1,x+1.94,y+1.02,74,RK,5);
+    for (const [u,v,z,r] of [[0.35,0.4,46,9],[0.8,0.25,44,8],[2.2,0.3,40,8],[2.65,0.6,38,7],[1.25,0.3,72,8],[1.75,0.4,70,7]]){ const p=P(x+u,y+v,z); rrLeaf(p[0],p[1],r,'#4E9A3E'); rrLeaf(p[0]+r*0.6,p[1]-r*0.3,r*0.7,'#62AE4C'); }
+    ctx.beginPath(); for (const [u,v,z,l] of [[0.5,1.22,44,22],[0.9,1.22,40,16],[2.3,1.16,38,20],[2.8,0.7,34,16],[1.2,1.02,64,24]]){ const p=P(x+u,y+v,z); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+3,p[1]+l*0.5,p[0]+1,p[1]+l); } rrStroke('#3E7F38',1.2);
+    // the pool, its rim of stones, lily pads
+    { const c=P(x+1.5,y+1.72,0); ell(c[0],c[1],60,26,'#6E8A5E'); ell(c[0],c[1]-1,56,23.5,'#3FA6C9'); ell(c[0]-6,c[1]-2,40,15,'#5FC0DD'); ell(c[0]+4,c[1]+8,28,7,'rgba(255,255,255,.18)');
+      for (let i=0;i<14;i++){ const a=i/14*Math.PI*2+0.2; ell(c[0]+Math.cos(a)*57,c[1]+Math.sin(a)*24.5,4.4,2.8,i%3?'#9C968A':'#B3AEA2'); }
+      for (const [dx,dy] of [[-30,6],[-22,10],[28,8]]){ ctx.beginPath(); ctx.ellipse(c[0]+dx,c[1]+dy,4.4,2,0,0.4,Math.PI*2-0.1); ctx.lineTo(c[0]+dx,c[1]+dy); ctx.closePath(); rrFill('#58A64A'); }
+      disc(c[0]-22,c[1]+9,1.6,'#F28AB4'); }
+    // the fall itself (streaks and spray are live)
+    { const a=P(x+1.32,y+1.03,72), b=P(x+1.68,y+1.03,72), g=P(x+1.5,y+1.72,0), G=ctx.createLinearGradient(0,a[1],0,g[1]); G.addColorStop(0,'#DFF4FB'); G.addColorStop(1,'#9ED8EE');
+      ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.quadraticCurveTo(b[0]+4,(b[1]+g[1])/2,g[0]+14,g[1]-4); ctx.lineTo(g[0]-14,g[1]-2); ctx.quadraticCurveTo(a[0]-4,(a[1]+g[1])/2,a[0],a[1]); ctx.closePath(); ctx.fillStyle=G; ctx.fill();
+      ell(g[0],g[1]-3,20,6,'rgba(255,255,255,.75)'); }
+    // a rope bridge across the falls
+    { const a=P(x+1.02,y+1.12,42), b=P(x+2.0,y+1.08,40); for (const p of [a,b]){ exPost(p[0]-4,p[1]+6,12); exPost(p[0]+4,p[1]+8,12); }
+      const sag=(q,d)=>[a[0]+(b[0]-a[0])*q, a[1]+(b[1]-a[1])*q+Math.sin(q*Math.PI)*9+d];
+      ctx.beginPath(); for (let i=0;i<=12;i++){ const p=sag(i/12,0); ctx.moveTo(p[0]-1.4,p[1]-0.6); ctx.lineTo(p[0]+1.4,p[1]+1.6); } rrStroke('#B98A5A',2.2);
+      for (const d of [-7,-4]){ ctx.beginPath(); for (let i=0;i<=12;i++){ const p=sag(i/12,d); if (i) ctx.lineTo(p[0],p[1]); else ctx.moveTo(p[0],p[1]); } rrStroke('#8A6A44',0.8); } }
+    // big leaves, red heliconia, a palm, a toucan on the right crag
+    for (const [u,v,r,c] of [[0.35,2.45,11,'#3E8F45'],[2.6,2.5,12,'#4E9A3E'],[0.25,1.65,9,'#5BAE52'],[2.75,1.65,10,'#3E8F45']]){ const p=P(x+u,y+v,0);
+      for (let i=0;i<5;i++){ const q=-Math.PI+0.3+i*0.6, e=[p[0]+Math.cos(q)*r*1.4,p[1]-r*0.5+Math.sin(q)*r*0.8]; ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo((p[0]+e[0])/2-3,(p[1]+e[1])/2-5,e[0],e[1]); ctx.quadraticCurveTo((p[0]+e[0])/2+3,(p[1]+e[1])/2+2,p[0],p[1]); rrFill(i%2?c:shade(c,0.14)); } }
+    for (const [u,v] of [[0.55,2.65],[2.4,2.72]]){ const p=P(x+u,y+v,0); line(p,[p[0],p[1]-12],'#3E7F38',1.2); for (let k=0;k<3;k++) poly([[p[0],p[1]-6-k*3],[p[0]+(k%2?-5:5),p[1]-8-k*3],[p[0],p[1]-8.4-k*3]],k===2?'#F4C443':'#E0392B'); }
+    adPalm(x+2.72,y+2.1,0.85,-5);
+    { const p=P(x+2.42,y+0.62,40); line([p[0]-6,p[1]+2],[p[0]+8,p[1]-1],'#6E4A2E',1.6); ell(p[0],p[1]-4,4.2,3,'#2B2B2B'); ell(p[0]-0.8,p[1]-3,2.2,1.8,'#FFF3B0');
+      ctx.beginPath(); ctx.moveTo(p[0]-2,p[1]-6.4); ctx.quadraticCurveTo(p[0]-10,p[1]-7,p[0]-11,p[1]-3.6); ctx.quadraticCurveTo(p[0]-6,p[1]-3.4,p[0]-2,p[1]-4.4); ctx.closePath(); rrFill('#F08A24'); disc(p[0]-1.6,p[1]-6,0.7,'#2B2B2B'); }
+  },
+  lv(x,y,t){
+    const a=P(x+1.5,y+1.03,72), g=P(x+1.5,y+1.72,0), H=g[1]-a[1];
+    ctx.beginPath(); for (let i=0;i<7;i++){ const q=reduceMotion?(i/7):((t*0.9+i/7)%1), xx=a[0]-9+i*3+q*(i-3)*0.8, yy=a[1]+q*H*0.9; ctx.moveTo(xx,yy); ctx.lineTo(xx+(i-3)*0.3,yy+8); } rrStroke('rgba(255,255,255,.85)',1.3);
+    for (let i=0;i<3;i++){ const q=reduceMotion?0.5:((t*0.7+i/3)%1); ctx.globalAlpha=0.7*(1-q); ell(g[0]+(i-1)*9,g[1]-4-q*6,4+q*5,2+q*2,'#FFFFFF'); } ctx.globalAlpha=1;
+  }
+};
+EXR.moonspring = {
+  st(x,y){
+    const SA='#EDCF8E', RF='#2F6E73', RD='#B8443A', X0=x+1.62, X1=x+2.56, Y0=y+0.62, Y1=y+1.56;
+    rnPatch(x+0.05,y+0.05,x+2.95,y+2.95,SA); rnDots(x+0.2,y+0.2,2.6,2.6,36,9,['#E2BF78','#F6E2B0'],0.9);
+    // dunes behind
+    { const pts=[]; for (let i=0;i<=16;i++){ const u=0.05+2.9*i/16, z=10+26*Math.pow(Math.sin(Math.PI*i/16),1.4)+8*Math.sin(i*0.9); pts.push(P(x+u,y+0.12+0.18*Math.sin(i*0.7),z)); }
+      const g=ctx.createLinearGradient(0,pts[8][1],0,pts[8][1]+50); g.addColorStop(0,'#F3D594'); g.addColorStop(1,'#D9A85A');
+      ctx.beginPath(); ctx.moveTo(P(x+0.05,y+0.45,0)[0],P(x+0.05,y+0.45,0)[1]); for (const p of pts) ctx.lineTo(p[0],p[1]); const e=P(x+2.95,y+0.45,0); ctx.lineTo(e[0],e[1]); ctx.closePath(); ctx.fillStyle=g; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(pts[2][0],pts[2][1]); for (const p of pts.slice(3,15)) ctx.lineTo(p[0],p[1]); rrStroke('rgba(255,245,210,.85)',1.4); }
+    // the crescent spring with reeds on its inner bank
+    { const c=P(x+1.02,y+2.0,0); ctx.beginPath(); ctx.ellipse(c[0],c[1],46,21,0,0,Math.PI*2); ctx.ellipse(c[0]+15,c[1]-8,38,16,0,0,Math.PI*2,true); ctx.fillStyle='#C8A060'; ctx.fill('evenodd');
+      ctx.beginPath(); ctx.ellipse(c[0],c[1]+0.5,43,18.5,0,0,Math.PI*2); ctx.ellipse(c[0]+15,c[1]-7.5,40,17.5,0,0,Math.PI*2,true); ctx.fillStyle='#3FC1C9'; ctx.fill('evenodd');
+      ctx.beginPath(); ctx.ellipse(c[0]-4,c[1]+3,36,13,0,0.3,2.6); rrStroke('rgba(255,255,255,.45)',1.4);
+      ctx.beginPath(); for (let i=0;i<16;i++){ const a=2.1+i*0.12, px=c[0]+15+Math.cos(a)*41, py=c[1]-7.5+Math.sin(a)*18; ctx.moveTo(px,py); ctx.lineTo(px+(i%3-1)*1.4,py-7-(i%4)); } rrStroke('#6E9A3E',1);
+      ctx.beginPath(); for (let i=0;i<5;i++){ const a=2.3+i*0.28, px=c[0]+15+Math.cos(a)*41, py=c[1]-7.5+Math.sin(a)*18-8-(i%2)*2; rrE(px,py,0.9,2.2,0); } rrFill('#8B5A2F'); }
+    // the two-storey pavilion on its stone terrace
+    box(X0-0.14,Y0-0.14,X1+0.14,Y1+0.14,0,5,'#D9C7A2'); poly(faceY(X0-0.14,X1+0.14,Y1+0.144,0,5),'#CBB78F');
+    for (let i=0;i<3;i++){ const a=(X0+X1)/2-0.2+i*0.03; box(a,Y1+0.14,a+0.4-i*0.06,Y1+0.14+0.1*(3-i),0,5-i*1.6,'#E3D3B1'); }
+    box(X0,Y0,X1,Y1,5,23,'#F1E3C7');
+    for (const [F,c] of [[faceY(X0,X1,Y1+0.004,5,23),'#F4E8D0'],[faceX(Y0,Y1,X1+0.004,5,23),'#DCCBA8']]) poly(F,c);
+    ctx.beginPath(); for (const u of [0.18,0.36,0.58,0.76]) for (const z of [9,14,19]){ const a=P(X0+(X1-X0)*u-0.05,Y1+0.006,z), b=P(X0+(X1-X0)*u+0.05,Y1+0.006,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(150,90,40,.5)',0.8);
+    for (const u of [X0,X0+(X1-X0)/3,X0+(X1-X0)*2/3,X1]){ poly(faceY(u-0.03,u+0.03,Y1+0.01,5,23),RD); }
+    for (const v of [Y0+(Y1-Y0)/3,Y0+(Y1-Y0)*2/3,Y0]){ poly(faceX(v-0.03,v+0.03,X1+0.01,5,23),shade(RD,-0.2)); }
+    poly(faceY(X0+0.38,X1-0.38,Y1+0.008,5,17),'#7A3A2A');
+    hpXieshan(X0,Y0,X1,Y1,23,6,9,0.17,RF,'#F1E3C7',false,3);
+    const U0=X0+0.16, U1=X1-0.16, V0=Y0+0.16, V1=Y1-0.16;
+    box(U0,V0,U1,V1,30,44,'#F1E3C7'); poly(faceY(U0,U1,V1+0.004,30,44),'#F4E8D0'); poly(faceX(V0,V1,U1+0.004,30,44),'#DCCBA8');
+    for (const u of [U0,(U0+U1)/2,U1]) poly(faceY(u-0.025,u+0.025,V1+0.01,30,44),RD);
+    poly(faceY(U0+0.12,(U0+U1)/2-0.06,V1+0.008,33,41),'#9CC3C9'); poly(faceY((U0+U1)/2+0.06,U1-0.12,V1+0.008,33,41),'#9CC3C9');
+    box(U0-0.08,V0-0.08,U1+0.08,V1+0.08,29,31,'#B8443A');
+    hpXieshan(U0,V0,U1,V1,44,6,10,0.16,RF,'#F1E3C7',false,4);
+    { const p=P((U0+U1)/2,(V0+V1)/2,61); line(p,[p[0],p[1]-9],'#C98E10',1.6); disc(p[0],p[1]-10,2.2,'#F4C443'); }
+    { const p=P((X0+X1)/2,Y1+0.01,20.5); poly([[p[0]-9,p[1]-2.5],[p[0]+9,p[1]+2],[p[0]+9,p[1]+6.5],[p[0]-9,p[1]+2]],'#2F4F5A'); feText('月 泉',p[0],p[1]+2.4,5,'#F4D27A','L'); }
+    // palms and a poplar by the water, a resting camel
+    adPalm(x+0.28,y+1.42,0.95,4); adPalm(x+1.95,y+2.6,0.8,-6);
+    { const p=P(x+0.42,y+0.92,0); ell(p[0]+2,p[1]+1,7,2.6,'rgba(120,80,30,.2)'); poly([[p[0]-1.2,p[1]],[p[0]+1.2,p[1]],[p[0]+0.6,p[1]-12],[p[0]-0.6,p[1]-12]],'#8A6A44'); rrLeaf(p[0],p[1]-20,8,'#E2B23C'); rrLeaf(p[0]-3,p[1]-15,5.5,'#D9A02E'); rrLeaf(p[0]+3.4,p[1]-16,5.4,'#EDC24E'); }
+    { const p=P(x+2.42,y+2.42,0), C='#C99A5E'; ell(p[0]+2,p[1]+1,14,4,'rgba(120,80,30,.22)'); ell(p[0],p[1]-5,12,5.6,C); ell(p[0]-3,p[1]-10,4.6,4.4,shade(C,0.08)); ell(p[0]+4,p[1]-9.4,4,3.8,shade(C,0.08));
+      ctx.beginPath(); ctx.moveTo(p[0]+9,p[1]-6); ctx.quadraticCurveTo(p[0]+15,p[1]-8,p[0]+14,p[1]-17); ctx.lineTo(p[0]+18,p[1]-17); ctx.quadraticCurveTo(p[0]+19,p[1]-9,p[0]+12,p[1]-3); ctx.closePath(); rrFill(C);
+      ell(p[0]+17,p[1]-17.5,3.6,2.2,shade(C,0.05)); disc(p[0]+17.6,p[1]-18.4,0.6,'#2B2B2B'); poly([[p[0]-6,p[1]-11],[p[0]+6,p[1]-11],[p[0]+5,p[1]-7.6],[p[0]-5,p[1]-7.6]],'#B8443A'); line([p[0]-5,p[1]-7.6],[p[0]+5,p[1]-7.6],'#F4C443',1); }
+  },
+  lv(x,y,t){ const c=P(x+1.02,y+2.0,0); rrTwinkle(c[0]-16,c[1]+6,3.2,t,0.15); rrTwinkle(c[0]+2,c[1]+11,2.6,t,0.6); const f=P(x+2.09,y+1.09,61); rrFlag(f[0]+0.6,f[1]-18,10,5,'#B8443A',t,0.3); line(f,[f[0],f[1]-18],'#7A5236',0.9); }
+};
+EXR.pirateship = {
+  st(x,y){
+    const HL='#7A4A2E', HD='#5E3822', DK='#C99A5E', y0=y+0.95, y1=y+1.75, xb=x+0.35, xf=x+2.75, ZD=22;
+    rnPatch(x+0.05,y+0.05,x+2.95,y+2.95,'#F1DDA6'); rnDots(x+0.2,y+0.2,2.6,2.6,30,13,['#E6CD92','#FBEFC8'],0.9);
+    adPalm(x+2.7,y+0.4,1,-6); adPalm(x+0.25,y+0.45,0.85,5);
+    { const c=P(x+2.35,y+2.55,0); ell(c[0],c[1],30,11,'#BFE6EE'); ell(c[0]+2,c[1]+1,24,8,'#7FCDE0'); ell(c[0]-4,c[1]-1,10,3,'rgba(255,255,255,.6)'); }   // a tide pool
+    // hull: the side facing the viewer, curved up at the bow (+x) and the stern
+    const hull=(yy,col)=>{ ctx.beginPath(); const a=P(xb,yy,ZD+6), b=P(xb+0.2,yy,2), c=P(xf-0.45,yy,1), d=P(xf+0.05,yy,ZD+4), e=P(xf-0.3,yy,ZD);
+      ctx.moveTo(a[0],a[1]); ctx.quadraticCurveTo(P(xb,yy,4)[0],P(xb,yy,4)[1],b[0],b[1]); ctx.lineTo(c[0],c[1]); ctx.quadraticCurveTo(P(xf,yy,4)[0],P(xf,yy,4)[1],d[0],d[1]); ctx.lineTo(e[0],e[1]); ctx.lineTo(P(xb+0.25,yy,ZD)[0],P(xb+0.25,yy,ZD)[1]); ctx.closePath(); rrFill(col); };
+    poly([P(xb,y0,ZD),P(xf-0.3,y0,ZD),P(xf+0.05,(y0+y1)/2,ZD+4),P(xf-0.3,y1,ZD),P(xb,y1,ZD)],DK);   // deck
+    ctx.beginPath(); for (let u=xb+0.1;u<xf-0.3;u+=0.12){ const a=P(u,y0,ZD+0.1), b=P(u,y1,ZD+0.1); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(120,80,40,.3)',0.7);
+    { const b0=P(xf-0.3,y1,ZD), b1=P(xf+0.05,(y0+y1)/2,ZD+4), g0=P(xf-0.45,y1,1); poly([b0,b1,P(xf+0.05,(y0+y1)/2,ZD-6),g0],HD); }   // bow, right side
+    hull(y1,HL);
+    ctx.beginPath(); for (const z of [6,11,16]){ const a=P(xb+0.2,y1+0.004,z), b=P(xf-0.4,y1+0.004,z); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(40,20,10,.35)',0.9);
+    poly(faceY(xb+0.22,xf-0.36,y1+0.006,17,19.5),'#E2B13C');
+    for (const u of [xb+0.75,xb+1.15,xb+1.55]){ const p=P(u,y1+0.008,13); disc(p[0],p[1],2.3,'#3A2A22'); disc(p[0],p[1],1.4,'#151515'); }   // gun ports (just for show)
+    // the stern cabin with its windows and a lantern
+    box(xb,y0+0.04,xb+0.62,y1-0.04,ZD,ZD+16,'#8A5636'); poly(faceY(xb,xb+0.62,y1-0.036,ZD+14,ZD+16.5),'#E2B13C');
+    for (const u of [xb+0.15,xb+0.4]) poly(faceY(u,u+0.14,y1-0.034,ZD+5,ZD+11),'#FFE29A');
+    poly(faceX(y0+0.12,y1-0.12,xb+0.624,ZD+4,ZD+13),'#5E3822'); poly(faceX(y0+0.18,y1-0.18,xb+0.628,ZD+4,ZD+11.5),'#3A2A22');
+    box(xb-0.02,y0+0.02,xb+0.64,y1-0.02,ZD+16,ZD+18,'#6E4128');
+    for (let u=xb+0.68;u<xf-0.35;u+=0.16){ const p=P(u,y1-0.01,ZD); line(p,[p[0],p[1]-5],'#5E3822',1); } line(P(xb+0.66,y1-0.01,ZD+5),P(xf-0.35,y1-0.01,ZD+5),'#5E3822',1.2);
+    // mast, sails, crow's nest, rigging
+    { const mx=x+1.62, my=(y0+y1)/2, base=P(mx,my,ZD), top=P(mx,my,ZD+92), at=z=>P(mx,my,ZD+z);
+      ctx.beginPath(); ctx.moveTo(at(0)[0]-2.2,at(0)[1]); ctx.lineTo(at(92)[0]-1.2,at(92)[1]); ctx.lineTo(at(92)[0]+1.2,at(92)[1]); ctx.lineTo(at(0)[0]+2.2,at(0)[1]); ctx.closePath(); rrFill('#6E4128');
+      ctx.beginPath(); for (const [a,b] of [[P(xb+0.3,my,ZD+16),at(86)],[P(xf,my,ZD+4),at(86)],[P(mx,y1,ZD),at(70)],[P(mx+0.3,y1,ZD),at(62)]]){ ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); } rrStroke('rgba(60,40,25,.55)',0.7);
+      for (const [z,w,h] of [[30,0.62,26],[60,0.46,20]]){ const L=P(mx,my-w,ZD+z+h), R=P(mx,my+w,ZD+z+h), Lb=P(mx,my-w*1.08,ZD+z), Rb=P(mx,my+w*1.08,ZD+z);
+        line(L,R,'#5E3822',1.6); ctx.beginPath(); ctx.moveTo(L[0],L[1]); ctx.lineTo(R[0],R[1]); ctx.quadraticCurveTo((R[0]+Rb[0])/2+5,(R[1]+Rb[1])/2,Rb[0],Rb[1]); ctx.quadraticCurveTo((Lb[0]+Rb[0])/2+3,(Lb[1]+Rb[1])/2-4,Lb[0],Lb[1]); ctx.quadraticCurveTo((L[0]+Lb[0])/2+5,(L[1]+Lb[1])/2,L[0],L[1]); rrFill('#F6EEDC');
+        ctx.beginPath(); ctx.moveTo(Lb[0],Lb[1]); ctx.quadraticCurveTo((Lb[0]+Rb[0])/2+3,(Lb[1]+Rb[1])/2-4,Rb[0],Rb[1]); rrStroke('rgba(150,120,80,.5)',1); }
+      { const c=P(mx,my,ZD+74);
+        ell(c[0],c[1]+2,7.4,3,'#5E3822'); ctx.fillStyle='#7A4A2E'; ctx.fillRect(c[0]-7,c[1]-4,14,6); ell(c[0],c[1]-4,7,2.6,'#8A5636'); } }
+    // gangplank, chest of gold, barrels, a palm
+    { const a=P(xf-0.85,y1,ZD-1), b=P(xf-0.62,y1+0.62,0); poly([[a[0]-4,a[1]],[a[0]+4,a[1]+2],[b[0]+4,b[1]+2],[b[0]-4,b[1]]],'#B98A5A');
+      ctx.beginPath(); for (let i=1;i<6;i++){ const q=i/6; ctx.moveTo(a[0]-4+(b[0]-a[0])*q,a[1]+(b[1]-a[1])*q); ctx.lineTo(a[0]+4+(b[0]-a[0])*q,a[1]+2+(b[1]-a[1])*q); } rrStroke('#7E5534',0.8); }
+    { const u=x+0.75, v=y+2.45; box(u-0.18,v-0.12,u+0.18,v+0.12,0,7,'#8A5636'); poly(faceY(u-0.18,u+0.18,v+0.124,3,4.5),'#E2B13C'); poly(faceX(v-0.12,v+0.12,u+0.184,3,4.5),'#C98E10');
+      const l=P(u,v,7); ctx.beginPath(); ctx.ellipse(l[0],l[1]-1,9,4,0,Math.PI,0); rrFill('#F4C443'); for (const [dx,dy] of [[-4,-3],[0,-4.4],[4,-3],[-2,-2],[2,-2.4]]) disc(l[0]+dx,l[1]+dy,1.6,'#FFE07A'); disc(l[0]+2,l[1]-6,1.3,'#E0392B'); }
+    snCyl(x+0.32,y+2.05,0.1,0.1,0,9,'#9C6B43','#B98A5A'); snCyl(x+0.52,y+2.18,0.09,0.09,0,7.5,'#8A5636','#A87A4A');
+  },
+  lv(x,y,t){ const m=P(x+1.62,y+1.35,22+92), w=reduceMotion?Math.sin(1-1.3)*0.4:Math.sin(t*4.2+0.2-1.7)*0.85, f=[m[0]+7.1,m[1]-6+w];
+    line(m,[m[0],m[1]-10],'#5E3822',1); rrFlag(m[0]+0.6,m[1]-10,13,8,'#2B2B2B',t,0.2);
+    disc(f[0],f[1]-0.6,1.9,'#FFFFFF'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(f[0]-1.1,f[1]+0.8,2.2,1); line([f[0]-2.6,f[1]+3],[f[0]+2.6,f[1]+0.6],'#FFFFFF',0.8); line([f[0]-2.6,f[1]+0.6],[f[0]+2.6,f[1]+3],'#FFFFFF',0.8);
+    const c=P(x+0.75,y+2.45,9); rrTwinkle(c[0]-3,c[1]-6,3.4,t,0.2); rrTwinkle(c[0]+4,c[1]-3,2.4,t,0.7); }
+};
+EXR.sundial = {
+  st(x,y){
+    const ST='#DCCFB2', SD='#C2B392', MS='#7FA65A';
+    rnPatch(x+0.05,y+0.05,x+2.95,y+2.95,'#B9C98F'); rnTufts(x+0.1,y+0.1,2.8,2.8,24,19);
+    const tier=(a,z0,z1,col)=>{ box(x+a,y+a,x+3-a,y+3-a,z0,z1,col); ctx.beginPath(); for (let u=x+a+0.25;u<x+3-a;u+=0.32){ const p=P(u,y+3-a+0.004,z0), q=P(u,y+3-a+0.004,z1); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); }
+      for (let v=y+a+0.25;v<y+3-a;v+=0.32){ const p=P(x+3-a+0.004,v,z0), q=P(x+3-a+0.004,v,z1); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); } rrStroke('rgba(110,95,70,.3)',0.8); };
+    tier(0.18,0,7,SD); tier(0.48,7,14,ST); tier(0.8,14,20,'#E6DBC1');
+    for (const [a,z] of [[0.18,7],[0.48,14]]){ const c=1.5; box(x+c-0.24,y+3-a,x+c+0.24,y+3-a+0.16,z-7,z-3.5,'#E6DBC1'); box(x+c-0.24,y+3-a,x+c+0.24,y+3-a+0.08,z-3.5,z,'#EEE5CF'); }   // steps up the front-left side
+    for (const [u,v,r] of [[0.35,2.5,7],[2.62,0.6,6],[2.5,2.62,5],[0.7,2.72,4]]){ const p=P(x+u,y+v,u>2?7:0); ell(p[0],p[1],r,r*0.45,MS); }
+    // broken columns at the corners of the middle tier, one fallen
+    for (const [u,v,h] of [[0.62,0.62,40],[2.38,0.62,30],[2.38,2.38,18],[0.62,2.38,34]]){ snCyl(x+u,y+v,0.11,0.1,14,14+h,'#EEE5CF','#F6F0E2'); box(x+u-0.14,y+v-0.14,x+u+0.14,y+v+0.14,14,17,'#D2C4A4');
+      if (h>=34) box(x+u-0.15,y+v-0.15,x+u+0.15,y+v+0.15,14+h,17+h,'#D2C4A4'); else { const p=P(x+u,y+v,14+h); ctx.beginPath(); ctx.moveTo(p[0]-3.4,p[1]); ctx.lineTo(p[0]-1,p[1]-3); ctx.lineTo(p[0]+1.2,p[1]-0.6); ctx.lineTo(p[0]+3.4,p[1]-2.4); ctx.lineTo(p[0]+3.4,p[1]+1.6); ctx.lineTo(p[0]-3.4,p[1]+1.6); ctx.closePath(); rrFill('#F6F0E2'); } }
+    { const a=P(x+2.0,y+2.82,0.5); ctx.save(); ctx.translate(a[0],a[1]-3); ctx.rotate(-0.42); ctx.fillStyle=snHGrad(0,8,'#EEE5CF'); ctx.fillRect(-14,-3.4,28,6.8); ell(14,0,2.2,3.4,'#F6F0E2'); ctx.restore(); }
+    ctx.beginPath(); for (const [u,v,z,l] of [[0.62,0.62,50,18],[2.38,0.62,40,14],[0.62,2.38,44,16]]){ const p=P(x+u+0.08,y+v+0.08,z); ctx.moveTo(p[0],p[1]); ctx.quadraticCurveTo(p[0]+4,p[1]+l*0.5,p[0]+1,p[1]+l); } rrStroke('#5E8F3E',1.1);
+    // the dial: a stone disc with hour marks and a bronze ring, the gnomon pointing north (towards -y)
+    { const c=P(x+1.5,y+1.5,20.5), R=0.62*SN_K; ell(c[0],c[1]+2.5,R+2,(R+2)/2,'#B8A98A'); ell(c[0],c[1],R+2,(R+2)/2,'#C9A55A'); ell(c[0],c[1],R,R/2,'#EFE7D4'); ell(c[0],c[1],R*0.8,R*0.4,'#E6DCC4');
+      ctx.beginPath(); for (let h=0;h<12;h++){ const a=Math.PI+h*Math.PI/11, r1=R*0.82, r2=R*0.96; ctx.moveTo(c[0]+Math.cos(a)*r1,c[1]+Math.sin(a)*r1/2); ctx.lineTo(c[0]+Math.cos(a)*r2,c[1]+Math.sin(a)*r2/2); } rrStroke('#7A6A4A',1.1);
+      for (let h=0;h<4;h++){ const a=h*Math.PI/2+Math.PI/4; disc(c[0]+Math.cos(a)*R*0.9,c[1]+Math.sin(a)*R*0.45,1.3,'#7A6A4A'); }
+      const s=P(x+1.5,y+1.5,20.5), n=P(x+1.5,y+1.02,20.5), tip=P(x+1.5,y+1.5,48); poly([s,n,tip],'#B07A3A'); poly([s,[n[0]+1.6,n[1]+0.8],[tip[0]+1.6,tip[1]+0.8]],'#7E5530'); line(n,tip,'#E2B76A',1.2); }
+    // stone lanterns by the steps
+    for (const u of [1.08,1.92]){ const b=P(x+u,y+2.86,0); ctx.fillStyle='#CFC3A6'; ctx.fillRect(b[0]-1.8,b[1]-12,3.6,12); ctx.fillStyle='#E6DBC1'; ctx.fillRect(b[0]-3.6,b[1]-18,7.2,6); ctx.fillStyle='#F4C443'; ctx.fillRect(b[0]-1.6,b[1]-16.6,3.2,3.2); poly([[b[0]-5,b[1]-18],[b[0]+5,b[1]-18],[b[0],b[1]-23]],'#B8AA8C'); }
+  },
+  lv(x,y,t){   // the gnomon's shadow follows the real hour: west in the morning, north at noon, east in the evening
+    const d=new Date(Date.now()), h=d.getHours()+d.getMinutes()/60, k=clamp((h-6)/12,0,1), a=Math.PI*(1-k), up=h>=6&&h<=18;
+    const c=P(x+1.5,y+1.5,20.6), R=0.6*SN_K, l=up?1:0.4, e=[c[0]+Math.cos(a)*R*0.92*l,c[1]-Math.sin(a)*R*0.46*l];
+    ctx.beginPath(); ctx.moveTo(c[0]-2,c[1]+1); ctx.lineTo(e[0],e[1]); ctx.lineTo(c[0]+2,c[1]-1); ctx.closePath(); rrFill(up?'rgba(70,55,35,.45)':'rgba(70,55,35,.2)');
+    const g=P(x+1.5,y+1.4,40); rrTwinkle(g[0]+2,g[1],3,t,0.3); }
+};
+for (const k in EXR) DRAW[k]=(o,t)=>{ const f=EXR[k]; exSprite(o,'xr|'+k,(x,y)=>{ f.st(x,y); if (reduceMotion && k!=='sundial') f.lv(x,y,0); }); if (!reduceMotion || k==='sundial') f.lv(o.x,o.y,t); };
+// ---- the regions' collection items and set emblems (same frame as ITEM_ICONS: centre c, s=1 fits 32x32) ----
+function icPetal(x,y,len,w,a,col){ icRot(x,y,a,()=>{ ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(w,-len*0.55,0,-len); ctx.quadraticCurveTo(-w,-len*0.55,0,0); ctx.closePath(); icFill(col); }); }
+Object.assign(ITEM_ICONS, {
+  /* ---- 雪山 snow ---- */
+  knithat:(c,s)=>icT(c,s,()=>{ const R='#D9483B', dome=()=>{ ctx.beginPath(); ctx.moveTo(-11,4); ctx.bezierCurveTo(-11.5,-13,11.5,-13,11,4); ctx.closePath(); };
+    icBody(dome,R,1.6,0.8); ctx.save(); dome(); ctx.clip(); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-12,-4.6,24,3.2); ctx.fillStyle='#F4C443'; for (let i=-4;i<=4;i++) ctx.fillRect(i*2.6-0.6,-3.6,1.2,1.2); ctx.restore();
+    ctx.beginPath(); for (let i=-3;i<=3;i++){ ctx.moveTo(i*3,3.5); ctx.quadraticCurveTo(i*2.6,-2,i*1.8,-8); } icStroke('rgba(110,20,20,.25)',0.8);
+    icBody(()=>icRRp(-12.6,2,25.2,7,3.2),'#F6F2EA',1,1,'#D8D0C2'); ctx.beginPath(); for (let i=-5;i<=5;i++){ ctx.moveTo(i*2.2,3.2); ctx.lineTo(i*2.2,7.8); } icStroke('rgba(150,135,110,.45)',0.8);
+    icBody(()=>icCircP(0,-10.8,4.6),'#FFFFFF',1,1,'#D8D0C2'); icHi(-6,-4,2.6,1.2,-0.6); }),
+  iceaxe:(c,s)=>icT(c,s,()=>{ icRot(1,1,0.62,()=>{ icBody(()=>icRRp(-1.9,-9,3.8,22,1.6),'#B07A4A',1,0); ctx.fillStyle='#E8513E'; ctx.fillRect(-2.1,6,4.2,4.4); ctx.fillStyle='#AEB8C0'; ctx.beginPath(); ctx.moveTo(-1.9,13); ctx.lineTo(1.9,13); ctx.lineTo(0,16); ctx.closePath(); ctx.fill();
+      icBody(()=>{ ctx.beginPath(); ctx.moveTo(-9,-12.6); ctx.lineTo(1.8,-13); ctx.quadraticCurveTo(9,-12.4,13.4,-8); ctx.quadraticCurveTo(7,-9.6,1.8,-9.2); ctx.lineTo(-9,-9.2); ctx.closePath(); },'#C3CDD4',0.7,0.9,'#7A8790'); icHi(-4,-12,3,0.7,0); }); }),
+  edelweiss:(c,s)=>icT(c,s,()=>{ for (const [x,y,a] of [[-7,8,-0.8],[6,9,0.7]]) icPetal(x+2*Math.sign(x),y,9,3.4,a+Math.PI,'#8FA88C');
+    for (let i=0;i<8;i++) icPetal(0,0,12,3.6,i*Math.PI/4,'#E9EEF0'); for (let i=0;i<8;i++) icPetal(0,0,10,3,i*Math.PI/4+0.2,'#FFFFFF');
+    ctx.beginPath(); for (let i=0;i<8;i++){ const a=i*Math.PI/4; ctx.moveTo(Math.cos(a)*3,Math.sin(a)*3); ctx.lineTo(Math.cos(a)*8,Math.sin(a)*8); } icStroke('rgba(160,175,180,.6)',0.7);
+    for (let i=0;i<6;i++){ const a=i*Math.PI/3; disc(Math.cos(a)*2.4,Math.sin(a)*2.4,1.9,'#F4C443'); } disc(0,0,1.8,'#E2A21F'); }),
+  icecrystal:(c,s)=>icT(c,s,()=>{ const pr=(x,w,h,col,dk)=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(x-w,10); ctx.lineTo(x-w,-h+w*1.4); ctx.lineTo(x,-h); ctx.lineTo(x+w,-h+w*1.4); ctx.lineTo(x+w,10); ctx.closePath(); },col,w*0.6,0,dk);
+      ctx.beginPath(); ctx.moveTo(x,-h); ctx.lineTo(x,10); icStroke('rgba(255,255,255,.55)',0.8); };
+    pr(-6.4,3.4,6,'#9CD3F0','#5FA7D6'); pr(6.6,3.2,8,'#A9DBF4','#64ACD8'); pr(0,4.4,14,'#C6EAFB','#7DBCE4'); icHi(-1.8,-5,1,4,0); icSpark(9,-11,3,'#FFFFFF'); }),
+  snowlotus:(c,s)=>icT(c,s,()=>{ disc(0,0,14,'rgba(170,220,255,.35)'); for (const a of [-1.25,1.25]) icPetal(0,8,10,4,a,'#7FB069');
+    for (let i=0;i<5;i++) icPetal(0,6,15,5.2,(i-2)*0.42,'#E6F2DA'); for (let i=0;i<4;i++) icPetal(0,6,12.5,4.4,(i-1.5)*0.38,'#F7FBF2'); icPetal(0,6,10,3.8,0,'#FFFFFF');
+    disc(0,-1.6,2.6,'#F2D36B'); icSpark(-10,-9,3.2,'#FFFFFF'); icSpark(10,-4,2.4,'#FFFFFF'); }),
+  /* ---- 雨林 jungle ---- */
+  butterfly:(c,s)=>icT(c,s,()=>{ for (const d of [-1,1]){ ctx.save(); ctx.scale(d,1);
+      icBody(()=>{ ctx.beginPath(); ctx.moveTo(0.8,-1); ctx.bezierCurveTo(4,-14,15,-14,14,-5); ctx.bezierCurveTo(13,-1,6,0,0.8,-0.2); ctx.closePath(); },'#2E8BE6',0.9,0.9,'#1C5FA8');
+      icBody(()=>{ ctx.beginPath(); ctx.moveTo(0.8,0.4); ctx.bezierCurveTo(7,0,12,4,9.5,9); ctx.bezierCurveTo(7,12,2,8,0.8,1.4); ctx.closePath(); },'#3DA2F0',0.8,0.8,'#1C5FA8');
+      ctx.beginPath(); ctx.moveTo(14,-5); ctx.bezierCurveTo(13,-1,6,0,0.8,-0.2); icStroke('#1A2A3A',1.2); disc(11.4,-8,1,'#FFFFFF'); disc(8.6,6,0.9,'#FFFFFF'); ctx.restore(); }
+    icBody(()=>icRRp(-1.3,-6,2.6,14,1.3),'#2B2B2B',0.5,0); ctx.beginPath(); ctx.moveTo(-0.6,-6); ctx.quadraticCurveTo(-3,-10,-4,-12); ctx.moveTo(0.6,-6); ctx.quadraticCurveTo(3,-10,4,-12); icStroke('#2B2B2B',0.8); icHi(-7,-8,2.6,1,-0.5); }),
+  feather:(c,s)=>icT(c,s,()=>{ icRot(0,0,0.7,()=>{ const vane=()=>{ ctx.beginPath(); ctx.moveTo(0,13); ctx.bezierCurveTo(-7,6,-6,-10,0,-15); ctx.bezierCurveTo(6,-10,7,6,0,13); ctx.closePath(); };
+      icBody(vane,'#2B2B2B',1,0.6); ctx.save(); vane(); ctx.clip(); ctx.fillStyle='#F4C443'; ctx.fillRect(-8,-16,16,8); ctx.fillStyle='#F08A24'; ctx.fillRect(-8,-8,16,4); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-8,4,16,3); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(0,16); ctx.lineTo(0,-14); icStroke('#F6EFE0',1); ctx.beginPath(); for (let i=-3;i<4;i++){ ctx.moveTo(0,i*3.4); ctx.lineTo(-5,i*3.4-3); ctx.moveTo(0,i*3.4); ctx.lineTo(5,i*3.4-3); } icStroke('rgba(255,255,255,.25)',0.6); }); }),
+  cocoa:(c,s)=>icT(c,s,()=>{ icRot(0,0,-0.4,()=>{ const pod=()=>{ ctx.beginPath(); ctx.moveTo(0,-14); ctx.bezierCurveTo(10,-10,10,9,0,13); ctx.bezierCurveTo(-10,9,-10,-10,0,-14); ctx.closePath(); };
+      icBody(pod,'#E8962C',1.8,0.8,'#B8641E'); ctx.save(); pod(); ctx.clip(); ctx.beginPath(); for (const d of [-5,-2,2,5]){ ctx.moveTo(d*0.5,-13); ctx.quadraticCurveTo(d*1.7,0,d*0.5,12); } icStroke('rgba(150,70,20,.45)',1.1); ctx.restore();
+      icHi(-3.6,-5,1.6,4,0.1); ctx.fillStyle='#6E4A2E'; ctx.fillRect(-1,-17.5,2,4); }); icPetal(5,-11,7,3,1.1,'#4E9A3E'); }),
+  treefrog:(c,s)=>icT(c,s,()=>{ const G='#4CB84C';
+    for (const d of [-1,1]){ icBody(()=>{ ctx.beginPath(); ctx.ellipse(d*8.6,7,5,3,d*0.5,0,Math.PI*2); },G,0.6,0.6,'#2F8A3A'); disc(d*12.4,9,1.6,'#F28A24'); disc(d*5.4,10.6,1.4,'#F28A24'); }
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,3,10,8,0,0,Math.PI*2); },G,1,1,'#2F8A3A'); ell(0,6,6.4,3.6,'#E9F3C8');
+    for (const d of [-1,1]){ icBody(()=>icCircP(d*5.6,-5,4.6),G,0.6,0.6,'#2F8A3A'); disc(d*5.6,-5.4,3.4,'#E0392B'); ell(d*5.6,-5.4,0.9,2.6,'#1A1A1A'); disc(d*4.8,-6.6,0.8,'#FFFFFF'); }
+    ctx.beginPath(); ctx.arc(0,1.4,4,0.25,Math.PI-0.25); icStroke('#2F6B2A',0.9); }),
+  orchid:(c,s)=>icT(c,s,()=>{ disc(0,0,14,'rgba(255,225,120,.3)'); const Y='#F4C443', D='#C98E10';
+    ctx.beginPath(); ctx.moveTo(-2,14); ctx.quadraticCurveTo(-1,9,0,4); icStroke('#5E8F3E',1.6); icPetal(-2,13,7,2.6,-1.1,'#4E9A3E');
+    for (const a of [0,2.45,-2.45]) icBody(()=>{ icRot(0,0,a,()=>{ ctx.beginPath(); ctx.moveTo(0,0); ctx.quadraticCurveTo(4.6,-6,0,-13); ctx.quadraticCurveTo(-4.6,-6,0,0); ctx.closePath(); }); },Y,0.6,0.6,D);
+    for (const d of [-1,1]) icBody(()=>{ ctx.beginPath(); ctx.ellipse(d*7,-1.4,6.6,4.4,d*0.35,0,Math.PI*2); },'#FFE07A',0.6,0.6,D);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-3.6,1); ctx.quadraticCurveTo(-6.4,8,0,9.4); ctx.quadraticCurveTo(6.4,8,3.6,1); ctx.closePath(); },'#E0703E',0.6,0.6,'#B8441E');
+    ctx.beginPath(); ctx.moveTo(-2,4); ctx.lineTo(0,7); ctx.lineTo(2,4); icStroke('rgba(150,40,20,.5)',0.8); disc(0,0,2,'#FFFFFF'); disc(0,0.4,1,'#E8513E'); icSpark(10,-10,2.8,'#FFFFFF'); }),
+  /* ---- 沙漠绿洲 desert ---- */
+  camelbell:(c,s)=>icT(c,s,()=>{ ctx.beginPath(); ctx.arc(0,-11,3.4,Math.PI,0); icStroke('#8B5A2F',1.8);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-4,-9.6); ctx.lineTo(4,-9.6); ctx.quadraticCurveTo(6,-2,10,6); ctx.lineTo(-10,6); ctx.quadraticCurveTo(-6,-2,-4,-9.6); ctx.closePath(); },'#E2B13C',2,0.6,'#A8761C');
+    ell(0,6,10.4,2.4,'#A8761C'); disc(0,8.4,2.2,'#7A5018'); ctx.beginPath(); ctx.moveTo(-7,1); ctx.lineTo(7,1); icStroke('rgba(120,80,20,.5)',1);
+    ctx.beginPath(); for (let i=-2;i<=2;i++){ ctx.moveTo(i*1.4,9); ctx.lineTo(i*1.8,15); } icStroke('#D9483B',1.4); icHi(-3.6,-3,1.2,3.6,0.15); }),
+  hourglass:(c,s)=>icT(c,s,()=>{ const glass=()=>{ ctx.beginPath(); ctx.moveTo(-7,-11); ctx.lineTo(7,-11); ctx.quadraticCurveTo(7,-3,1.2,0); ctx.quadraticCurveTo(7,3,7,11); ctx.lineTo(-7,11); ctx.quadraticCurveTo(-7,3,-1.2,0); ctx.quadraticCurveTo(-7,-3,-7,-11); ctx.closePath(); };
+    ctx.save(); glass(); ctx.fillStyle='rgba(200,235,250,.7)'; ctx.fill(); ctx.clip(); ctx.fillStyle='#E8BE6A'; ctx.beginPath(); ctx.moveTo(-6,-5); ctx.lineTo(6,-5); ctx.lineTo(0,0); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(-8,11); ctx.quadraticCurveTo(0,1,8,11); ctx.closePath(); ctx.fill(); ctx.fillRect(-0.5,0,1,8); ctx.restore();
+    glass(); icStroke('rgba(120,160,180,.6)',0.8); icHi(-4,-7,1,2.6,0.2);
+    for (const y of [-13.5,11]) icBody(()=>icRRp(-10,y,20,2.6,1.2),'#9C6B43',0.6,0.6,'#6E4A2E'); for (const x of [-8.6,8.6]) icBody(()=>icRRp(x-0.9,-11,1.8,22,0.8),'#B07A4A',0.4,0); }),
+  cactusflower:(c,s)=>icT(c,s,()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-8,5); ctx.lineTo(8,5); ctx.lineTo(6,14); ctx.lineTo(-6,14); ctx.closePath(); },'#D9784A',1.2,0.6,'#A8542E'); ell(0,5,8.6,2,'#E68C5C');
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(0,-2,7.4,8.6,0,0,Math.PI*2); },'#5FAE4A',1.6,0.6,'#3E8A3A'); ctx.beginPath(); for (const d of [-3.6,0,3.6]){ ctx.moveTo(d*0.9,-10); ctx.quadraticCurveTo(d*1.3,-2,d*0.9,6); } icStroke('rgba(40,100,40,.45)',0.9);
+    ctx.beginPath(); for (let i=0;i<9;i++){ const x=-5+(i%3)*5, y=-7+Math.floor(i/3)*5; ctx.moveTo(x,y); ctx.lineTo(x-1.4,y-1); ctx.moveTo(x,y); ctx.lineTo(x+1.4,y-1); } icStroke('rgba(255,255,255,.7)',0.5);
+    for (let i=0;i<6;i++) icPetal(0,-10,6,2.6,i*Math.PI/3,'#F27BAA'); disc(0,-10,1.8,'#F4C443'); }),
+  desertrose:(c,s)=>icT(c,s,()=>{ const blade=(a,r,col)=>icRot(0,3,a,()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-2,0); ctx.quadraticCurveTo(-r*0.5,-r*0.9,0,-r); ctx.quadraticCurveTo(r*0.6,-r*0.8,2,0); ctx.closePath(); },col,0.6,0.6,shade(col,-0.25)); });
+    for (const [a,r] of [[-1.5,12],[1.5,12],[-1.0,13],[1.0,13]]) blade(a,r,'#D9A070'); for (const [a,r] of [[-0.55,14],[0.55,14],[0,13]]) blade(a,r,'#E8B888'); blade(-0.25,9,'#F2CDA2'); blade(0.3,9,'#F2CDA2');
+    ell(0,6,10,3,'#C08A5A'); icSpark(8,-9,2.6,'#FFFFFF'); }),
+  oillamp:(c,s)=>icT(c,s,()=>{ disc(0,0,14,'rgba(255,220,120,.28)'); const G='#E8B23C', D='#A8761C';
+    ctx.beginPath(); ctx.moveTo(-9,0); ctx.quadraticCurveTo(-15,-3,-13,-8); ctx.quadraticCurveTo(-11,-3,-7,-2); icStroke(D,1.8);
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-9,2); ctx.quadraticCurveTo(-9,-5,0,-5); ctx.quadraticCurveTo(7,-5,9,-2); ctx.lineTo(15,-6); ctx.lineTo(13,-1); ctx.quadraticCurveTo(10,5,0,6); ctx.quadraticCurveTo(-8,6,-9,2); ctx.closePath(); },G,1.2,0.8,D);
+    icBody(()=>{ ctx.beginPath(); ctx.ellipse(-1,-5.4,4.4,1.8,0,0,Math.PI*2); },'#F4C860',0.4,0.4,D); disc(-1,-8,1.8,G); icBody(()=>icRRp(-5,6,8,3.2,1.2),G,0.6,0.6,D);
+    ctx.beginPath(); ctx.moveTo(15,-6.4); ctx.quadraticCurveTo(13,-10,15.4,-13.6); ctx.quadraticCurveTo(18,-10,15.6,-6.4); ctx.closePath(); icFill('#F08A24'); icHi(-4,-1,3,1,-0.1); }),
+  /* ---- 海岛 isle ---- */
+  coconut:(c,s)=>icT(c,s,()=>{ icBody(()=>icCircP(0,2,11),'#7E9A3E',1.6,1,'#5A7428'); ell(0,-5,8.4,3,'#F6EFE0'); ell(0,-5,6.4,2,'#EDE3C8');
+    ctx.save(); ctx.translate(2,-5); ctx.rotate(0.4); ctx.fillStyle='#E8513E'; ctx.fillRect(-0.8,-12,1.6,12); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-0.8,-9,1.6,1.4); ctx.fillRect(-0.8,-5,1.6,1.4); ctx.restore();
+    for (let i=0;i<5;i++) icPetal(-6,-6,6,2.8,i*1.256,'#F2557A'); disc(-6,-6,1.4,'#F4C443'); icHi(-5,4,2,3,0.4); }),
+  bottle:(c,s)=>icT(c,s,()=>{ icRot(0,0,0.55,()=>{ const b=()=>{ ctx.beginPath(); ctx.moveTo(-2.6,-14); ctx.lineTo(2.6,-14); ctx.lineTo(2.6,-8); ctx.quadraticCurveTo(7,-6,7,-1); ctx.lineTo(7,11); ctx.quadraticCurveTo(7,14,4,14); ctx.lineTo(-4,14); ctx.quadraticCurveTo(-7,14,-7,11); ctx.lineTo(-7,-1); ctx.quadraticCurveTo(-7,-6,-2.6,-8); ctx.closePath(); };
+      ctx.save(); b(); ctx.fillStyle='rgba(110,190,150,.55)'; ctx.fill(); ctx.clip(); icBody(()=>icRRp(-4.4,-4,8.8,15,2),'#F2E3BE',0.6,0.6,'#C9B48A'); ctx.beginPath(); for (let k=0;k<4;k++){ ctx.moveTo(-3,-1+k*3); ctx.lineTo(3,-1+k*3); } icStroke('rgba(120,90,50,.5)',0.6); ctx.restore();
+      b(); icStroke('rgba(40,110,80,.7)',1); icBody(()=>icRRp(-2.8,-17,5.6,4,1),'#B07A4A',0.4,0.4,'#7E5636'); icHi(-4.6,0,1,5,0); }); }),
+  treasuremap:(c,s)=>icT(c,s,()=>{ const pg=()=>{ ctx.beginPath(); ctx.moveTo(-12,-9); ctx.lineTo(12,-11); ctx.lineTo(13,9); ctx.lineTo(-11,11); ctx.closePath(); };
+    icBody(pg,'#F2E0B0',1,1,'#C9A866'); for (const [x,y] of [[-12,-9],[13,9]]){ icBody(()=>{ ctx.beginPath(); ctx.ellipse(x,y,2.4,10,0.08,0,Math.PI*2); },'#E2C98E',0.6,0,'#B8955A'); }
+    ctx.beginPath(); ctx.moveTo(-8,6); ctx.bezierCurveTo(-4,-4,2,8,6,-3); ctx.setLineDash([1.6,1.6]); icStroke('#8B5A2F',1); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(4.4,-6.6); ctx.lineTo(8.4,-2.6); ctx.moveTo(8.4,-6.6); ctx.lineTo(4.4,-2.6); icStroke('#E0392B',1.8);
+    ctx.beginPath(); ctx.ellipse(-6,-3,4,2.6,0,0,Math.PI*2); icFill('rgba(70,140,90,.5)'); }),
+  parrot:(c,s)=>icT(c,s,()=>{ icBody(()=>{ ctx.beginPath(); ctx.moveTo(-2,-12); ctx.bezierCurveTo(8,-12,9,0,4,8); ctx.lineTo(1,15); ctx.lineTo(-2,15); ctx.lineTo(-1,8); ctx.bezierCurveTo(-7,4,-8,-10,-2,-12); ctx.closePath(); },'#E0392B',1,1,'#A82820');
+    icBody(()=>{ ctx.beginPath(); ctx.moveTo(-3,-2); ctx.quadraticCurveTo(8,-2,6,9); ctx.quadraticCurveTo(-1,9,-3,-2); ctx.closePath(); },'#3F7FD6',0.6,0.6,'#2A5AA0'); ctx.fillStyle='#F4C443'; ctx.beginPath(); ctx.moveTo(-2,-1); ctx.quadraticCurveTo(4,-1,4.5,2); ctx.quadraticCurveTo(0,2,-2,-1); ctx.fill();
+    ell(-3,-8,3.4,3,'#FFFFFF'); disc(-3,-8,1.3,'#1A1A1A'); icBody(()=>{ ctx.beginPath(); ctx.moveTo(-6,-9); ctx.quadraticCurveTo(-11,-8,-9,-2); ctx.quadraticCurveTo(-8,-5,-5.4,-5); ctx.closePath(); },'#3A3A3A',0.4,0.4,'#1A1A1A');
+    ctx.beginPath(); ctx.moveTo(-9,15); ctx.lineTo(9,15); icStroke('#8B5A2F',1.8); icHi(1,-9,2,1,-0.4); }),
+  goldcompass:(c,s)=>icT(c,s,()=>{ disc(0,0,15,'rgba(255,220,120,.3)'); icBody(()=>icCircP(0,1,12.4),'#E8B23C',1.2,1.2,'#A8761C'); disc(0,1,9.4,'#FFF6DC'); icBody(()=>icCircP(0,-12.4,2.4),'#E8B23C',0.4,0.4,'#A8761C');
+    ctx.beginPath(); for (let i=0;i<16;i++){ const a=i*Math.PI/8, r=i%2?7.6:8.6; ctx.moveTo(Math.cos(a)*r,1+Math.sin(a)*r); ctx.lineTo(Math.cos(a)*9.2,1+Math.sin(a)*9.2); } icStroke('#C9A55A',0.7);
+    icStarP(0,1,8,2.4,0.6,0.4,4); icFill('#3F5566'); ctx.beginPath(); ctx.moveTo(0,-7); ctx.lineTo(2.2,1); ctx.lineTo(-2.2,1); ctx.closePath(); icFill('#E0392B'); disc(0,1,1.4,'#E8B23C'); icSpark(10,-10,3,'#FFFFFF'); }),
+  /* ---- 古城 ruins ---- */
+  claypot:(c,s)=>icT(c,s,()=>{ const T='#C8693E', pot=()=>{ ctx.beginPath(); ctx.moveTo(-4,-12); ctx.lineTo(4,-12); ctx.lineTo(3.4,-8); ctx.bezierCurveTo(12,-6,11,8,4,13); ctx.lineTo(-4,13); ctx.bezierCurveTo(-11,8,-12,-6,-3.4,-8); ctx.closePath(); };
+    for (const d of [-1,1]){ ctx.beginPath(); ctx.moveTo(d*3.6,-9.6); ctx.quadraticCurveTo(d*10,-12,d*7,-4); icStroke('#A8542E',2); }
+    icBody(pot,T,1.8,0.8,'#A8542E'); ctx.save(); pot(); ctx.clip(); ctx.fillStyle='#2F2622'; ctx.fillRect(-12,-2,24,1.8); ctx.fillRect(-12,5,24,1.2);
+    ctx.beginPath(); for (let i=-4;i<5;i++){ ctx.moveTo(i*2.6,-0.2); ctx.lineTo(i*2.6+1.3,2.4); ctx.lineTo(i*2.6+2.6,-0.2); } icStroke('#2F2622',0.8); ctx.restore(); ell(0,-12,4.4,1.4,'#7A3A22'); icHi(-4.6,-3,1.4,3.6,0.2); }),
+  bamboo:(c,s)=>icT(c,s,()=>{ icRot(0,0,-0.35,()=>{ for (let i=0;i<6;i++){ const x=-10+i*4; icBody(()=>icRRp(x-1.8,-11,3.6,22,1),i%2?'#D9C27A':'#E6CF88',0.6,0,'#A89048');
+      ctx.beginPath(); for (let k=0;k<4;k++){ ctx.moveTo(x-1,-7+k*4.4); ctx.lineTo(x+1,-7+k*4.4); } icStroke('rgba(60,40,20,.65)',0.7); }
+    for (const y of [-6,6]){ ctx.beginPath(); ctx.moveTo(-13,y); ctx.lineTo(13,y); icStroke('#8B3A2A',1.3); } ctx.beginPath(); ctx.moveTo(13,6); ctx.quadraticCurveTo(16,9,14,13); icStroke('#8B3A2A',1.2); }); }),
+  oldcoin:(c,s)=>icT(c,s,()=>{ const B='#B8863E', ring=()=>{ ctx.beginPath(); ctx.arc(0,0,12.6,0,Math.PI*2); ctx.rect(4,-4,-8,8); };
+    ctx.save(); ring(); ctx.fillStyle='#7E5A2A'; ctx.fill('evenodd'); ctx.restore(); ctx.save(); ctx.translate(-1.2,-1.2); ring(); ctx.fillStyle=B; ctx.fill('evenodd'); ctx.restore();
+    ctx.beginPath(); ctx.arc(-1.2,-1.2,10.4,0,Math.PI*2); icStroke('rgba(90,60,20,.5)',0.8); ctx.strokeRect(-5.6,-5.6,8.8,8.8);
+    ctx.fillStyle='#7E5A2A'; for (const [x,y] of [[-1.2,-8.6],[-1.2,6.2],[-8.6,-1.2],[6.2,-1.2]]) ctx.fillRect(x-1.4,y-1.4,2.8,2.8); disc(6,6,2.2,'rgba(90,160,120,.55)'); icHi(-6,-7,2.6,1,-0.6); }),
+  bronzemask:(c,s)=>icT(c,s,()=>{ const B='#6FA08A', D='#4A7A66', face=()=>{ ctx.beginPath(); ctx.moveTo(-11,-10); ctx.lineTo(11,-10); ctx.lineTo(10,4); ctx.quadraticCurveTo(8,13,0,13); ctx.quadraticCurveTo(-8,13,-10,4); ctx.closePath(); };
+    for (const d of [-1,1]) icBody(()=>{ ctx.beginPath(); ctx.moveTo(d*10,-6); ctx.quadraticCurveTo(d*16,-9,d*15,-1); ctx.quadraticCurveTo(d*14,4,d*10,2); ctx.closePath(); },B,0.6,0.6,D);
+    icBody(face,B,1.6,1,D); for (const d of [-1,1]){ icBody(()=>{ ctx.beginPath(); ctx.ellipse(d*5,-3,4.6,2.6,d*0.15,0,Math.PI*2); },'#E2C46A',0.6,0.6,'#A88A3A'); ctx.fillStyle='#2F3A34'; ctx.fillRect(d*5-0.8,-5.6,1.6,5.2);
+      ctx.beginPath(); ctx.moveTo(d*1.6,-8); ctx.quadraticCurveTo(d*6,-10.4,d*10,-8); icStroke(D,1.4); }
+    ctx.beginPath(); ctx.moveTo(-5,7.6); ctx.lineTo(5,7.6); icStroke('#2F3A34',1.4); ctx.beginPath(); ctx.moveTo(0,-2); ctx.lineTo(-1.4,3.4); ctx.lineTo(1.4,3.4); icStroke(D,1); disc(-7,9,1.4,'rgba(230,200,110,.7)'); icHi(-6,-8,2.6,1,0); }),
+  jadedisc:(c,s)=>icT(c,s,()=>{ disc(0,-2,14.5,'rgba(150,230,190,.3)'); const ring=()=>{ ctx.beginPath(); ctx.arc(0,-2,11.4,0,Math.PI*2); ctx.arc(0,-2,4,0,Math.PI*2,true); };
+    ctx.save(); ring(); ctx.fillStyle='#3E8F6A'; ctx.fill(); ctx.restore(); ctx.save(); ctx.translate(-1,-1); ring(); const g=ctx.createRadialGradient(-4,-6,1,0,-2,12); g.addColorStop(0,'#BDEBD2'); g.addColorStop(1,'#5DB487'); ctx.fillStyle=g; ctx.fill(); ctx.restore();
+    ctx.beginPath(); for (let i=0;i<14;i++){ const a=i/14*Math.PI*2; ctx.moveTo(-1+Math.cos(a)*7.6+0.9,-3+Math.sin(a)*7.6); ctx.arc(-1+Math.cos(a)*7.6,-3+Math.sin(a)*7.6,0.9,0,Math.PI*2); } icFill('rgba(40,110,80,.5)');
+    ctx.beginPath(); ctx.moveTo(0,9.4); ctx.lineTo(0,12); icStroke('#C0392B',1.6); ctx.beginPath(); for (let i=-2;i<=2;i++){ ctx.moveTo(0,12); ctx.lineTo(i*1.2,16); } icStroke('#E0392B',1.1); icSpark(10,-12,2.8,'#FFFFFF'); }),
+});
+Object.assign(SET_ICONS, {
+  snow:(c,s)=>icT(c,s,()=>{ icBadge('#5F9FD6'); ctx.beginPath(); ctx.moveTo(-11,7); ctx.lineTo(-3,-7); ctx.lineTo(1,-1); ctx.lineTo(4,-5); ctx.lineTo(11,7); ctx.closePath(); icFill('#EAF4FB');
+    ctx.beginPath(); ctx.moveTo(-3,-7); ctx.lineTo(-6.2,-1.4); ctx.lineTo(-4,-2.6); ctx.lineTo(-2.2,-1); ctx.lineTo(-0.4,-3); ctx.closePath(); icFill('#FFFFFF'); ctx.beginPath(); ctx.moveTo(1,-1); ctx.lineTo(4,-5); ctx.lineTo(11,7); ctx.lineTo(5,7); ctx.closePath(); icFill('#B9D7EC'); }),
+  jungle:(c,s)=>icT(c,s,()=>{ icBadge('#3E9B4F'); ITEM_ICONS.butterfly([0,0.6],0.66); }),
+  desert:(c,s)=>icT(c,s,()=>{ icBadge('#E09A3A'); disc(4,-4,4.6,'#FFF1B8'); ctx.beginPath(); ctx.moveTo(-12,7); ctx.quadraticCurveTo(-5,-3,2,4); ctx.quadraticCurveTo(7,0,12,6); ctx.lineTo(12,9); ctx.lineTo(-12,9); ctx.closePath(); icFill('#F6D79A');
+    ctx.beginPath(); ctx.ellipse(-2,7.4,5,1.6,0,0,Math.PI*2); icFill('#3FC1C9'); }),
+  isle:(c,s)=>icT(c,s,()=>{ icBadge('#2BA3C4'); ell(0,6.4,10,3,'#F6E2A8'); ctx.beginPath(); ctx.moveTo(-1,6); ctx.quadraticCurveTo(1,-1,4,-7); icStroke('#8B5A2F',1.8);
+    for (let i=0;i<5;i++) icPetal(4,-7,8,2.6,-1.9+i*0.95,i%2?'#4CB84C':'#3E9B4F'); }),
+  ruins:(c,s)=>icT(c,s,()=>{ icBadge('#A8784E'); ITEM_ICONS.oldcoin([0,0],0.68); }),
+});
 function drawRoad(w,o){
   const x=o.x,y=o.y, a=0.13, b=0.87, A='#717C83';
   poly(topQ(x,y,x+1,y+1,0),'#CCD2CF','#CCD2CF',0.6);
@@ -9526,6 +10164,7 @@ function drawBubble(sx,sy,kind,s){
     case 'thief': ctx.fillStyle='#E8513E'; ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill(); disc(0,0,7,'#3B3F45'); ctx.fillStyle='#FFFFFF'; ctx.fillRect(-6,-2.5,12,4); disc(-2.6,-0.5,1.3,'#3B3F45'); disc(2.6,-0.5,1.3,'#3B3F45'); break;
     case 'patient': ctx.fillStyle='#E25555'; ctx.fillRect(-2.5,-7,5,14); ctx.fillRect(-7,-2.5,14,5); break;
     case 'sale': ctx.fillStyle='#4C9E44'; ctx.font='900 18px Nunito, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('+',0,1); break;
+    case 'expd': expdIcon(); break;
     default: if (MAKE_ICONS[kind]) makeBubble(kind);
   }
   ctx.restore();
@@ -9537,6 +10176,7 @@ function bubbleKind(w,o,t,h){
   if (T.cat==='fixed'){ if (!o.open) return fixedReady(o) ? 'sale' : null; const F=FACILITIES[o.t]; return F.bubble ? F.bubble(o,t) : null; }
   if (T.steps && (o.b||0)<T.steps) return 'hammer';
   if (o.up!=null && T.up) return 'hammer';
+  if (T.expd) return expdBubble(o,t);
   if (T.cat==='house'){ if (!connected(w,o)) return 'noroad'; return t>=o.r ? 'coin' : null; }
   if (T.cat==='shop'){ if (!connected(w,o)) return 'noroad'; if (!o.s) return 'crate'; return t>=o.e ? 'coin' : null; }
   if (T.make){ const n=makeReady(o,t); return n ? (n>=T.hold?T.iconF:T.icon) : null; }
@@ -10706,7 +11346,7 @@ function grantPrize(p,o){
   else if (p.k==='goods'){ S.goods+=n; text=`货物 +${n}`; col=COL.goods; }
   else if (p.k==='xp'){ addXP(n); text=`经验 +${n}`; col=COL.xp; }
   else if (p.k==='ticket'){ S.tickets+=n; text=`抽奖券 +${n}`; col='#D6488A'; }
-  else if (p.k==='col'){ const ks=Object.keys(COLLECTIONS), open=ks.filter(k=>!colReady(k)), k=pickOne(open.length?open:ks); it=dropItem(k,null,'抽到'); text=`收藏品「${COLLECTIONS[k].items[it]}」`; col='#7A4FC2'; }
+  else if (p.k==='col'){ const ks=Object.keys(COLLECTIONS).filter(k=>COLLECTIONS[k].from!=='explore'), open=ks.filter(k=>!colReady(k)), k=pickOne(open.length?open:ks); it=dropItem(k,null,'抽到'); text=`收藏品「${COLLECTIONS[k].items[it]}」`; col='#7A4FC2'; }
   else { it=pickOne(p.k==='rare'?rarePool():decorPool()); S.inv[it]=(S.inv[it]||0)+1; text=`${PRIZE_NAME[p.k]}「${TYPES[it].name}」`; col=p.k==='rare'?'#D6488A':COL.xp; }
   return {text, col, it, k:p.k};
 }
@@ -11114,7 +11754,7 @@ function fixedReady(o){ return fixedLand(o) && S.level>=TYPES[o.t].need.lv; }
 // facilities rebuilt from materials (need.mats): what is still missing, e.g. '钢板 ×2、缆绳 ×5'
 const matsMissing = nd => Object.entries(nd.mats||{}).filter(([k,n])=>(S.mats[k]||0)<n).map(([k,n])=>`${MATERIALS[k].name} ×${n-(S.mats[k]||0)}`).join('、');
 const matsWanted = () => { const out=[]; for (const o of S.objs){ const nd=TYPES[o.t].need; if (o.open || !nd || !nd.mats || S.level<nd.lv-2) continue;
-  for (const k in nd.mats) if ((S.mats[k]||0)<nd.mats[k]) out.push(k); } return out; };
+  for (const k in nd.mats) if ((S.mats[k]||0)<nd.mats[k]) out.push(k); } return out.concat(campMatsWanted()); };
 const matIc = k => `<svg class="ic mat"><use href="#m-${k}"/></svg>`;
 function matFree(){
   if (dayVal(S.matDay)>=today()){ toast('今天的免费建材领过了，明天再来'); return; }
@@ -11224,6 +11864,7 @@ function interact(o){
   if (S.hlp && S.hlp[o.id] && useHelp(o)) return;   // a friend's help waiting here
   if (T.steps && (o.b||0)<T.steps) return buildStep(o);
   if (o.up!=null && T.up) return upgradeStep(o);
+  if (T.expd) return campTap(o);
   if (T.cat==='house' && t>=o.r) return collectRent(o);
   if (T.cat==='shop'){ if (!o.s) return stockShop(o); if (t>=o.e) return collectShop(o); }
   if (T.make){ if (makeReady(o,t)) return collectMake(o); }
@@ -11416,13 +12057,13 @@ function genTown(nb){
   for (let x=lo;x<hi;x++){ put('road',x,45); put('road',x,51); }
   for (let y=lo;y<hi;y++){ if (y!==45&&y!==51) put('road',48,y); }
   put('hall',46,43); put('luckytree',42,41);
-  const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv);
+  const pool=Object.keys(TYPES).filter(k=>['house','shop','public'].includes(TYPES[k].cat)&&TYPES[k].lv<=nb.lv&&!TYPES[k].expd);
   for (let i=0;i<900;i++){ const k=pool[Math.floor(r()*pool.length)], T=TYPES[k]; const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (free(x,y,T.w,T.h)&&adj(x,y,T.w,T.h)) put(k,x,y); }
   const crops=Object.keys(CROPS).filter(k=>CROPS[k].lv<=nb.lv); let farms=0;
   for (let i=0;i<300&&farms<3+Math.floor(nb.lv/3);i++){ const x=lo+Math.floor(r()*(hi-lo-1)), y=lo+Math.floor(r()*(hi-lo-1)); if (put('farm',x,y,{c:crops[Math.floor(r()*crops.length)],fs:r()<0.6?3:2})) farms++; }
   const dec=['tree','tree','pine','flowers','flowerbed','hedge','bench','lamp','mailbox','maple','picnic','parasol','sakura','palm','topiary','statue','fountain','birdbath','flowercart','icecart','busstop','lanterns','streetclock','sculpture'].filter(k=>TYPES[k].lv<=nb.lv);
   for (let i=0;i<500;i++){ const x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (r()<0.55) put(dec[Math.floor(r()*dec.length)],x,y); }
-  if (nb.lv>=8){ const rares=Object.values(COLLECTIONS).map(C=>C.reward).filter(k=>TYPES[k]); let n=0;   // old-timers show off a rare building or two
+  if (nb.lv>=8){ const rares=Object.values(COLLECTIONS).filter(C=>C.from!=='explore').map(C=>C.reward).filter(k=>TYPES[k]); let n=0;   // old-timers show off a rare building or two
     for (let i=0;i<400&&n<1+Math.floor(nb.lv/8)&&rares.length;i++){ const k=rares[Math.floor(r()*rares.length)], x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (put(k,x,y)) n++; } }
   { const mk=Object.keys(TYPES).filter(k=>TYPES[k].make&&TYPES[k].lv<=nb.lv), r2=mulberry32(nb.seed+77), want=Math.min(mk.length,1+Math.floor(nb.lv/5));
     const fits=(x,y,w,h)=>{ for (let dy=0;dy<h;dy++) for (let dx=0;dx<w;dx++){ const X=x+dx, Y=y+dy; if (inside(X,Y)||!buildable(X,Y)||g[Y*N+X]) return false; } return true; };
@@ -11841,6 +12482,7 @@ function drawSheet(){
     const o=HW.byId.get(sheetTarget), F=FACILITIES[sheetKind]; if (!o || !o.open || !F.sheet){ closeSheet(); return; }
     const r=F.sheet(o,Date.now()); title.textContent=r.title; body.innerHTML=r.html;
   } else if (sheetKind==='lucky'){ drawLucky(title,body);
+  } else if (sheetKind==='expd'){ drawExpd(title,body);
   } else if (sheetKind==='feedback'){ drawFeedback(title,body);
   } else if (sheetKind==='mats'){ drawMats(title,body);
   } else if (sheetKind==='seeds'){
@@ -11862,11 +12504,14 @@ function drawSheet(){
     tabs.hidden=false; tabs.innerHTML=`<button data-ctab="col" class="${colTab==='col'?'on':''}">收藏${nc?'<i class="dot"></i>':''}</button><button data-ctab="badge" class="${colTab==='badge'?'on':''}">徽章${nb?` · ${nb}<i class="dot"></i>`:''}</button>`;
     if (colTab==='badge'){ title.textContent='徽章册'; body.innerHTML=badgeSheetHTML(); return; }
     title.textContent='收藏';
-    body.innerHTML = `<p class="note">收房租、商店收钱、收获作物和农产、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
-      Object.entries(COLLECTIONS).map(([k,C])=>{ const R=TYPES[C.reward], ready=colReady(k), have=Object.keys(C.items).filter(it=>S.col[it]>0).length;
+    const exOn=S.objs.some(o=>TYPES[o.t].expd), sets=Object.entries(COLLECTIONS), ex=sets.filter(([k,C])=>C.from==='explore');   // 探险收藏: listed once there is a camp
+    const setHTML=([k,C])=>{ const R=TYPES[C.reward], ready=colReady(k), have=Object.keys(C.items).filter(it=>S.col[it]>0).length;
         return `<div class="cset${ready?' ready':''}"><div class="ch"><img alt="" src="${iconURL(k,true)}"><b>${C.name}</b><small>${C.hint}掉落 · ${have}/5</small></div>
           <div class="citems">${Object.entries(C.items).map(([it,nm])=>`<div class="ci${S.col[it]?'':' miss'}"><img alt="" src="${iconURL(it)}"><span>${nm}</span>${S.col[it]>1?`<i>×${S.col[it]}</i>`:''}</div>`).join('')}</div>
-          <div class="crw">${R?`<img alt="" src="${preview(C.reward)}"><div><small>稀有建筑</small><b>${R.name}</b><small>周围收入 +${R.bonus}%${S.colDone[k]?` · 已换 ${S.colDone[k]} 座`:''}</small></div>`:'<div></div>'}<button class="btn sun" data-act="redeem" data-v="${k}" ${ready&&R?'':'disabled'}>兑换</button></div></div>`; }).join('');
+          <div class="crw">${R?`<img alt="" src="${preview(C.reward)}"><div><small>稀有建筑</small><b>${R.name}</b><small>周围收入 +${R.bonus}%${S.colDone[k]?` · 已换 ${S.colDone[k]} 座`:''}</small></div>`:'<div></div>'}<button class="btn sun" data-act="redeem" data-v="${k}" ${ready&&R?'':'disabled'}>兑换</button></div></div>`; };
+    body.innerHTML = `<p class="note">收房租、商店收钱、收获作物和农产、火车货船运货回来、去好友家帮忙时，有机会捡到收藏品。集齐一套 5 件，就能兑换一座只有这里才有的稀有建筑。</p>` +
+      sets.filter(([k,C])=>C.from!=='explore').map(setHTML).join('') + (!ex.length ? '' : exOn ? `<h3>探险收藏</h3><p class="note">探险营地的探险队从各个地区带回来，前三件常见，第四件稀有，第五件是珍品。</p>${ex.map(setHTML).join('')}`
+        : `<p class="note">11 级以后建一座探险营地（「建造 · 公共」），探险队还能从雪山、雨林、沙漠绿洲、海岛和古城带回五套探险收藏。</p>`);
   } else if (sheetKind==='gifts'){
     title.textContent='礼物箱';
     dailyGifts();
@@ -11895,6 +12540,7 @@ function drawSheet(){
 }
 function statLine(k){
   const T=TYPES[k];
+  if (T.expd) return `人口上限 +${T.cap} · 派探险队去远方`;
   if (T.cat==='house') return `${T.low?'低层 · ':''}人口 +${T.pop} · 房租 ${T.rent}/${fmtTime(T.time)}`;
   if (T.cat==='shop') return `进货 ${T.goods} 货物 · 卖得 ${T.income}/${fmtTime(T.time)}`;
   if (T.cat==='public') return `人口上限 +${T.cap}${T.svc?` · ${SVC[T.svc]} ${T.R} 格`:''}${T.up?` · 可升到 ${facMax(T)} 级`:''}`;
@@ -12084,6 +12730,7 @@ function renderCard(){
       if (s==='grow') lines.push(`${C.name}：${fmtTime(C.t-(t-o.p)/1000)} 后成熟，收获 ${C.goods} 货物`);
       if (s==='ripe'){ lines.push(`<b>${C.name}成熟了</b>，${fmtTime(witherAfter(C)-(t-o.p)/1000)} 内不收会枯萎`); acts.push(`<button class="btn sun" data-act="harvest">收获</button>`); }
       if (s==='wither'){ lines.push(`<span class="warn">${C.name}枯萎了</span>，犁掉后可以重新种`); acts.push(`<button class="btn" data-act="plow">犁地</button>`); } }
+  } else if (T.expd){ campCard(o,t,lines,acts);
   } else if (o.t==='luckytree'){
     lines.push(`一年四季都开着花。每天免费抽 ${LUCKY.free} 次，之后用抽奖券或金币抽`);
     lines.push(luckyFree()>0 ? '<b>今天的免费抽奖还没用</b>' : `抽奖券 ${S.tickets} 张`);
@@ -12249,6 +12896,7 @@ function cleanObjs(arr){
     if (c.t==='path') c.v=clamp(Math.floor(c.v)||0,0,TYPES.path.styles.length-1);   // footpath style
     const tr=trips(o.trains,TRADES), sh=trips(o.ships,ROUTES); if (tr) c.trains=tr; if (sh) c.ships=sh;
     if (o.job && own(OIL_JOBS,o.job.k) && fin(o.job.at)) c.job={k:o.job.k, at:o.job.at};
+    if (TYPES[o.t].expd && Array.isArray(o.tm)) c.tm=o.tm.slice(0,4).map(m=>m && own(EXPD.regions,m.r) && own(EXPD.trips,m.d) && fin(m.at) ? {r:m.r, d:m.d, at:m.at} : null);   // expedition teams out
     out.push(c);
     if (out.length>=4000) break;
   }
@@ -12774,6 +13422,7 @@ document.addEventListener('click',e=>{
   if (d.inv){ closeSheet(); setMode('place',{t:d.inv,inv:true}); return; }
   if (d.seed){ const o=HW.byId.get(seedTarget); if (o && !o.c) plant(o,d.seed); closeSheet(); return; }
   if (d.fx){ const f=sheetTarget!=null?HW.byId.get(sheetTarget):null, F=f&&FACILITIES[f.t]; if (F && F.act && F.act[d.fx]) F.act[d.fx](f,d.v); return; }
+  if (d.ex) return expdAct(d.ex,d);   // the expedition camp's panel and card
   if (d.visit) return visit(d.visit);
   if (d.gift){ takeGift(+d.gift); toast('收下了'); renderSheet(); return; }
   if (d.addcode) return NET.addFriend(d.addcode);

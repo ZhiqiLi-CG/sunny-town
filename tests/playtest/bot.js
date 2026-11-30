@@ -3,7 +3,7 @@
   const G = window.__g, T = G.TYPES, CR = G.CROPS, N = G.N, CX = G.HOME_X || 18, CY = G.HOME_Y || 18;
   const S = () => G.S;
   const byCost = cat => Object.keys(T).filter(k => T[k].cat === cat && T[k].cost).sort((a, b) => T[a].cost - T[b].cost);
-  const HOUSES = byCost('house'), SHOPS = byCost('shop'), PUBS = byCost('public'), DECOR = byCost('decor'), MAKERS = byCost('farm').filter(k => T[k].make);
+  const HOUSES = byCost('house'), SHOPS = byCost('shop'), PUBS = byCost('public').filter(k => !T[k].expd), DECOR = byCost('decor'), MAKERS = byCost('farm').filter(k => T[k].make);
   const unlocked = list => list.filter(k => T[k].lv <= S().level);
   const isRoadRow = y => y % 4 === 2;               // street grid: a road every 4th row, 3-row building strips between
   const objAt = (x, y) => { const id = G.HW.grid[y * N + x]; return id ? G.HW.byId.get(id) : null; };
@@ -72,7 +72,7 @@
     if (!G.startUpgrade) return false;
     const has = t => S().objs.some(o => o.t === t);
     const swap = t => {   // put it where a cheap 2x2 public building stands (a park), so it takes no land from houses
-      const old = S().objs.find(o => T[o.t].cat === 'public' && !T[o.t].up && T[o.t].w === T[t].w && T[o.t].cost < T[t].cost && built(o)); if (!old) return false;
+      const old = S().objs.find(o => T[o.t].cat === 'public' && !T[o.t].up && !T[o.t].keep && T[o.t].w === T[t].w && T[o.t].cost < T[t].cost && built(o)); if (!old) return false;
       const { x, y } = old; G.demolish(old); S().coins -= T[t].cost; log.spent += T[t].cost; G.addObj(t, x, y); return true; };
     for (const t of ['police', 'clinic']) if (S().level >= T[t].lv && !has(t) && S().coins >= T[t].cost * 2 && (swap(t) || (freeTiles() > 24 && place(t)))) return true;
     for (const o of S().objs) { const D = T[o.t]; if (!D.up || !built(o) || o.up != null) continue;
@@ -90,6 +90,32 @@
     const k = unlocked(MAKERS).find(k => !S().objs.some(o => o.t === k));
     if (!k || S().coins < T[k].cost * 3 || freeTiles() < 30) return false;
     if (place(k)) { log.makers = (log.makers || 0) + 1; return true; } return false; }
+  // expeditions: the camp once it unlocks and there are coins and land to spare (before 5 stars it must not take the last
+  // spot for a public building: with the population at its cap and no land left, the town stops growing); every session, bring teams home, trade full sets and
+  // put the rare building up, upgrade the camp when rich, and send idle teams on the longest trip that is back by the next
+  // session (8 h over night, 4 h over a long gap, 1 h between short sessions if half the energy is left over for building),
+  // to the open region whose set is closest to complete
+  function expeditions(R, gap) {
+    if (!G.sendTeam || !T.camp) return;
+    let o = S().objs.find(q => T[q.t].expd);
+    if (!o) { if (S().level >= T.camp.lv && S().coins >= T.camp.cost * 3 && freeTiles() > (G.starsOf(G.popStats().pop) >= 5 ? 12 : 24) && place('camp')) log.camp = (log.camp || 0) + 1; return; }
+    if (!built(o)) return;
+    const ex = log.expd || (log.expd = { h1: 0, h4: 0, h8: 0, back: 0, sets: 0, up: 0 }), t0 = S().tickets;
+    if (G.campTeams(o).some(m => m && Date.now() >= m.at)) { const n = o.tm.filter(m => m && Date.now() >= m.at).length; G.collectTeams(o); ex.back += n; ex.tickets = (ex.tickets || 0) + S().tickets - t0; }
+    for (const k of Object.keys(G.EXPD.regions)) if (G.colReady(k)) { G.redeemSet(k); ex.sets++; const rk = G.COLLECTIONS[k].reward, sp = findSpot(rk, false);
+      if (sp && S().inv[rk] > 0) { S().inv[rk]--; G.addObj(rk, sp.x, sp.y); } }
+    const L = G.campLv(o), U = G.EXPD.camp[L];
+    if (U && o.cu == null && S().level >= U.lv && S().coins >= U.coins * 2.5) {
+      for (const k in U.mats || {}) while ((S().mats[k] || 0) < U.mats[k]) { S().coins -= G.MATERIALS[k].coins; S().mats[k] = (S().mats[k] || 0) + 1; ex.matsBought = (ex.matsBought || 0) + 1; }
+      G.campUpgrade(o); ex.up++; }
+    while (o.cu != null && S().energy >= 1) G.campStep(o);
+    const left = R + gap, d = left >= 480 ? 'h8' : left >= 240 ? 'h4' : left >= 60 ? 'h1' : null; if (!d) return;
+    const D = G.EXPD.trips[d];
+    for (let i = 0; i < o.tm.length; i++) { if (o.tm[i]) continue;
+      if ((D.energy && S().energy < D.energy + G.maxEnergy() / 2) || S().coins < (D.coins || 0) * 3 || S().goods < (D.goods || 0) * 2) break;   // energy trips only with energy to spare for building
+      const open = Object.keys(G.EXPD.regions).filter(k => !G.regionLock(o, k)); if (!open.length) break;
+      const miss = k => Object.keys(G.COLLECTIONS[k].items).filter(it => !(S().col[it] > 0)).length || 9;   // the set closest to complete first
+      const r = open.sort((a, b) => miss(a) - miss(b))[0]; G.sendTeam(o, r, d); ex[d]++; } }
   function claim() { let q = -1; while (S().q !== q) { q = S().q; G.claimQuest(); } }
   // crop choice: R = minutes left in this session (incl. now), gap = minutes until the next session starts after this one ends.
   // In a session: the most goods per minute among crops ripe before it ends (checked once a minute). Otherwise: the most
@@ -146,7 +172,7 @@
         if (needRoad && !adjRoad(top, x, y)) continue;
         let cost = 0, ok = true;
         for (const o of occ) { const O = T[o.t];
-          if (O.cat === 'special' || O.cat === 'fixed' || O.cat === 'road' || O.up || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && (O.cat !== D.cat || O.cost * 2 >= D.cost)) || (O.cat === 'house' && !!O.low !== !!D.low) || !built(o)) { ok = false; break; }
+          if (O.cat === 'special' || O.cat === 'fixed' || O.keep || O.cat === 'road' || O.up || o.t === top || ((O.cat === 'house' || O.cat === 'shop' || O.cat === 'public') && (O.cat !== D.cat || O.cost * 2 >= D.cost)) || (O.cat === 'house' && !!O.low !== !!D.low) || !built(o)) { ok = false; break; }
           cost += O.cost || 1; }
         if (!ok || !occ.length) continue;
         if (D.pop) { const ps = G.popStats(); const lost = occ.reduce((a, o) => a + (T[o.t].pop || 0), 0); if (ps.planned - lost + D.pop > ps.cap) continue; }
@@ -207,7 +233,7 @@
       const d = new Date(Date.now()).toDateString();
       if (d !== lastDay) { lastDay = d; G.resetNbDay(); takeGifts(); helpNpcs(); }
       cases();
-      collectAll(); claim(); stockShops(); construct(); plantAll(R, gap);
+      collectAll(); claim(); stockShops(); construct(); plantAll(R, gap); expeditions(R, gap);
       if (tickNo % 3 === 0 || R <= 1) { plan(); construct(); stockShops(); plantAll(R, gap); claim(); }
       G.closeModal();
     },
