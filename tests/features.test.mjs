@@ -6,7 +6,8 @@ const PORT = port(8820), OUT = path.join(OUTROOT, 'features');
 fs.mkdirSync(OUT, { recursive: true });
 const HOOK = `window.__g={get S(){return S}, set S(v){S=v}, get HW(){return HW}, get VW(){return VW}, EV, ROUTES, TRADES, RAIL_X, RAIL_Y0, OIL_JOBS, QUESTS, TYPES, TERR, buildable, WATER_DIST, hasView, viewBonus, servicesOf, incomeBonus, townBonus, decorBonus, shipState, sendShip, unloadShip, startTrade, finishTrade, unlockFixed, buyTrain, buyShip, startOil, collectOil, upgradeOil, fitTerrain, newState, tickEvents, medLeft, interact, buildStep, addObj, setMode, setGhost, confirmPlace, canPlace, bubbleKind, migrate, bootWorld, closeModal, closeSheet, openCard, centerOn, cam, popStats, nbHelp, get ghost(){return ghost}, get sheetKind(){return sheetKind}, collectShop, shopStars, starBonus, maybeDrop, redeemSet, colReady, COLLECTIONS, SHOP_STARS, SPRITES, floats, luckyDraw, luckyFree, spinWheel, wheelReady, demolish, LUCKY, WHEEL, buyDock, renderSheet, get peds(){return peds}, get pedWorld(){return pedWorld}, get edgeMarks(){return edgeMarks}, pedTarget, pedXY, updatePeds, spawnThief, spawnPatient, tapCase, startUpgrade, upgradeStep, facLevel, facStat, svcLevel, svcR, CASES, nbWorld, showTown, goHome, paidFor, closeCard, VIEW, zoomAt, get W(){return W}, get H(){return H}};\nstart();\n`;
 const FEST_HOOK = 'window.__f={FESTIVALS, feDay, feSeason, priceOf, feGifts, dailyGifts, DRAW};\n';   // festival decor
-await serveGame(PORT, { hook: FEST_HOOK + HOOK.replace('\nstart();\n', '') });
+const PATH_HOOK = 'window.__p={reach, connected, paintRoad, get paveSel(){return paveSel}, get mode(){return mode}, cleanObjs, updateCars, get cars(){return cars}, pedEdges, isPath, isRoad, QG};\n';   // footpaths
+await serveGame(PORT, { hook: FEST_HOOK + PATH_HOOK + HOOK.replace('\nstart();\n', '') });
 const browser = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const T0 = new Date(2026, 11, 3, 10, 0).getTime();
@@ -389,6 +390,110 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
     const after = await ev(([id, c]) => ({ gone: !__g.HW.byId.get(id), refund: __g.S.coins - c, modal: !document.querySelector('#modal').hidden }), [r.id, r.c]);
     ok(after.gone && after.refund > 0 && !after.modal, '确认拆除 demolishes (no other window opens): ' + JSON.stringify(after));
   }
+}
+// ---- footpaths 人行道: a house or shop works beside a road, or beside a chain of footpaths that reaches one
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.closeCard(); __g.setMode('select'); });
+  // existing towns lose nothing: without footpaths, connected() is exactly "a side touches a road tile"
+  let r = await ev(() => { const g = __g, w = g.HW, N = 66, road = (x, y) => { const o = x >= 0 && y >= 0 && x < N && y < N && w.byId.get(w.grid[y * N + x]); return !!o && o.t === 'road'; };
+    const old = o => { const T = g.TYPES[o.t]; for (let d = 0; d < T.w; d++) if (road(o.x + d, o.y - 1) || road(o.x + d, o.y + T.h)) return true; for (let d = 0; d < T.h; d++) if (road(o.x - 1, o.y + d) || road(o.x + T.w, o.y + d)) return true; return false; };
+    const hs = w.objs.filter(o => ['house', 'shop'].includes(g.TYPES[o.t].cat)); return { n: hs.length, on: hs.filter(old).length, same: hs.every(o => __p.connected(w, o) === old(o)) }; });
+  ok(r.n > 3 && r.on > 0 && r.same, 'without footpaths a building is connected exactly when it touches a road: ' + JSON.stringify(r));
+  // a fresh town: a cabin by the road, one at the end of a footpath that reaches the road, one beside a footpath that does not
+  r = await ev(() => { const g = __g; window.__keepS = g.S; const s = g.newState(); s.coins = 100000; s.level = 20; s.owned = s.owned.map(() => true); s.objs = s.objs.filter(o => g.TYPES[o.t].cat !== 'wild');
+    g.S = s; g.bootWorld(); g.closeModal();
+    const P = (x, y, v) => __p.paintRoad({ x, y }, { t: 'path', v: v || 0 }), H = (x, y) => { const o = g.addObj('cabin', x, y, { b: 2 }); o.r = Date.now() + 1e9; return o; };
+    for (let y = 49; y <= 52; y++) P(45, y, 0);
+    P(51, 51, 1); P(51, 52, 1); P(49, 49, 2); P(50, 50, 2);
+    const a = H(42, 49), b = H(46, 51), c = H(52, 51), con = o => __p.connected(g.HW, o), A = __p.reach(g.HW).map, at = (x, y) => A[y * 66 + x];
+    const res = { a: con(a), b: con(b), c: con(c), d1: at(49, 49), d2: at(50, 50), chain: at(45, 52), bubB: g.bubbleKind(g.HW, b, Date.now(), {}), bubC: g.bubbleKind(g.HW, c, Date.now(), {}),
+      paths: s.stats.paths, coins: 100000 - s.coins, ids: [a.id, b.id, c.id] };
+    g.openCard(c); res.cardC = document.getElementById('card').textContent; g.closeCard(); return res; });
+  ok(r.a && r.b && !r.c, 'by a road, at the end of a footpath that reaches one, beside one that does not: ' + JSON.stringify(r));
+  ok(r.d1 === 2 && r.d2 === 0 && r.chain === 2, 'only side-by-side footpaths join a chain (corner to corner does not): ' + JSON.stringify([r.d1, r.d2, r.chain]));
+  ok(r.bubB !== 'noroad' && r.bubC === 'noroad' && /旁边的人行道还没连到马路/.test(r.cardC), 'the cut-off cabin shows the noroad bubble and says why: ' + r.bubC + ' ' + r.cardC.slice(0, 60));
+  ok(r.paths === 8 && r.coins === 8 * 4, '8 footpath tiles laid at 4 coins each: ' + JSON.stringify([r.paths, r.coins]));
+  const [idB, idC] = r.ids.slice(1);
+  // joining the cut-off chain to the road through a turn; taking out the linking tile; roads taken up and laid again
+  r = await ev(([b, c]) => { const g = __g, B = g.HW.byId.get(b), C = g.HW.byId.get(c), con = o => __p.connected(g.HW, o), at = (x, y) => g.HW.objs.find(o => o.x === x && o.y === y && g.TYPES[o.t].cat === 'road');
+    const out = {};
+    __p.paintRoad({ x: 51, y: 50 }, { t: 'path', v: 1 }); out.half = con(C);
+    __p.paintRoad({ x: 50, y: 49 }, { t: 'path', v: 1 }); out.joined = con(C);
+    let c0 = g.S.coins; g.demolish(at(45, 49)); out.refundPath = g.S.coins - c0; out.cutB = con(B); out.bubB = g.bubbleKind(g.HW, B, Date.now(), {});
+    c0 = g.S.coins; g.demolish(at(50, 48)); out.refundRoad = g.S.coins - c0; out.viaD1 = con(C);
+    g.demolish(at(49, 48)); out.noRoad = con(C);
+    __p.paintRoad({ x: 49, y: 48 }); __p.paintRoad({ x: 50, y: 48 }); out.back = con(C);
+    __p.paintRoad({ x: 45, y: 49 }, { t: 'path', v: 0 }); out.backB = con(B);
+    return out; }, [idB, idC]);
+  ok(!r.half && r.joined, 'a chain that turns a corner on its way to the road counts: ' + JSON.stringify(r));
+  ok(!r.cutB && r.bubB === 'noroad' && r.refundPath === 2 && r.refundRoad === 5, 'taking out the linking footpath cuts the cabin off (refund 2, a road 5): ' + JSON.stringify(r));
+  ok(r.viaD1 && !r.noRoad && r.back && r.backB, 'the chain follows the roads as they are taken up and laid again: ' + JSON.stringify(r));
+  // relaying a footpath in another style; no footpath on the railway (a road may cross it)
+  r = await ev(() => { const g = __g, o = g.HW.objs.find(o => o.t === 'path' && o.x === 45 && o.y === 50), c0 = g.S.coins;
+    __p.paintRoad({ x: 45, y: 50 }, { t: 'path', v: 2 }); const relay = [o.v, c0 - g.S.coins, g.HW.objs.filter(q => q.x === 45 && q.y === 50).length];
+    const n = g.HW.paths.length; __p.paintRoad({ x: 40, y: 50 }, { t: 'path', v: 0 }); const rail = g.HW.paths.length - n; return { relay, rail }; });
+  ok(r.relay[0] === 2 && r.relay[1] === 4 && r.relay[2] === 1 && r.rail === 0, 'painting over a footpath relays it in the new style; none on the railway: ' + JSON.stringify(r));
+  // the quest at the end of the list counts the footpath tiles that reach a road
+  r = await ev(() => { const q = __g.QUESTS[__g.QUESTS.length - 1]; return { t: q.t, p: q.p(__p.QG), n: __p.reach(__g.HW).paths.length }; });
+  ok(r.t === '铺一段人行道' && r.p === r.n && r.p >= 3, 'the footpath quest counts linked footpath tiles: ' + JSON.stringify(r));
+  // road mode: the 马路 / 人行道 picker with prices, painting by dragging the mouse for both
+  await ev(() => { __g.centerOn(49, 54.5); __g.cam.z = 1.6; __g.setMode('road'); }); await pg.waitForTimeout(150);
+  r = await ev(() => [...document.querySelectorAll('#modePave button')].map(b => b.textContent));
+  ok(r.length === 4 && r[0] === '马路10' && r.slice(1).join() === '石板路4,红砖路4,木栈道4', 'road mode offers 马路 and three footpath styles with prices: ' + JSON.stringify(r));
+  const scr = (x, y) => ev(([x, y]) => { const c = __g.cam, wx = (x - y) * 32, wy = (x + y + 1) * 16; return [(wx - c.x) * c.z + __g.W / 2, (wy - c.y) * c.z + __g.H / 2]; }, [x, y]);
+  const drag = async (a, b) => { const p = await scr(...a), q = await scr(...b); await pg.mouse.move(p[0], p[1]); await pg.mouse.down(); await pg.mouse.move(q[0], q[1], { steps: 16 }); await pg.mouse.up(); };
+  await pg.click('#modePave [data-pave="path:1"]');
+  c0 = await ev(() => __g.S.coins); await drag([47, 54], [51, 54]);
+  r = await ev(() => ({ tiles: [47, 48, 49, 50, 51].map(x => { const o = __g.HW.objs.find(o => o.x === x && o.y === 54); return o ? o.t + o.v : '-'; }), on: document.querySelector('#modePave .on').dataset.pave, text: document.getElementById('modeText').textContent }));
+  ok(r.tiles.join() === 'path1,path1,path1,path1,path1' && c0 - await ev(() => __g.S.coins) === 20 && r.on === 'path:1' && /红砖路/.test(r.text), 'dragging in road mode lays a red-brick footpath: ' + JSON.stringify(r));
+  await pg.click('#modePave [data-pave="road:0"]');
+  c0 = await ev(() => __g.S.coins); await drag([47, 55], [51, 55]);
+  r = await ev(() => [47, 48, 49, 50, 51].map(x => { const o = __g.HW.objs.find(o => o.x === x && o.y === 55); return o ? o.t : '-'; }));
+  ok(r.join() === 'road,road,road,road,road' && c0 - await ev(() => __g.S.coins) === 50, 'and with 马路 picked it lays road: ' + JSON.stringify(r));
+  await pg.click('#modePave [data-pave="path:0"]'); await pg.mouse.move(640, 300); await pg.waitForTimeout(900); await ev(() => { __g.floats.length = 0; document.getElementById('toasts').innerHTML = ''; });
+  await pg.screenshot({ path: `${OUT}/z3_road_mode.png` });
+  await ev(() => __g.setMode('select'));
+  // cars keep to the roads; walkers take the footpaths and prefer them
+  r = await ev(() => { const g = __g, R = Math.random; let sd = 7; Math.random = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    __p.paintRoad({ x: 54, y: 48 }, { t: 'path', v: 0 });   // a footpath carries straight on where the main road ends
+    let bad = 0, steps = 0, onPath = 0, seen = 0;
+    for (let i = 0; i < 2400; i++) { __p.updateCars(0.05); g.updatePeds(0.05);
+      for (const c of __p.cars) { steps++; if (!__p.isRoad(g.HW, c.x, c.y) || !__p.isRoad(g.HW, c.nx, c.ny)) bad++; }
+      for (const p of g.peds) { const [x, y] = g.pedXY(p); seen++; if (__p.isPath(g.HW, Math.floor(x), Math.floor(y))) onPath++; } }
+    Math.random = R;
+    const w = (x, y, c, X, Y) => { const e = __p.pedEdges(g.HW, x, y, c).find(e => e[0] === X && e[1] === Y); return e ? e[3] : 0; };
+    return { cars: __p.cars.length, steps, bad, onPath, seen, pref: w(45, 48, 2, 45, 49), on: w(45, 48, 2, 44, 48) }; });
+  ok(r.cars > 0 && r.steps > 1000 && r.bad === 0, 'cars never drive onto a footpath: ' + JSON.stringify(r));
+  ok(r.onPath > 0 && r.pref > r.on, 'walkers go out on the footpaths, and step onto one more readily than along the road: ' + JSON.stringify(r));
+  // a street with all three styles, houses along them and walkers (picture)
+  await ev(() => { const g = __g, P = (x, y, v) => __p.paintRoad({ x, y }, { t: 'path', v });
+    for (let x = 42; x < 54; x++) P(x, 53, 2); for (let x = 46; x < 53; x++) P(x, 56, 0);   // a boardwalk, and a stone pavement along the new road
+    for (const [t, x, y] of [['icecream', 48, 51], ['cottage', 42, 51], ['bungalow', 49, 57], ['brick', 47, 57]]) if (g.canPlace(g.HW, t, x, y)) { const o = g.addObj(t, x, y, { b: g.TYPES[t].steps }); o.r = Date.now() + 1e9; o.s = 1; o.e = Date.now() + 1e9; }
+    for (const [t, x, y] of [['tree', 44, 51], ['flowers', 44, 52], ['bench', 48, 50], ['lamp', 52, 50], ['sakura', 51, 57], ['flowerbed', 49, 50]]) if (g.canPlace(g.HW, t, x, y)) g.addObj(t, x, y);
+    g.updatePeds(1.1); for (let i = 0; i < 400; i++) g.updatePeds(0.05); });
+  await ev(() => { __g.centerOn(48.5, 53); __g.cam.z = 1.5; }); await pg.waitForTimeout(900); await ev(() => { __g.floats.length = 0; document.getElementById('toasts').innerHTML = ''; });
+  await pg.screenshot({ path: `${OUT}/z2_path_street.png` });
+  await ev(() => { __g.centerOn(49, 54.5); __g.cam.z = 2.4; }); await pg.waitForTimeout(700);
+  await pg.screenshot({ path: `${OUT}/z1_path_styles.png`, clip: { x: 240, y: 150, width: 800, height: 500 } });
+  // an old save without footpaths: loads as before, connected by roads only; a footpath laid later links a cabin
+  r = await ev(() => { const g = __g, s = g.newState(); delete s.stats.paths; s.objs = s.objs.filter(o => g.TYPES[o.t].cat !== 'wild');
+    s.objs.push({ id: s.nid++, t: 'cabin', x: 44, y: 49, b: 2, r: 0 }, { id: s.nid++, t: 'cabin', x: 44, y: 52, b: 2, r: 0 });
+    const m = g.migrate(JSON.parse(JSON.stringify(s))); g.S = m; g.bootWorld(); g.closeModal();
+    const near = m.objs.find(o => o.t === 'cabin' && o.y === 49), far = m.objs.find(o => o.t === 'cabin' && o.y === 52), con = o => __p.connected(g.HW, o);
+    const out = { paths: m.stats.paths, np: g.HW.paths.length, near: con(near), far: con(far), bub: g.bubbleKind(g.HW, far, Date.now(), {}) };
+    for (let y = 49; y <= 52; y++) __p.paintRoad({ x: 46, y }, { t: 'path', v: 0 }); out.linked = con(far); out.count = m.stats.paths;
+    g.S.objs = g.S.objs.filter(o => !(o.t === 'path' && o.y === 50)); g.bootWorld(); out.reloaded = con(g.HW.byId.get(far.id));
+    return out; });
+  ok(r.paths === 0 && r.np === 0 && r.near && !r.far && r.bub === 'noroad', 'an old save without footpaths loads as before: ' + JSON.stringify(r));
+  ok(r.linked && r.count === 4 && !r.reloaded, 'a footpath links the far cabin; a reload without the middle tile works it out again: ' + JSON.stringify(r));
+  // friends: another player's save keeps footpaths and their style; NPC towns have a few, all reaching their streets
+  r = await ev(() => { const g = __g, c = __p.cleanObjs([{ id: 1, t: 'path', x: 44, y: 49, v: 2 }, { id: 2, t: 'path', x: 45, y: 49, v: 9 }, { id: 3, t: 'path', x: 46, y: 49, v: 'x' }, { id: 4, t: 'road', x: 44, y: 48 }]);
+    const towns = ['lin', 'zhen', 'mi'].map(id => { const w = g.nbWorld(id); return [w.paths.length, __p.reach(w).paths.length]; });
+    g.showTown(g.nbWorld('zhen')); const w = g.VW, hs = w.objs.filter(o => ['house', 'shop'].includes(g.TYPES[o.t].cat)), away = hs.filter(o => __p.connected(w, o)).length;
+    g.goHome(); return { c: c.map(o => o.t + (o.v ?? '')), towns, away, hs: hs.length }; });
+  ok(r.c.join() === 'path2,path2,path0,road', 'cleanObjs keeps footpaths with a valid style: ' + JSON.stringify(r.c));
+  ok(r.towns.every(([n, k]) => n > 0 && n === k) && r.away === r.hs, 'NPC towns have a few footpaths, all leading to a street: ' + JSON.stringify(r));
+  await ev(() => { __g.S = window.__keepS; __g.bootWorld(); __g.closeModal(); });
 }
 // every data-act name is handled once: a duplicate `case` silently shadows the later one
 {

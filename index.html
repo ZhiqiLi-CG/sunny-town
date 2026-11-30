@@ -88,6 +88,15 @@ button:focus-visible,textarea:focus-visible{outline:3px solid var(--sea);outline
 .modebar .mt{font-weight:800;min-width:0;line-height:1.35}
 .modebar .mt small{display:block;color:var(--muted);font-weight:600;font-size:12px}
 .modebar .acts{display:flex;gap:6px;flex:none}
+.modebar.wrap{flex-wrap:wrap;row-gap:8px;width:min(500px,calc(100% - 20px));padding:10px 10px 10px 16px}
+.modebar.wrap .mt{flex:1 1 0}
+.pave{flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.pave button{border:2px solid var(--line);border-radius:12px;background:var(--panel);padding:3px 2px 5px;display:flex;flex-direction:column;align-items:center;gap:1px;font-weight:800;font-size:12px;line-height:1.25;min-width:0}
+.pave button:hover{border-color:var(--leaf)}
+.pave button.on{border-color:var(--leaf);background:var(--panel2);color:var(--leaf-d);box-shadow:inset 0 0 0 1px var(--leaf)}
+.pave img{width:56px;height:30px;display:block}
+.pave small{font-size:11px;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:2px}
+.pave small .ic{width:12px;height:12px}
 
 .btn{border:0;border-radius:12px;padding:8px 14px;font-weight:900;background:var(--leaf);color:#fff;box-shadow:0 3px 0 var(--leaf-d);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--leaf-d)}
@@ -322,7 +331,7 @@ video.demo{width:100%;aspect-ratio:16/9;border-radius:14px;background:#24342A;di
     <button data-dock="collect"><svg class="ic"><use href="#i-col"/></svg>收藏<span class="badge" id="colBadge" hidden>0</span></button>
     <button data-dock="settings"><svg class="ic"><use href="#i-gear"/></svg>设置</button>
   </nav>
-  <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div></div>
+  <div class="modebar" id="modebar" hidden><div class="mt" id="modeText"></div><div class="acts" id="modeActs"></div><div class="pave" id="modePave" hidden></div></div>
 
   <div class="zoom"><button id="zwheel" class="wheelb" aria-label="每日转盘" title="每日转盘">转盘<span class="badge" id="wheelBadge" hidden>1</span></button><button id="zguide" class="guide" aria-label="玩法指南" title="玩法指南">玩法</button><button id="zfb" class="fbb" aria-label="提建议" title="提建议">建议</button><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="缩小">−</button><button id="zhome" aria-label="回到中心"><svg class="ic"><use href="#i-home"/></svg></button></div>
 
@@ -440,7 +449,7 @@ let S = null;
 function newState(){
   const s = {v:1, coins:600, goods:15, energy:20, eAt:Date.now(), xp:0, level:1, exp:0,
     owned:Array(NB*NB).fill(false), objs:[], nid:1,
-    stats:{roads:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,built:{}},
+    stats:{roads:0,paths:0,rent:0,harvest:0,plant:0,stock:0,shop:0,help:0,clear:0,expand:0,thief:0,heal:0,ship:0,train:0,oil:0,star2:0,star3:0,col:0,lucky:0,wheel:0,thiefMax:0,healMax:0,facUp:0,built:{}},
     q:0, qv:2, mapv:MAPV, inv:{}, col:{}, colDone:{}, colDay:{d:'',n:{}}, gifts:[], giftDay:'', nb:{day:'',d:{}}, gid:1, med:{day:'',n:0}, welcomed:false,
     tickets:0, lucky:{d:'',n:0,pity:0}, wheel:{d:'',s:0,shown:''}, mats:{}, matDay:''};
   for (const [bx,by] of [[7,7],[8,7],[7,8],[8,8]]) s.owned[by*NB+bx] = true;
@@ -511,28 +520,60 @@ let dirty = false; const touch = () => { dirty = true; if (S) S.ts = Date.now();
 
 /* ================= worlds ================= */
 function makeWorld(objs, ownedFn, home){
-  const w = {objs, grid:new Int32Array(N*N), byId:new Map(), owned:ownedFn, home, roads:[]};
+  const w = {objs, grid:new Int32Array(N*N), byId:new Map(), owned:ownedFn, home, roads:[], paths:[], tk:null, reach:null};
   rebuild(w); return w;
 }
+// w.tk is the road network by tile: 1 road, 2 footpath (the object on top of the tile, as in grid). When it changes,
+// w.reach (the footpaths that lead to a road, see reach()) is dropped and worked out again on first use; a building
+// moving or going up leaves it alone.
 function rebuild(w){
-  w.grid.fill(0); w.byId.clear(); w.roads = [];
+  w.grid.fill(0); w.byId.clear(); w.roads = []; w.paths = [];
   for (const o of w.objs){
     const T = TYPES[o.t]; w.byId.set(o.id, o);
-    if (o.t==='road') w.roads.push(o);
+    if (o.t==='road') w.roads.push(o); else if (o.t==='path') w.paths.push(o);
     for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){ const X=o.x+dx, Y=o.y+dy; if (X>=0&&Y>=0&&X<N&&Y<N) w.grid[Y*N+X]=o.id; }
   }
+  const tk=new Uint8Array(N*N);
+  for (const o of w.roads) if (inMap(o.x,o.y) && w.grid[o.y*N+o.x]===o.id) tk[o.y*N+o.x]=1;
+  for (const o of w.paths) if (inMap(o.x,o.y) && w.grid[o.y*N+o.x]===o.id) tk[o.y*N+o.x]=2;
+  if (!w.tk || tk.some((k,i)=>k!==w.tk[i])){ w.tk=tk; w.reach=null; }
 }
 let HW = null, VW = null; const nbWorlds = {};
 const inMap = (x,y) => x>=0&&y>=0&&x<N&&y<N;
 const homeOwned = (x,y) => inMap(x,y) && S.owned[Math.floor(y/BLK)*NB+Math.floor(x/BLK)];
 function objAt(w,x,y){ if(!inMap(x,y)) return null; const id=w.grid[y*N+x]; return id?w.byId.get(id):null; }
-function isRoad(w,x,y){ const o=objAt(w,x,y); return !!o && o.t==='road'; }
+function isRoad(w,x,y){ return inMap(x,y) && w.tk[y*N+x]===1; }
+function isPath(w,x,y){ return inMap(x,y) && w.tk[y*N+x]===2; }
+const tkAt = (w,x,y) => inMap(x,y) ? w.tk[y*N+x] : 0;   // 0 none, 1 road, 2 footpath
+// A footpath is a way in only if its chain of footpaths (side by side, not corner to corner) touches a road.
+// reach(w).map: 1 on road tiles, 2 on those footpath tiles; .paths lists the footpath tiles. One flood fill from the
+// footpaths next to a road, done once after the roads or paths change (rebuild drops it), never per building or frame.
+function reach(w){
+  if (w.reach) return w.reach;
+  const tk=w.tk, A=new Uint8Array(N*N), q=[];
+  for (let k=0;k<N*N;k++) if (tk[k]===1) A[k]=1;
+  for (const o of w.paths){ const k=o.y*N+o.x; if (tk[k]!==2 || A[k]) continue;
+    if (isRoad(w,o.x-1,o.y)||isRoad(w,o.x+1,o.y)||isRoad(w,o.x,o.y-1)||isRoad(w,o.x,o.y+1)){ A[k]=2; q.push(k); } }
+  for (let h=0;h<q.length;h++){ const k=q[h], x=k%N, y=(k-x)/N;
+    if (x>0 && tk[k-1]===2 && !A[k-1]){ A[k-1]=2; q.push(k-1); }
+    if (x<N-1 && tk[k+1]===2 && !A[k+1]){ A[k+1]=2; q.push(k+1); }
+    if (y>0 && tk[k-N]===2 && !A[k-N]){ A[k-N]=2; q.push(k-N); }
+    if (y<N-1 && tk[k+N]===2 && !A[k+N]){ A[k+N]=2; q.push(k+N); } }
+  return w.reach={map:A, paths:q};
+}
+const reachAt = (A,x,y) => x>=0 && y>=0 && x<N && y<N && A[y*N+x]>0;
+// a house or shop works if a side touches a road, or a footpath that leads to one
 function connected(w,o){
-  const T=TYPES[o.t];
-  for (let d=0; d<T.w; d++) if (isRoad(w,o.x+d,o.y-1)||isRoad(w,o.x+d,o.y+T.h)) return true;
-  for (let d=0; d<T.h; d++) if (isRoad(w,o.x-1,o.y+d)||isRoad(w,o.x+T.w,o.y+d)) return true;
+  const T=TYPES[o.t], A=reach(w).map;
+  for (let d=0; d<T.w; d++) if (reachAt(A,o.x+d,o.y-1)||reachAt(A,o.x+d,o.y+T.h)) return true;
+  for (let d=0; d<T.h; d++) if (reachAt(A,o.x-1,o.y+d)||reachAt(A,o.x+T.w,o.y+d)) return true;
   return false;
 }
+// what the card of a house or shop without a way in says
+function noWayIn(o){ const T=TYPES[o.t], p=(x,y)=>isPath(HW,x,y);
+  for (let d=0; d<T.w; d++) if (p(o.x+d,o.y-1)||p(o.x+d,o.y+T.h)) return '旁边的人行道还没连到马路';
+  for (let d=0; d<T.h; d++) if (p(o.x-1,o.y+d)||p(o.x+T.w,o.y+d)) return '旁边的人行道还没连到马路';
+  return '没有接上马路或人行道'; }
 function canPlace(w,tk,x,y,ignoreId){
   const T=TYPES[tk];
   for (let dy=0;dy<T.h;dy++) for (let dx=0;dx<T.w;dx++){
@@ -618,7 +659,7 @@ function cropStage(o, t){
   return p<0.15?0:p<0.5?1:p<1?2:3;
 }
 function countBuilt(pred){ let n=0; for (const o of S.objs) if (pred(TYPES[o.t],o) && isBuilt(o)) n++; return n; }
-const QG = {get S(){ return S; }, countBuilt, pop:()=>popStats().pop};   // what a quest's p(g) can look at
+const QG = {get S(){ return S; }, countBuilt, pop:()=>popStats().pop, linkedPaths:()=>reach(HW).paths.length};   // what a quest's p(g) can look at
 
 /* ================= formatting ================= */
 function fmtNum(n){ n=Math.floor(n); if (Math.abs(n)<100000) return n.toLocaleString('zh-CN'); return (n/10000).toFixed(n<1e6?1:0).replace(/\.0$/,'')+'万'; }
@@ -7666,8 +7707,11 @@ function drawRoad(w,o){
   if (s) poly(topQ(x+a,y+b-0.01,x+b,y+1,0),A);
   if (wv) poly(topQ(x,y+a,x+a+0.01,y+b,0),A);
   if (e) poly(topQ(x+b-0.01,y+a,x+1,y+b,0),A);
-  const h=(e||wv), v=(n||s);
-  if (h && !v) line(P(x+0.3,y+0.5),P(x+0.7,y+0.5),'rgba(255,255,255,.8)',1.4);
+  const h=(e||wv), v=(n||s), xing=pathCross(w,x,y);
+  if (xing){   // a footpath on both sides of a straight road: a zebra crossing joins them
+    for (let k=0;k<5;k++){ const q=a+0.05+k*(b-a-0.1)/4.2;
+      poly(h?topQ(x+0.1,y+q,x+0.9,y+q+0.09,0.02):topQ(x+q,y+0.1,x+q+0.09,y+0.9,0.02),'rgba(255,255,255,.85)'); } }
+  else if (h && !v) line(P(x+0.3,y+0.5),P(x+0.7,y+0.5),'rgba(255,255,255,.8)',1.4);
   else if (v && !h) line(P(x+0.5,y+0.3),P(x+0.5,y+0.7),'rgba(255,255,255,.8)',1.4);
   // zebra crossing where a straight road meets a junction
   const jn=(X,Y)=>isRoad(w,X,Y) && (isRoad(w,X,Y-1)+isRoad(w,X,Y+1)+isRoad(w,X-1,Y)+isRoad(w,X+1,Y))>=3;
@@ -7675,6 +7719,72 @@ function drawRoad(w,o){
   const zebraY=u=>{ for (let k=0;k<5;k++){ const xx=x+a+0.05+k*(b-a-0.1)/4.2; poly(topQ(xx,u,xx+0.09,u+0.16,0.02),'rgba(255,255,255,.85)'); } };
   if (h && !v){ if (e && jn(x+1,y)) zebraX(x+0.76); if (wv && jn(x-1,y)) zebraX(x+0.08); }
   if (v && !h){ if (s && jn(x,y+1)) zebraY(y+0.76); if (n && jn(x,y-1)) zebraY(y+0.08); }
+}
+// a straight stretch of road where a footpath comes up to it from both sides, square on (walkers cross here, over a
+// zebra crossing); footpaths running alongside the road make none
+function pathCross(w,x,y){ const n=tkAt(w,x,y-1), s=tkAt(w,x,y+1), wv=tkAt(w,x-1,y), e=tkAt(w,x+1,y), h=e===1||wv===1, v=n===1||s===1, p=(X,Y)=>tkAt(w,X,Y)===2;
+  return h&&!v ? n===2&&s===2 && !p(x-1,y-1)&&!p(x+1,y-1)&&!p(x-1,y+1)&&!p(x+1,y+1)
+       : v&&!h ? wv===2&&e===2 && !p(x-1,y-1)&&!p(x-1,y+1)&&!p(x+1,y-1)&&!p(x+1,y+1) : false; }
+// ---- footpaths 人行道 (drawn into the cached ground, like the roads) ----
+// The tile is cut into 3x3 cells, the outer ones PATH_E wide. The middle cell is always paved; a side cell where the
+// next tile is a road or a path; a corner cell where both sides and the tile across the corner are paths, so a square
+// of paths becomes one paved patch. Where the paving meets grass it has an edging line, and on the sides that face the
+// viewer a low face (higher for the boardwalk). Where it meets a road, a pale kerb stone with a yellow tactile strip.
+const PATH_E = 0.14;
+const PATH_ST = [   // 石板路, 红砖路, 木栈道 (the order of TYPES.path.styles)
+  {top:'#DDD6C6', alt:['#D0C8B6','#E7E1D4'], joint:'#B2A893', edge:'#9A907C', face:'#B5AA94', H:1},
+  {top:'#C96D4F', alt:['#B65E43','#D57E5F'], joint:'#EDD6C4', edge:'#8C4330', face:'#97472F', H:1},
+  {top:'#CF9F67', alt:['#C08F58','#DAAD77'], joint:'#86603F', edge:'#6F4B2E', face:'#7E5534', H:2.6},
+];
+function drawPath(w,o){
+  const x=o.x, y=o.y, st=PATH_ST[o.v]||PATH_ST[0], E=PATH_E, H=st.H, B=[0,E,1-E,1];
+  const kn=tkAt(w,x,y-1), ks=tkAt(w,x,y+1), kw=tkAt(w,x-1,y), ke=tkAt(w,x+1,y), dg=(dx,dy)=>tkAt(w,x+dx,y+dy)===2;
+  const cell=[kn===2&&kw===2&&dg(-1,-1), kn>0, kn===2&&ke===2&&dg(1,-1), kw>0, true, ke>0, ks===2&&kw===2&&dg(-1,1), ks>0, ks===2&&ke===2&&dg(1,1)];
+  const L=(u,v,z)=>P(x+u,y+v,z), lo=i=>i?B[i]:-0.012, hi=i=>i<2?B[i+1]:1.012;   // outer cells reach a hair into the next tile
+  const R=new Path2D();
+  for (let j=0;j<3;j++) for (let i=0;i<3;i++) if (cell[j*3+i]){ const q=topQ(x+lo(i),y+lo(j),x+hi(i),y+hi(j),H); R.moveTo(q[0][0],q[0][1]); for (let k=1;k<4;k++) R.lineTo(q[k][0],q[k][1]); R.closePath(); }
+  // faces: below the south and east edges of the paving that look onto grass, or onto a lower road or path
+  const hAt=(X,Y)=>{ const k=tkAt(w,X,Y); if (k!==2) return k?0:-1; const n=objAt(w,X,Y); return (PATH_ST[n&&n.v]||PATH_ST[0]).H; };
+  const edges=[];   // edging lines between a paved and an unpaved cell: [u0,v0,u1,v1]
+  for (let j=0;j<3;j++) for (let i=0;i<3;i++){ const c=cell[j*3+i];
+    if (j<2 && c!==cell[(j+1)*3+i]){ edges.push([B[i],B[j+1],B[i+1],B[j+1]]); if (c) poly(faceY(x+B[i],x+B[i+1],y+B[j+1],0,H),st.face); }
+    if (i<2 && c!==cell[j*3+i+1]){ edges.push([B[i+1],B[j],B[i+1],B[j+1]]); if (c) poly(faceX(y+B[j],y+B[j+1],x+B[i+1],0,H),st.face); } }
+  if (ks && hAt(x,y+1)<H) poly(faceY(x+E,x+1-E,y+1,0,H),st.face);
+  if (ke && hAt(x+1,y)<H) poly(faceX(y+E,y+1-E,x+1,0,H),st.face);
+  ctx.fillStyle=st.top; ctx.fill(R);
+  ctx.save(); ctx.clip(R);
+  const J=new Path2D(), seg=(u0,v0,u1,v1)=>{ const a=L(u0,v0,H), b=L(u1,v1,H); J.moveTo(a[0],a[1]); J.lineTo(b[0],b[1]); };
+  const tone=(u0,v0,u1,v1,h)=>{ if (h<0.3||h>0.82) poly(topQ(x+u0,y+v0,x+u1,y+v1,H),st.alt[h<0.3?0:1]); };
+  const along=(ke||kw)||!(kn||ks);   // the way it runs: east-west unless it only joins north or south
+  if (!o.v){   // stone slabs, four to a tile, staggered
+    const f=hash2(x*7+1,y*3+2)<0.5, a=f?0.42:0.58, b=f?0.7:0.3;
+    [[0,0,a,0.5],[a,0,1,0.5],[0,0.5,b,1],[b,0.5,1,1]].forEach((r,i)=>tone(...r,hash2(x*5+i,y*11+i)));
+    seg(0,0,1,0); seg(0,0,0,1); seg(0,0.5,1,0.5); seg(a,0,a,0.5); seg(b,0.5,b,1);
+    ctx.lineWidth=0.9;
+  } else if (o.v===1){   // red brick in running bond, the rows along the way it runs
+    const r6=1/6, A=(u,v)=>along?[u,v]:[v,u];
+    for (let r=0;r<6;r++){ const off=(r&1)?r6:0, hb=hash2(x*13+r,y*17), kb=Math.floor(hb*3);
+      const u0=off+kb/3, u1=Math.min(1,u0+1/3), [p0,q0]=A(u0,r*r6), [p1,q1]=A(u1,(r+1)*r6); tone(Math.min(p0,p1),Math.min(q0,q1),Math.max(p0,p1),Math.max(q0,q1),hb<0.5?0.1:0.9);
+      { const [a0,b0]=A(0,r*r6), [a1,b1]=A(1,r*r6); seg(a0,b0,a1,b1); }
+      for (let u=off; u<1; u+=1/3){ const [a0,b0]=A(u,r*r6), [a1,b1]=A(u,(r+1)*r6); seg(a0,b0,a1,b1); } }
+    ctx.lineWidth=0.75;
+  } else {   // boardwalk: planks across the way it runs
+    const n=7, A=(u,v)=>along?[u,v]:[v,u];
+    for (let k=0;k<n;k++){ const [a0,b0]=A(k/n,0), [a1,b1]=A((k+1)/n,1); tone(Math.min(a0,a1),Math.min(b0,b1),Math.max(a0,a1),Math.max(b0,b1),hash2(x*3+k,y*29+k));
+      const [c0,d0]=A(k/n,0), [c1,d1]=A(k/n,1); seg(c0,d0,c1,d1); }
+    ctx.lineWidth=0.85;
+  }
+  ctx.strokeStyle=st.joint; ctx.stroke(J);
+  ctx.restore();
+  // where it comes up to a road end-on (not running alongside it): a pale kerb stone across the joint, a yellow tactile strip on it
+  const side=kw===2||ke===2, end=kn===2||ks===2;
+  for (const [k,u0,v0,u1,v1,run] of [[kn,E,0,1-E,0.1,side],[ks,E,0.9,1-E,1,side],[kw,0,E,0.1,1-E,end],[ke,0.9,E,1,1-E,end]]) if (k===1 && !run){
+    poly(topQ(x+u0,y+v0,x+u1,y+v1,H+0.05),'#EEEBE3');
+    const m=u1-u0<0.2, tu0=m?u0+0.025:u0+0.06, tu1=m?u1-0.025:u1-0.06, tv0=m?v0+0.06:v0+0.025, tv1=m?v1-0.06:v1-0.025;
+    poly(topQ(x+tu0,y+tv0,x+tu1,y+tv1,H+0.1),'#EBC23E'); }
+  // edging where it meets grass
+  const G=new Path2D(); for (const [u0,v0,u1,v1] of edges){ const a=L(u0,v0,H), b=L(u1,v1,H); G.moveTo(a[0],a[1]); G.lineTo(b[0],b[1]); }
+  ctx.strokeStyle=st.edge; ctx.lineWidth=o.v===2?1.5:1.2; ctx.lineCap='round'; ctx.stroke(G); ctx.lineCap='butt';
 }
 function drawCar(c){
   const fx=c.x+(c.nx-c.x)*c.t+0.5, fy=c.y+(c.ny-c.y)*c.t+0.5, dx=c.nx-c.x, dy=c.ny-c.y;
@@ -7934,6 +8044,7 @@ function renderChunk(w,cx,cy,S){
       line([sx,sy],[sx-1,sy-4],col,1); line([sx+2,sy],[sx+3,sy-4],col,1); }
     ctx.lineCap='round'; for (let y=Math.max(0,y0-1);y<Math.min(N,y1+1);y++) for (let x=Math.max(0,x0-1);x<Math.min(N,x1+1);x++) drawOwnedEdge(w,x,y); ctx.lineCap='butt';
     for (const o of w.roads) if (o.x>=x0-1&&o.x<=x1&&o.y>=y0-1&&o.y<=y1) drawRoad(w,o);
+    for (const o of w.paths) if (o.x>=x0-1&&o.x<=x1&&o.y>=y0-1&&o.y<=y1) drawPath(w,o);
     if (RAIL_X>=x0-1 && RAIL_X<=x1) for (let y=Math.max(y0-1,RAIL_Y0); y<Math.min(y1+1,RAIL_YE+1); y++) drawRailTile(w,y);
   }
   if (T){ out.t=sprite(T);   // mountains, back to front, with their trees and the tunnel mouth
@@ -7990,8 +8101,8 @@ function render(t){
     }
   }
   if (w.home && mode==='road' && roadHover && inMap(roadHover.x,roadHover.y)){
-    const ok=HW.owned(roadHover.x,roadHover.y)&&!objAt(HW,roadHover.x,roadHover.y);
-    poly(topQ(roadHover.x,roadHover.y,roadHover.x+1,roadHover.y+1,0),ok?'rgba(113,124,131,.55)':'rgba(214,90,53,.45)','rgba(255,255,255,.9)',1.5);
+    const at=objAt(HW,roadHover.x,roadHover.y), ok=HW.owned(roadHover.x,roadHover.y)&&(!at||(paveSel.t==='path'&&at.t==='path'));
+    poly(topQ(roadHover.x,roadHover.y,roadHover.x+1,roadHover.y+1,0),!ok?'rgba(214,90,53,.45)':paveSel.t==='road'?'rgba(113,124,131,.55)':PATH_ST[paveSel.v].top,'rgba(255,255,255,.9)',1.5);
   }
   // ghost footprint
   if (ghost){
@@ -8006,8 +8117,8 @@ function render(t){
   // sortable items
   const items=[];
   for (const o of w.objs){
-    if (o.t==='road') continue;
-    const T=TYPES[o.t], l=P(o.x,o.y+T.h)[0], r=P(o.x+T.w,o.y)[0], b=P(o.x+T.w,o.y+T.h)[1], tp=P(o.x,o.y,topZ(T,o)+6)[1];
+    const T=TYPES[o.t]; if (T.cat==='road') continue;   // roads and footpaths are in the ground sprites
+    const l=P(o.x,o.y+T.h)[0], r=P(o.x+T.w,o.y)[0], b=P(o.x+T.w,o.y+T.h)[1], tp=P(o.x,o.y,topZ(T,o)+6)[1];
     if (r<wl||l>wr||b<wt||tp>wb) continue;
     items.push({o, x:o.x,y:o.y,w:T.w,h:T.h,l,r,t:tp,b});
   }
@@ -8132,43 +8243,53 @@ function updateCars(dt){
 // Residents walk on the pavement: the light strip around each road tile. Every road tile has a walking point near each
 // corner (PA/PB inside the tile, corner bits c: 1 = east, 2 = south). From a point a walker goes along a side of its tile
 // (on the pavement, or across the road where that side opens onto another road: a crossing, mostly at junctions) or over
-// to the matching point of the next road tile. How many walk depends on the roads and the population of the town on
-// screen (home or a friend's). Each look is drawn once per zoom step into a strip of 8 small frames (4 walk frames, seen
+// to the matching point of the next road tile. Footpaths have their four points on the paving (QA/QB): two lanes along
+// the path. Walkers step onto a footpath from the pavement PATH_PREF times as readily as they walk on, and stay on it.
+// How many walk depends on the roads and paths and the population of the town on screen (home or a friend's). Each look is drawn once per zoom step into a strip of 8 small frames (4 walk frames, seen
 // from the front and from the back; walking left is the mirror image), so a big crowd costs one drawImage per person.
-const PA=0.065, PB=0.935, PED_MAX=180, PCW=30, PCH=44, PAX=15, PAY=37;
+const PA=0.065, PB=0.935, QA=0.3, QB=0.7, PATH_PREF=3, PED_MAX=180, PCW=30, PCH=44, PAX=15, PAY=37;
 let peds=[], pedWorld=null, pedTick=1, pedGoal=0, pedSpawnT=0;
-const pedPos = (x,y,c) => [x+((c&1)?PB:PA), y+((c&2)?PB:PA)];
+const pedPos = (w,x,y,c) => w.tk[y*N+x]===2 ? [x+((c&1)?QB:QA), y+((c&2)?QB:QA)] : [x+((c&1)?PB:PA), y+((c&2)?PB:PA)];
 const pedId = (x,y,c) => ((y*N+x)<<2)|c;
-function roadDeg(w,x,y){ return isRoad(w,x-1,y)+isRoad(w,x+1,y)+isRoad(w,x,y-1)+isRoad(w,x,y+1); }
-// the points a walker can go to from corner c of road tile (x,y), with a weight: [x, y, c, weight]
+// the points a walker can go to from corner c of road or footpath tile (x,y), with a weight: [x, y, c, weight]
 function pedEdges(w,x,y,c){
-  const dx=(c&1)?1:-1, dy=(c&2)?1:-1, rx=isRoad(w,x+dx,y), ry=isRoad(w,x,y+dy), cw=roadDeg(w,x,y)>=3?0.7:0.05, out=[];
-  out.push([x,y,c^1,ry?cw:1]);   // along the side that faces (x, y+dy): a crossing if that is a road
-  out.push([x,y,c^2,rx?cw:1]);   // along the side that faces (x+dx, y)
-  if (rx) out.push([x+dx,y,c^1,1]);
-  if (ry) out.push([x,y+dy,c^2,1]);
+  const dx=(c&1)?1:-1, dy=(c&2)?1:-1, kx=tkAt(w,x+dx,y), ky=tkAt(w,x,y+dy), out=[];
+  if (tkAt(w,x,y)===2){   // on a footpath: on along it, now and then over to the other lane, back to the road less readily
+    out.push([x,y,c^1,ky?0.15:1]); out.push([x,y,c^2,kx?0.15:1]);
+    if (kx) out.push([x+dx,y,c^1,kx===2?1:0.5]);
+    if (ky) out.push([x,y+dy,c^2,ky===2?1:0.5]);
+    return out;
+  }
+  const n=tkAt(w,x,y-1)===1, s=tkAt(w,x,y+1)===1, wv=tkAt(w,x-1,y)===1, e=tkAt(w,x+1,y)===1;
+  const cw=(n+s+wv+e>=3 || pathCross(w,x,y))?0.7:0.05;   // junctions and crossings between two footpaths have zebras
+  out.push([x,y,c^1,ky===1?cw:1]);   // along the side that faces (x, y+dy): a crossing if that is a road
+  out.push([x,y,c^2,kx===1?cw:1]);   // along the side that faces (x+dx, y)
+  if (kx) out.push([x+dx,y,c^1,kx===2?PATH_PREF:1]);
+  if (ky) out.push([x,y+dy,c^2,ky===2?PATH_PREF:1]);
   return out;
 }
-function pedXY(p){ const a=pedPos(p.x,p.y,p.c), b=pedPos(p.X,p.Y,p.C), k=p.len>0?Math.min(1,p.d/p.len):0; return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k]; }
+// where p is between its two points (worked out in pedNext, so a frame only interpolates)
+function pedXY(p){ const k=p.len>0?Math.min(1,p.d/p.len):0; return [p.ax+(p.bx-p.ax)*k, p.ay+(p.by-p.ay)*k]; }
+function pedAim(w,p){ const a=pedPos(w,p.x,p.y,p.c), b=pedPos(w,p.X,p.Y,p.C); p.ax=a[0]; p.ay=a[1]; p.bx=b[0]; p.by=b[1]; }
 // p has arrived at (X,Y,C): pick the next point (its path if it has one, else a weighted random turn, not straight back)
 function pedNext(w,p){
   const px=p.x, py=p.y, pc=p.c; p.x=p.X; p.y=p.Y; p.c=p.C;
   let nx=null;
   if (p.path){
-    if (p.path.length){ const id=p.path.shift(), k=id>>2; nx=[k%N, (k-k%N)/N, id&3]; if (!isRoad(w,nx[0],nx[1])){ nx=null; p.path=null; } }
+    if (p.path.length){ const id=p.path.shift(), k=id>>2; nx=[k%N, (k-k%N)/N, id&3]; if (!tkAt(w,nx[0],nx[1])){ nx=null; p.path=null; } }
     else { p.path=null; if (p.arrive) p.arrive(p); }
   }
   if (!nx){
-    if (!p.kind && !p.goal && Math.random()<0.04){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.25+Math.random()*0.6; p.idle=true; return; }   // stops for a moment
+    if (!p.kind && !p.goal && Math.random()<0.04){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.25+Math.random()*0.6; p.idle=true; pedAim(w,p); return; }   // stops for a moment
     let opts=pedEdges(w,p.x,p.y,p.c);
     if (p.goal) opts=opts.filter(e=>p.goal.has(pedId(e[0],e[1],e[2])));   // a thief pacing in front of his target
     const fw=opts.filter(e=>!(e[0]===px&&e[1]===py&&e[2]===pc)); if (fw.length) opts=fw;
-    if (!opts.length){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.4; p.idle=true; return; }
+    if (!opts.length){ p.X=p.x; p.Y=p.y; p.C=p.c; p.len=0.4; p.idle=true; pedAim(w,p); return; }
     let tot=0; for (const e of opts) tot+=e[3];
     let r=Math.random()*tot; nx=opts[opts.length-1]; for (const e of opts){ r-=e[3]; if (r<0){ nx=e; break; } }
   }
-  p.idle=false; p.X=nx[0]; p.Y=nx[1]; p.C=nx[2];
-  const a=pedPos(p.x,p.y,p.c), b=pedPos(p.X,p.Y,p.C), dx=b[0]-a[0], dy=b[1]-a[1];
+  p.idle=false; p.X=nx[0]; p.Y=nx[1]; p.C=nx[2]; pedAim(w,p);
+  const dx=p.bx-p.ax, dy=p.by-p.ay;
   p.len=Math.hypot(dx,dy)||0.4; if (dx||dy){ p.back=dx+dy<0; p.left=dx-dy<0; }
 }
 function newPed(w,L,x,y,c){
@@ -8177,22 +8298,22 @@ function newPed(w,L,x,y,c){
 }
 function movePed(w,p,dt){
   p.age+=dt;
-  if (!isRoad(w,p.x,p.y) && !isRoad(w,p.X,p.Y)){ p.dead=true; return; }   // its road was taken up
+  if (!tkAt(w,p.x,p.y) && !tkAt(w,p.X,p.Y)){ p.dead=true; return; }   // its road or path was taken up
   if (p.sp>0 && !p.stop){ const step=dt*p.sp; p.d+=step; if (!p.idle) p.walk+=step*8/(p.L.k||1);
     for (let g=0; g<4 && p.d>=p.len; g++){ p.d-=p.len; pedNext(w,p); } }
   p.a=Math.min(1, p.age/0.7, Math.max(0,(p.life-p.age)/0.8));
   if (p.age>=p.life) p.dead=true;
 }
-// road tiles next to a building (its doors), and a breadth-first walk over the pavement points
-function doorTiles(w,o){ const T=TYPES[o.t], out=[];
-  for (let d=0; d<T.w; d++) for (const y of [o.y-1,o.y+T.h]) if (isRoad(w,o.x+d,y)) out.push([o.x+d,y]);
-  for (let d=0; d<T.h; d++) for (const x of [o.x-1,o.x+T.w]) if (isRoad(w,x,o.y+d)) out.push([x,o.y+d]);
+// road tiles and footpaths that lead to a road next to a building (its doors), and a breadth-first walk over the points
+function doorTiles(w,o){ const T=TYPES[o.t], A=reach(w).map, out=[];
+  for (let d=0; d<T.w; d++) for (const y of [o.y-1,o.y+T.h]) if (reachAt(A,o.x+d,y)) out.push([o.x+d,y]);
+  for (let d=0; d<T.h; d++) for (const x of [o.x-1,o.x+T.w]) if (reachAt(A,x,o.y+d)) out.push([x,o.y+d]);
   return out; }
-function frontPoints(w,o){   // pavement points that touch the building, on the sides facing the viewer if it has road there
+function frontPoints(w,o){   // walking points that touch the building, on the sides facing the viewer if it has a door there
   const T=TYPES[o.t], g=new Set(), front=new Set();
-  for (const [x,y] of doorTiles(w,o)) for (let c=0;c<4;c++){ const q=pedPos(x,y,c);
-    const ox=Math.max(o.x-q[0],0,q[0]-(o.x+T.w)), oy=Math.max(o.y-q[1],0,q[1]-(o.y+T.h)); if (Math.max(ox,oy)>=0.1) continue;
-    g.add(pedId(x,y,c)); if (x>=o.x+T.w || y>=o.y+T.h) front.add(pedId(x,y,c)); }
+  for (const [x,y] of doorTiles(w,o)){ const near=isPath(w,x,y)?QA+0.06:0.1; for (let c=0;c<4;c++){ const q=pedPos(w,x,y,c);
+    const ox=Math.max(o.x-q[0],0,q[0]-(o.x+T.w)), oy=Math.max(o.y-q[1],0,q[1]-(o.y+T.h)); if (Math.max(ox,oy)>=near) continue;
+    g.add(pedId(x,y,c)); if (x>=o.x+T.w || y>=o.y+T.h) front.add(pedId(x,y,c)); } }
   return front.size ? front : g; }
 const frontDoors = (w,o) => { const T=TYPES[o.t], d=doorTiles(w,o), f=d.filter(([x,y])=>x>=o.x+T.w||y>=o.y+T.h); return f.length?f:d; };
 function pedPath(w,from,goal){
@@ -8354,9 +8475,11 @@ function pushPed(items,p,wl,wr,wt,wb){
   const d=p.L.acc==='dog'?12:8;
   items.push({ped:p, x:x-0.06, y:y-0.06, w:0.12, h:0.12, l:q[0]-d, r:q[0]+d, t:q[1]-p.L.top_-3, b:q[1]+3});
 }
-// how many people are out: grows with the roads and the population (0.22 to 1 walker per road tile)
+// how many people are out: grows with the roads and the population (0.22 to 1 walker per road tile, half that per tile
+// of footpath that leads to a road)
 function pedTarget(w){
-  const n=w.roads.length; if (!n) return 0;
+  if (!w.roads.length) return 0;
+  const n=w.roads.length+Math.round((w.paths&&w.paths.length?reach(w).paths.length:0)/2);
   let pop=0; for (const o of w.objs){ const T=TYPES[o.t]; if (T.pop && isBuilt(o)) pop+=T.pop; }
   return Math.min(PED_MAX, n, Math.max(4, Math.round(n*(0.22+0.78*Math.min(1,pop/2200)))));
 }
@@ -8369,8 +8492,9 @@ function pedLookFor(w){
   const want = nP<Math.min(6,pol) ? 'safety' : nM<Math.min(4,med) ? 'health' : null;
   if (want && Math.random()<0.5){ const fs=fac.filter(o=>TYPES[o.t].svc===want), o=fs[Math.floor(Math.random()*fs.length)], ds=o&&doorTiles(w,o);
     if (ds && ds.length){ const [x,y]=ds[Math.floor(Math.random()*ds.length)]; return {L:want==='safety'?LOOK_OFFICER:LOOK_MEDIC, x, y}; } }
-  const r=w.roads[Math.floor(Math.random()*w.roads.length)];
-  return {L:PED_LOOKS[Math.floor(Math.random()*PED_LOOKS.length)], x:r.x, y:r.y};
+  const L=PED_LOOKS[Math.floor(Math.random()*PED_LOOKS.length)], fp=w.paths.length?reach(w).paths:[], i=Math.floor(Math.random()*(w.roads.length+fp.length));
+  if (i>=w.roads.length){ const k=fp[i-w.roads.length], x=k%N; return {L, x, y:(k-x)/N}; }   // out on a footpath
+  const r=w.roads[i]; return {L, x:r.x, y:r.y};
 }
 function spawnPed(w,scatter){
   const s=pedLookFor(w), p=newPed(w,s.L,s.x,s.y,Math.floor(Math.random()*4));
@@ -8557,14 +8681,14 @@ function onBuilt(o){
 }
 function collectRent(o){
   const T=TYPES[o.t];
-  if (!connected(HW,o)){ toast(`${T.name}还没连上道路，居民进不了门`); openCard(o); return; }
+  if (!connected(HW,o)){ toast(`${T.name}还没接上马路或人行道，居民进不了门`); openCard(o); return; }
   const amt=Math.round(T.rent*(1+incomeBonus(o)/100));
   S.coins+=amt; o.r=Date.now()+T.time*1000; S.stats.rent++; addXP(Math.max(1,Math.round(T.xp/5)));
   float(o,`+${amt}`,COL.coin); maybeDrop('rent',o); touch(); refreshCard();
 }
 function stockShop(o){
   const T=TYPES[o.t];
-  if (!connected(HW,o)){ toast(`${T.name}还没连上道路`); openCard(o); return; }
+  if (!connected(HW,o)){ toast(`${T.name}还没接上马路或人行道，开不了张`); openCard(o); return; }
   if (S.goods<T.goods){ toast(`货物不够：进货需要 ${T.goods}，现有 ${Math.floor(S.goods)}。去农田收获吧`); openCard(o); return; }
   S.goods-=T.goods; o.s=1; o.e=Date.now()+T.time*1000/shopSpeed(); S.stats.stock++;
   float(o,`-${T.goods} 货物`,COL.goods); touch(); refreshCard();
@@ -8598,20 +8722,29 @@ function clearWild(o){
   S.coins+=T.clear.coins; addXP(T.clear.xp); S.stats.clear++;
   float(o,`+${T.clear.coins}`,COL.coin); puff(o); removeObj(o); touch();
 }
-function removeObj(o){ const i=S.objs.indexOf(o); if (i>=0) S.objs.splice(i,1); rebuild(HW); if (o.t==='road') groundDirty(o.x,o.y); if (cardId===o.id) closeCard(); }
-function addObj(t,x,y,ex){ const T=TYPES[t]; const o={id:S.nid++,t,x,y,b:0,...ex}; S.objs.push(o); rebuild(HW); if (t==='road') groundDirty(x,y); if (!T.steps) onBuilt(o); return o; }
-function paintRoad(tl){
+function removeObj(o){ const i=S.objs.indexOf(o); if (i>=0) S.objs.splice(i,1); rebuild(HW); if (TYPES[o.t].cat==='road') groundDirty(o.x,o.y); if (cardId===o.id) closeCard(); }
+function addObj(t,x,y,ex){ const T=TYPES[t]; const o={id:S.nid++,t,x,y,b:0,...ex}; S.objs.push(o); rebuild(HW); if (T.cat==='road') groundDirty(x,y); if (!T.steps) onBuilt(o); return o; }
+// road mode lays a road, or a footpath in style v; painting a footpath over one of another style relays it
+let paveSel = {t:'road', v:0};
+function paintRoad(tl, sel){
+  const pv=sel||paveSel, t=pv.t==='path'?'path':'road', T=TYPES[t], v=clamp(pv.v|0,0,TYPES.path.styles.length-1);
   if (!inMap(tl.x,tl.y)) return;
   if (!HW.owned(tl.x,tl.y)){ toast('这块地还不属于小镇'); return; }
-  if (!buildable(tl.x,tl.y) && TERR[tl.y*N+tl.x]!==2) return;
-  if (objAt(HW,tl.x,tl.y)) return;
-  if (S.coins<TYPES.road.cost){ toast('金币不够铺路'); return; }
-  S.coins-=TYPES.road.cost; const o=addObj('road',tl.x,tl.y); S.stats.roads++; float(o,'-10',COL.bad); touch();
+  if (!buildable(tl.x,tl.y) && !(t==='road' && TERR[tl.y*N+tl.x]===2)) return;   // roads may cross the railway, footpaths not
+  const at=objAt(HW,tl.x,tl.y), relay=t==='path' && at && at.t==='path' && (at.v|0)!==v;
+  if (at && !relay) return;
+  if (S.coins<T.cost){ toast(t==='road'?'金币不够铺路':'金币不够铺人行道'); return; }
+  S.coins-=T.cost;
+  if (relay){ at.v=v; groundDirty(at.x,at.y); float(at,`-${T.cost}`,COL.bad); touch(); return; }
+  const o=addObj(t,tl.x,tl.y,t==='path'?{v}:null);
+  if (t==='road') S.stats.roads++; else S.stats.paths=(S.stats.paths||0)+1;
+  float(o,`-${T.cost}`,COL.bad); touch();
 }
+const refundOf = o => { const T=TYPES[o.t]; return T.cat==='road' ? Math.floor(T.cost/2) : Math.floor(paidFor(o)*0.5); };   // what demolishing gives back
 function demolish(o){
   const T=TYPES[o.t]; if (T.cat==='fixed' || o.t==='hall' || T.keep) return;   // fixed facilities and the town hall stay
   if (T.rare) return storeObj(o);   // rare buildings can't be bought back: they go to the store instead
-  const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
+  const back=refundOf(o);
   S.coins+=back; puff(o); if (back) float(o,`+${back}`,COL.coin);
   removeObj(o); touch(); toast(`拆除了${T.name}${back?`，返还 ${back} 金币`:''}`);
 }
@@ -8875,10 +9008,10 @@ function tickEvents(){
 // a thief appears a few blocks away from his target and sneaks along the pavement to its door
 function spawnThief(k,o){
   const C=CASES.thief[k-1], goal=frontPoints(HW,o), doors=doorTiles(HW,o); if (!goal.size) return false;
-  const dist=new Int16Array(N*N).fill(-1), q=[];
+  const dist=new Int16Array(N*N).fill(-1), q=[], A=reach(HW).map;
   for (const [x,y] of doors){ dist[y*N+x]=0; q.push(y*N+x); }
   for (let h=0; h<q.length; h++){ const i=q[h], x=i%N, y=(i-x)/N;
-    for (const [X,Y] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) if (isRoad(HW,X,Y) && dist[Y*N+X]<0){ dist[Y*N+X]=dist[i]+1; q.push(Y*N+X); } }
+    for (const [X,Y] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]]) if (reachAt(A,X,Y) && dist[Y*N+X]<0){ dist[Y*N+X]=dist[i]+1; q.push(Y*N+X); } }
   const far=Math.max(...q.map(i=>dist[i])), lo=Math.min(5,far), hi=Math.max(lo,Math.min(11,far)), cand=q.filter(i=>dist[i]>=lo&&dist[i]<=hi);
   const s=cand[Math.floor(Math.random()*cand.length)], sx=s%N, sy=(s-sx)/N, sc=Math.floor(Math.random()*4);
   const p=newPed(HW,LOOK_THIEF[k-1],sx,sy,sc);
@@ -9020,6 +9153,16 @@ function genTown(nb){
   if (nb.lv>=8){ const rares=Object.values(COLLECTIONS).map(C=>C.reward).filter(k=>TYPES[k]); let n=0;   // old-timers show off a rare building or two
     for (let i=0;i<400&&n<1+Math.floor(nb.lv/8)&&rares.length;i++){ const k=rares[Math.floor(r()*rares.length)], x=lo+Math.floor(r()*(hi-lo)), y=lo+Math.floor(r()*(hi-lo)); if (put(k,x,y)) n++; } }
   for (let y=0;y<N;y++) for (let x=0;x<N;x++){ if (!inside(x,y) && buildable(x,y) && r()<0.12) objs.push({id:id++,t:r()<0.8?'wild':'rock',x,y,v:Math.floor(r()*3)}); }
+  // a few short footpaths from the street into the blocks, over free tiles and small decorations. They have a random
+  // stream of their own and no object changes its id, so the rest of the town (and today's help targets) stay as they were.
+  const rp=mulberry32(nb.seed*31+7), sty=nb.seed%3;
+  const lay=(x,y,v)=>{ if (!inside(x,y)) return false; const o=g[y*N+x]?objs[g[y*N+x]-1]:null, T=o&&TYPES[o.t];
+    if (!o) return !!put('path',x,y,{v});
+    if (T.cat!=='decor' || T.w>1 || T.h>1) return false;
+    o.t='path'; o.v=v; return true; };
+  for (let i=0,n=0;i<600&&n<5;i++){ const x=lo+Math.floor(rp()*(hi-lo)), y=lo+Math.floor(rp()*(hi-lo)), v=rp()<0.7?sty:Math.floor(rp()*3);
+    const d=[[1,0],[-1,0],[0,1],[0,-1]].find(([dx,dy])=>road(x-dx,y-dy)); if (!d) continue;
+    let k=0; while (k<3 && lay(x+d[0]*k,y+d[1]*k,v)) k++; if (k) n++; }
   const w=makeWorld(objs,(x,y)=>inside(x,y),false); w.nb=nb; return w;
 }
 function nbWorld(id){ if (!nbWorlds[id]) nbWorlds[id]=genTown(NEIGHBORS.find(n=>n.id===id)); return nbWorlds[id]; }
@@ -9084,18 +9227,35 @@ function renderModebar(){
   const inVisit = VW && !VW.home;
   if (mode==='select'){ mb.hidden=true; dock.hidden=inVisit; return; }
   dock.hidden=true; mb.hidden=false;
-  let txt='', acts='';
+  let txt='', acts='', pave='';
   if (mode==='place'){
     const T=TYPES[placing.t];
     const price = placing.moveId ? '移动免费' : placing.inv ? `仓库里还有 ${S.inv[placing.t]||0} 个` : `${fmtNum(priceOf(placing.t))} 金币${priceOf(placing.t)<T.cost?'（当季价）':''}`;
     const view = T.low && ghost && ghost.ok && hasView(T,ghost.x,ghost.y) ? ` · <b style="color:var(--sea)">这里有水景 +${VIEW_BONUS}%</b>` : T.low ? ` · 离海或江 ${VIEW_R} 格内有水景加成` : '';
-    txt=`${placing.moveId?'移动':'放置'}${T.name}<small>${price} · 点地图选位置${T.cat==='house'||T.cat==='shop'?'，要挨着道路':''}${view}</small>`;
+    txt=`${placing.moveId?'移动':'放置'}${T.name}<small>${price} · 点地图选位置${T.cat==='house'||T.cat==='shop'?'，要挨着马路或连到马路的人行道':''}${view}</small>`;
     acts=`<button class="btn" data-act="confirmPlace" ${ghost&&ghost.ok?'':'disabled'}>放这里</button><button class="btn soft" data-act="cancelMode">取消</button>`;
-  } else if (mode==='road'){ txt=`铺路<small>点击空地铺一格，按住鼠标拖动可连续铺 · 每格 10 金币</small>`; acts=`<button class="btn" data-act="cancelMode">完成</button>`; }
+  } else if (mode==='road'){
+    const fp=paveSel.t==='path';
+    txt=`铺${fp?TYPES.path.styles[paveSel.v]:'马路'}<small>${fp?'人行道不走车，一格接一格连到马路上才通':'马路走车也走人，挨着马路的房子就能收钱'} · 点空地铺一格，按住拖动连续铺</small>`;
+    acts=`<button class="btn" data-act="cancelMode">完成</button>`;
+    pave=[{t:'road',v:0,name:'马路'}, ...TYPES.path.styles.map((name,v)=>({t:'path',v,name}))].map(q=>`<button class="${q.t===paveSel.t&&(q.t==='road'||q.v===paveSel.v)?'on':''}" data-pave="${q.t}:${q.v}"><img alt="" src="${paveIcon(q.t,q.v)}">${q.name}<small>${coinIc}${TYPES[q.t].cost}</small></button>`).join('');
+  }
   else if (mode==='move'){ txt=`移动<small>点选要搬家的建筑</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
   else if (mode==='demolish'){ txt=`拆除<small>点选要拆的建筑，返还一半造价</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
   else if (mode==='expand'){ const c=expandCost(); txt=`扩地<small>点击发光的地块 · 这一块需要 ${fmtNum(c.coins)} 金币、人口 ${c.pop}</small>`; acts=`<button class="btn soft" data-act="cancelMode">完成</button>`; }
   $('modeText').innerHTML=txt; $('modeActs').innerHTML=acts;
+  const pv=$('modePave'); pv.innerHTML=pave; pv.hidden=!pave; mb.classList.toggle('wrap',!!pave);
+}
+// the pictures on the road-mode buttons: two tiles of that road or footpath, in a little world of their own
+const PAVE_ICONS = {};
+function paveIcon(t,v){
+  const k=t+v; if (PAVE_ICONS[k]) return PAVE_ICONS[k];
+  const c=document.createElement('canvas'), R=3, sc=0.56; c.width=56*R; c.height=30*R;
+  const keep=ctx; ctx=c.getContext('2d'); ctx.lineJoin='round';
+  const objs=[1,2].map(x=>({id:x, t, x, y:1, v})), w=makeWorld(objs,()=>true,false);
+  ctx.setTransform(R*sc,0,0,R*sc,R*(28-16*sc),R*(16-56*sc));   // the strip's middle, P(2,1.5), at the centre
+  for (const o of objs) if (t==='road') drawRoad(w,o); else drawPath(w,o);
+  ctx=keep; return PAVE_ICONS[k]=c.toDataURL();
 }
 function anchorFor(tk,tl){ const T=TYPES[tk]; return {x:tl.x-Math.floor((T.w-1)/2), y:tl.y-Math.floor((T.h-1)/2)}; }
 function setGhost(tl){
@@ -9129,7 +9289,7 @@ function confirmPlace(){
   if (S.coins<cost){ toast(`金币不够：${T.name}要 ${fmtNum(cost)} 金币`); return; }
   if (T.pop){ const ps=popStats(); if (ps.planned+T.pop>ps.cap){ toast(`人口上限不够（${ps.planned}+${T.pop} > ${ps.cap}）。先建公共设施提高上限`); return; } }
   S.coins-=cost; const o=addObj(placing.t,ghost.x,ghost.y); float(o,`-${fmtNum(cost)}`,COL.bad); puff(o); touch();
-  if (ghost.warn) toast(`${T.name}还没挨着道路，记得修路过去`);
+  if (ghost.warn) toast(`${T.name}还没接上马路或人行道，记得铺路过去`);
   else if (T.steps) toast(`工地已就位：点击它施工 ${T.steps} 次（每次 1 体力）`);
   const repeat = T.cat==='decor'||T.cat==='farm';
   if (repeat && S.coins>=cost){ ghost=null; renderModebar(); } else setMode('select');
@@ -9184,7 +9344,7 @@ cv.addEventListener('wheel',e=>{ e.preventDefault(); const p=rel(e); zoomAt(p.x,
 function tap(sx,sy,ptype){
   const w=screenToWorld(sx,sy), tl=worldToTile(w.x,w.y);
   if (!$('sheet').hidden){ closeSheet(); return; }
-  if (!VW.home){ const o=pickObj(w.x,w.y); if (o && TYPES[o.t].cat!=='wild' && o.t!=='road') helpNeighbor(o); return; }
+  if (!VW.home){ const o=pickObj(w.x,w.y); if (o && TYPES[o.t].cat!=='wild' && TYPES[o.t].cat!=='road') helpNeighbor(o); return; }
   if (mode==='place'){
     const a=anchorFor(placing.t,tl);
     if (ptype==='mouse' || (ghost && ghost.x===a.x && ghost.y===a.y)){ setGhost(tl); confirmPlace(); }
@@ -9262,7 +9422,7 @@ function drawSheet(){
     if (shopTab==='fest'){ body.innerHTML=feSheetHTML(); return; }
     const ks=Object.keys(TYPES).filter(k=>(TYPES[k].cat===shopTab || (shopTab==='decor' && TYPES[k].cat==='landmark')) && TYPES[k].cost && !TYPES[k].fest);
     const ps=popStats();
-    const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着道路。人口上限 ${ps.cap}，已规划 ${ps.planned}。<br>标着「低层」的房子房租更高：装饰加成翻倍（最多 +${LOW_DECOR_CAP}%），离海或江 ${VIEW_R} 格内再 +${VIEW_BONUS}%。高楼人口多，低层赚钱多。</p>`
+    const note = shopTab==='house' ? `<p class="note">住宅提供人口并定时收租，要挨着马路或连到马路的人行道。人口上限 ${ps.cap}，已规划 ${ps.planned}。<br>标着「低层」的房子房租更高：装饰加成翻倍（最多 +${LOW_DECOR_CAP}%），离海或江 ${VIEW_R} 格内再 +${VIEW_BONUS}%。高楼人口多，低层赚钱多。</p>`
       : shopTab==='shop' ? `<p class="note">商店用货物进货，卖完后收钱。人口越多卖得越快（现在 ×${shopSpeed().toFixed(2)}）。</p>`
       : shopTab==='farm' ? `<p class="note">农田不用施工。点空农田挑种子，成熟后收获货物。成熟后要记得收，放太久会枯萎（至少能放 2 小时）。长作物适合睡前或出门前种。</p>`
       : shopTab==='public' ? `<p class="note">公共设施提高人口上限。派出所、消防站、诊所和医院、学校和图书馆还会覆盖周围一片区域：每多一种服务，覆盖到的住宅和商店收入 +${SVC_BONUS}%。派出所附近不会来小偷，诊所和医院能救治路上生病的居民。派出所、诊所和医院还能升级：等级越高，覆盖越大，能对付的小偷和病人等级也越高。</p>`
@@ -9470,7 +9630,7 @@ function renderCard(){
     const con=connected(HW,o), bon=incomeBonus(o);
     lines.push(`人口 <b>${T.pop}</b> · 房租 <b>${Math.round(T.rent*(1+bon/100))}</b> 金币 / ${fmtTime(T.time)}`);
     lines.push(bonusLine(o));
-    if (!con) lines.push(`<span class="warn">没有连上道路，收不了租</span>`);
+    if (!con) lines.push(`<span class="warn">${noWayIn(o)}，收不了租</span>`);
     else lines.push(t>=o.r?`<b>可以收租了</b>`:`${fmtTime((o.r-t)/1000)} 后可以收租`);
     if (t>=o.r && con) acts.push(`<button class="btn sun" data-act="collect">${coinIc}收租</button>`);
   } else if (T.cat==='shop'){
@@ -9479,7 +9639,7 @@ function renderCard(){
     lines.push(`<span class="sst">${'★'.repeat(k)}<span>${'★'.repeat(SHOP_STARS.length-k)}</span></span> ${k} 星店${k>1?` · 收入 +${SHOP_STARS[k-1].bonus}%`:''}${nx?` · 再卖完 ${nx.sales-(o.n||0)} 次升 ${k+1} 星`:' · 已经是最高星级'}`);
     lines.push(`进货 <b>${T.goods}</b> 货物 → 卖得 <b>${Math.round(T.income*(1+bon/100))}</b> 金币`);
     lines.push(bonusLine(o));
-    if (!con) lines.push(`<span class="warn">没有连上道路，开不了张</span>`);
+    if (!con) lines.push(`<span class="warn">${noWayIn(o)}，开不了张</span>`);
     else if (!o.s){ lines.push(`等待进货（现有 ${fmtNum(S.goods)} 货物）· 现在卖完要 ${fmtTime(T.time/shopSpeed())}`); acts.push(`<button class="btn" data-act="stock" ${S.goods>=T.goods?'':'disabled'}>${goodsIc}进货</button>`); }
     else if (t>=o.e){ lines.push('<b>货卖完了，可以收钱</b>'); acts.push(`<button class="btn sun" data-act="collectShop">${coinIc}收钱</button>`); }
     else lines.push(`正在营业，${fmtTime((o.e-t)/1000)} 后卖完`);
@@ -9522,11 +9682,14 @@ function renderCard(){
   } else if (T.cat==='wild'){
     lines.push(`清理需要 1 体力，得到 ${T.clear.coins} 金币和 ${T.clear.xp} 经验`);
     acts.push(`<button class="btn" data-act="clear">${boltIc}清理</button>`);
-  } else if (T.cat==='road'){ lines.push('车辆和居民通行的道路'); }
+  } else if (o.t==='path'){
+    lines.push(`${TYPES.path.styles[o.v|0]||TYPES.path.styles[0]} · 只走行人，不走车`);
+    lines.push(reach(HW).map[o.y*N+o.x]===2 ? '已经连到马路：挨着它的住宅和商店能收钱' : '<span class="warn">还没连到马路：一格接一格铺到马路边才通</span>');
+  } else if (T.cat==='road'){ lines.push('车辆和居民通行的马路'); }
   if (T.cat!=='wild' && T.cat!=='road' && T.cat!=='fixed' && o.t!=='hall') acts.push(`<button class="btn soft" data-act="move">移动</button>`);
   if (T.cat==='decor') acts.push(`<button class="btn soft" data-act="store">收进仓库</button>`);
   if (o.t!=='hall' && T.cat!=='wild' && T.cat!=='fixed' && !T.rare && !T.keep){
-    const back=o.t==='road'?5:Math.floor(paidFor(o)*0.5);
+    const back=refundOf(o);
     acts.push(cardDemo?`<button class="btn red" data-act="demo">确认拆除 +${back}</button>`:`<button class="btn soft" data-act="demoAsk">拆除</button>`);
   }
   el.innerHTML=`<div class="ch"><h4>${T.name}${T.up&&built?`<span class="lvtag${T.svc==='health'?' h':''}">${facLevel(o)} 级</span>`:''}</h4><span class="cat">${CAT[T.cat]}</span><button class="x" data-act="closeCard" aria-label="关闭">✕</button></div>${lines.map(l=>`<div class="ln">${l}</div>`).join('')}<div class="acts">${acts.join('')}</div>`;
@@ -9620,6 +9783,7 @@ function cleanObjs(arr){
     if (o.s) c.s=1;
     if (o.open) c.open=true;
     if (typeof o.c==='string' && Object.prototype.hasOwnProperty.call(CROPS,o.c)) c.c=o.c;
+    if (c.t==='path') c.v=clamp(Math.floor(c.v)||0,0,TYPES.path.styles.length-1);   // footpath style
     out.push(c);
     if (out.length>=4000) break;
   }
@@ -9880,6 +10044,7 @@ document.addEventListener('click',e=>{
     if (k==='demolish') return setMode('demolish');
     if (k==='expand') return setMode('expand');
   }
+  if (d.pave){ const [t,v]=d.pave.split(':'); paveSel={t:t==='path'?'path':'road', v:+v||0}; roadHover=null; renderModebar(); return; }
   if (d.gtab){ guideTab=d.gtab; renderSheet(); $('sheetBody').scrollTop=0; return; }
   if (d.tab){ shopTab=d.tab; renderSheet(); return; }
   if (d.buy){ const T=TYPES[d.buy]; if (T.unique && S.objs.some(o=>o.t===d.buy)){ toast(`${T.name}全镇只能建一座`); return; } if (S.level<T.lv){ toast(`${T.name} ${T.lv} 级解锁`); return; } if (S.coins<priceOf(d.buy)){ toast(`金币不够：${T.name}要 ${fmtNum(priceOf(d.buy))} 金币`); return; } closeSheet(); setMode('place',{t:d.buy}); return; }

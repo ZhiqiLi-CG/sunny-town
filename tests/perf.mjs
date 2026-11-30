@@ -1,5 +1,6 @@
 // Frame time on a grown town: the bot plays N days on a fast clock, then we time real frames at two zoom levels.
-// usage: node perf.mjs [days] [--throttle 4] [--profile]   (--throttle N slows the CPU N times, like a mid-range phone)
+// usage: node perf.mjs [days] [--throttle 4] [--profile] [--paths 200]   (--throttle N slows the CPU N times, like a mid-range phone;
+// --paths N buys all the land and lays up to N footpath tiles out from the roads over it before timing)
 import fs from 'fs'; import path from 'path';
 import { serveGame, launch, port, OUT as OUTROOT } from './lib.mjs';
 const DAYS = +(process.argv[2] || 10), OUT = path.join(OUTROOT, 'perf'); fs.mkdirSync(OUT, { recursive: true });
@@ -20,7 +21,14 @@ for (let d = 0; d < DAYS; d++) for (let i = 0; i < sessions.length; i++) {
   const [st, len] = sessions[i], next = i + 1 < sessions.length ? sessions[i + 1][0] : sessions[0][0] + 1440;
   await pg.evaluate(([b, st, len, gap]) => { for (let m = 0; m < len; m++) { __setTime(b + (st + m) * 60000); __bot.tick(len - m, gap); } __g.goHome(); }, [day0 + d * 86400000, st, len, next - st - len]);
 }
-const stats = await pg.evaluate(() => ({ objs: __g.S.objs.length, buildings: __g.S.objs.filter(o => !['road', 'wild', 'rock'].includes(o.t)).length, pop: __g.popStats().pop }));
+const NP = process.argv.includes('--paths') ? +process.argv[process.argv.indexOf('--paths') + 1] : 0;
+if (NP) await pg.evaluate(n => { const g = __g; g.S.owned = g.S.owned.map(() => true); g.bootWorld(); g.closeModal();
+  const w = g.HW, N = g.N, q = [], seen = new Uint8Array(N * N); let laid = 0;   // spread out from the roads
+  for (const o of w.roads) { q.push(o.y * N + o.x); seen[o.y * N + o.x] = 1; }
+  for (let h = 0; h < q.length && laid < n; h++) { const k = q[h], x = k % N, y = (k - x) / N;
+    for (const [X, Y] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) { if (laid >= n || !g.inMap(X, Y) || seen[Y * N + X]) continue; seen[Y * N + X] = 1;
+      if (!w.owned(X, Y) || !g.buildable(X, Y) || w.grid[Y * N + X]) continue; g.addObj('path', X, Y, { v: laid % 3 }); laid++; q.push(Y * N + X); } } }, NP);
+const stats = await pg.evaluate(() => ({ objs: __g.S.objs.length, buildings: __g.S.objs.filter(o => !['road', 'path', 'wild', 'rock'].includes(o.t)).length, pop: __g.popStats().pop, roads: __g.HW.roads.length, ...(__g.HW.paths ? { paths: __g.HW.paths.length } : {}) }));
 for (const [name, z] of [['near', 1.0], ['far', 0.3]]) {
   await pg.evaluate(z => { __g.closeModal(); __g.centerOn(z > 0.5 ? __g.HOME_X : 33, z > 0.5 ? __g.HOME_Y : 32); __g.cam.z = z; }, z);
   await pg.waitForTimeout(1500);   // let sprites fill the cache
