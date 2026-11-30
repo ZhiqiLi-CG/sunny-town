@@ -5,7 +5,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const OUT = path.join(ROOT, 'tests', 'out');
 // PORT_OFFSET=100 node features.test.mjs moves every test server up by 100, so two copies of the repo can test at once
 export const port = n => n + (+process.env.PORT_OFFSET || 0);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.sql': 'text/plain' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.sql': 'text/plain' };
 export const contentType = f => TYPES[path.extname(f)] || 'application/octet-stream';
 // Serve the game. hook: JS inserted just before start() (exposes internals to the test); config: replaces config.js;
 // noSW: hide sw.js so a test page is never controlled by a cached service worker.

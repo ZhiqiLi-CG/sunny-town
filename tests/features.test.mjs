@@ -389,9 +389,22 @@ await pg.click('#sheetClose'); await pg.click('[data-dock=settings]'); await pg.
 ok((await pg.textContent('#sheetTitle')) === '玩法指南', 'settings opens the guide');
 await pg.click('#sheetClose');
 await ev(() => { __g.S.welcomed = false; }); await pg.reload(); await pg.waitForFunction(() => window.__g && __g.S);
+// the demo video: from the welcome window (and back), loaded only on play, served as video/mp4
+await pg.click('#modal [data-act=demoW]'); await pg.waitForTimeout(200);
+{ const v = await ev(() => { const v = document.querySelector('#modal video'); return v && { src: v.getAttribute('src'), pre: v.preload, poster: v.getAttribute('poster') }; });
+  ok(v && v.src === 'media/demo.mp4' && v.pre === 'none' && v.poster === 'media/demo.jpg', 'welcome window opens the demo video: ' + JSON.stringify(v)); }
+await pg.screenshot({ path: `${OUT}/v1_demo_video.png` });
+await pg.click('#modal [data-act=regBack]'); await pg.waitForTimeout(150);
+ok(await pg.isVisible('#modal [data-act=demoW]') && await pg.isVisible('#modal [data-act=openGuide]'), 'back from the video to the welcome window');
+{ const r = await ev(async () => { const a = await fetch('media/demo.mp4'), b = await fetch('media/demo.jpg', { method: 'HEAD' });
+    return [a.status, a.headers.get('content-type'), (await a.arrayBuffer()).byteLength, b.status]; });
+  ok(r[0] === 200 && r[1] === 'video/mp4' && r[2] > 1e6 && r[2] < 15e6 && r[3] === 200, 'demo video and poster are served: ' + JSON.stringify(r)); }
 ok(await pg.isVisible('#modal [data-act=openGuide]'), 'welcome window offers the guide');
 await pg.click('#modal [data-act=openGuide]'); await pg.waitForTimeout(200);
 ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisible('#modal')), 'welcome window opens the guide');
+await pg.click('#sheetBody .demoBtn'); await pg.waitForTimeout(150);
+ok(await ev(() => !!document.querySelector('#modal video.demo')) && await pg.isVisible('#modal [data-act=closeModal]'), 'the guide opens the demo video');
+await pg.click('#modal [data-act=closeModal]'); ok(!(await pg.isVisible('#modal')), 'closing the video window');
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));
 console.log(`PASS ${pass} FAIL ${fail}`);
 await browser.close(); process.exit(fail ? 1 : 0);
