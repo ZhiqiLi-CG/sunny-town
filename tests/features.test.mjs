@@ -295,12 +295,13 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   ok(r0.has && r0.free === 1 && r0.bub === 'lucky', 'the lucky tree stands in town with a free draw: ' + JSON.stringify(r0));
   await ev(id => { const o = __g.HW.byId.get(id); __g.centerOn(o.x + 1.5, o.y + 1.5); __g.cam.z = 1.2; __g.interact(o); }, r0.id); await pg.waitForTimeout(200);
   ok(await ev(() => __g.sheetKind) === 'lucky' && (await pg.$$('.lc')).length === 8, 'tapping the tree opens the 8-prize draw');
+  await ev(() => { window.__rnd = Math.random; Math.random = () => 0.01; });   // land on the coin prize
   await pg.click('.lmid'); await pg.waitForTimeout(2600);
   const r1 = await ev(() => ({ free: __g.luckyFree(), t: __g.S.tickets, n: __g.S.stats.lucky }));
   ok(r1.free === 0 && r1.t === 1 && r1.n >= 1, 'the first draw of the day is free: ' + JSON.stringify(r1));
   await pg.screenshot({ path: `${OUT}/l1_lucky_tree.png` });
   const r2 = await ev(() => { const S = __g.S; __g.closeSheet(); __g.luckyDraw('auto'); const t1 = S.tickets, c1 = S.coins; __g.luckyDraw('auto');
-    return { t1, cost: c1 - S.coins + 0, price: __g.LUCKY.coins(S.level) }; });
+    Math.random = window.__rnd; return { t1, cost: c1 - S.coins + 0, price: __g.LUCKY.coins(S.level) }; });
   ok(r2.t1 === 0, 'the second draw takes the ticket: ' + JSON.stringify(r2));
   const r3 = await ev(() => { const S = __g.S, inv0 = Object.assign({}, S.inv); S.lucky.pity = __g.LUCKY.pity - 1; __g.luckyDraw('coins');
     const got = Object.keys(S.inv).filter(k => __g.TYPES[k].rare && (S.inv[k] || 0) > (inv0[k] || 0)); return { got, pity: S.lucky.pity }; });
@@ -376,6 +377,27 @@ await pg.screenshot({ path: `${OUT}/f13_build_decor.png` });
   await ev(d => { __g.closeSheet(); window.__adv(-d); }, back);
   ok(await ev(() => __f.priceOf('snowman') === __g.TYPES.snowman.cost), 'back out of season, full price again');
 }
+// ---- demolish through the card: 拆除 → 确认拆除 removes the building and refunds half
+{
+  await ev(() => { __g.closeModal(); __g.closeSheet(); __g.setMode('select'); });
+  const r = await ev(() => { const g = __g, S = g.S; let spot = null;
+    const N = Math.sqrt(g.TERR.length); for (let y = 0; y < N && !spot; y++) for (let x = 0; x < N && !spot; x++) if (g.HW.owned(x, y) && g.canPlace(g.HW, 'cottage', x, y)) spot = [x, y];
+    if (!spot) return null; const o = g.addObj('cottage', spot[0], spot[1]); g.openCard(o, true); return { id: o.id, c: S.coins }; });
+  ok(!!r, 'a free spot for the demolish check');
+  if (r) {
+    await pg.click('#card [data-act=demo]'); await pg.waitForTimeout(150);
+    const after = await ev(([id, c]) => ({ gone: !__g.HW.byId.get(id), refund: __g.S.coins - c, modal: !document.querySelector('#modal').hidden }), [r.id, r.c]);
+    ok(after.gone && after.refund > 0 && !after.modal, '确认拆除 demolishes (no other window opens): ' + JSON.stringify(after));
+  }
+}
+// every data-act name is handled once: a duplicate `case` silently shadows the later one
+{
+  const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const i = src.indexOf("document.addEventListener('click'"), j = src.indexOf("$('sheetClose').onclick", i);
+  const names = [...src.slice(i, j).matchAll(/case '([\w-]+)':/g)].map(m => m[1]);
+  const dup = names.filter((n, k) => names.indexOf(n) !== k);
+  ok(names.length > 30 && dup.length === 0, 'no duplicate actions in the click handler: ' + dup.join(','));
+}
 // ---- player guide: the 玩法 button, every tab, and the entry points in settings and the welcome window
 await ev(() => { __g.closeSheet(); __g.closeModal(); });
 await pg.click('#zguide'); await pg.waitForTimeout(300);
@@ -402,7 +424,7 @@ ok(await pg.isVisible('#modal [data-act=demoW]') && await pg.isVisible('#modal [
 ok(await pg.isVisible('#modal [data-act=openGuide]'), 'welcome window offers the guide');
 await pg.click('#modal [data-act=openGuide]'); await pg.waitForTimeout(200);
 ok((await pg.textContent('#sheetTitle')) === '玩法指南' && !(await pg.isVisible('#modal')), 'welcome window opens the guide');
-await pg.click('#sheetBody .demoBtn'); await pg.waitForTimeout(150);
+await pg.click('#sheetBody .demoBtn[data-act=demoVideo]'); await pg.waitForTimeout(150);
 ok(await ev(() => !!document.querySelector('#modal video.demo')) && await pg.isVisible('#modal [data-act=closeModal]'), 'the guide opens the demo video');
 await pg.click('#modal [data-act=closeModal]'); ok(!(await pg.isVisible('#modal')), 'closing the video window');
 ok(errs.filter(e => !/404/.test(e)).length === 0, 'errors: ' + errs.join(' | '));

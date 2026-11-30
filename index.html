@@ -8288,7 +8288,7 @@ function drawSheet(){
     tabs.hidden=false;
     tabs.innerHTML=GUIDE.map(g=>`<button data-gtab="${g.k}" class="${g.k===guideTab?'on':''}">${g.name}</button>`).join('');
     const g=GUIDE.find(g=>g.k===guideTab)||GUIDE[0];
-    body.innerHTML=(g.k==='start'?`<button class="demoBtn" data-act="demo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 1 分 40 秒看看小镇能建成什么样</span></button>`:'')+`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`;
+    body.innerHTML=(g.k==='start'?`<button class="demoBtn" data-act="demoVideo"><img alt="" src="media/demo.jpg"><span>▶ 示例视频 · 1 分 40 秒看看小镇能建成什么样</span></button>`:'')+`<ul class="help guide-list">${g.items.map(t=>`<li>${t.replace(/\{coin\}/g,coinIc).replace(/\{goods\}/g,goodsIc).replace(/\{bolt\}/g,boltIc)}</li>`).join('')}</ul>`;
   } else if (sheetKind==='settings'){
     title.textContent='设置';
     body.innerHTML = `<h3>提建议</h3><p class="note">觉得哪里不好玩、遇到了问题，或者想要什么新东西，都可以告诉我们。右下角的「建议」按钮随时能打开。</p><button class="btn" data-act="openFb">写建议</button>
@@ -8860,7 +8860,7 @@ document.addEventListener('click',e=>{
     case 'regLogin': return loginModal();
     case 'regBack': return welcomeModal();
     case 'demoW': return demoModal(true);
-    case 'demo': return demoModal(false);
+    case 'demoVideo': return demoModal(false);
     case 'fbKind': fbKind=d.v; return renderSheet();
     case 'sendFb': return sendFeedback(b);
     case 'openFb': closeModal(); return openSheet('feedback');
